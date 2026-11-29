@@ -24,6 +24,12 @@ const ok = (v: number | null | undefined): v is number => v != null && Number.is
 const blend = (hex: string, a: number) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * a + 255 * (1 - a)).toString(16).padStart(2, "0")).join("");
 const signed = (v: number, d: number) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${de(Math.abs(v), d)}`;
 
+// Long spans (over ~200 days) show month and year instead of day and month.
+function axisLabel(d: Date, span: number) {
+  if (span <= 200 * 86_400_000) return dm(d.toISOString());
+  return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getFullYear()).slice(2)}`;
+}
+
 function ticks(lo: number, hi: number) {
   const step = hi - lo > 4 ? 1 : 0.5;
   const out: number[] = [];
@@ -109,7 +115,7 @@ export function WeightTube({ points, raw, corridor }: { points: WeightPoint[]; r
       {active && ok(active.avg7) && <circle cx={x(active.date)} cy={y(active.avg7)} r="4" fill="var(--color-surface)" stroke="var(--color-ink)" strokeWidth="1.5" />}
       {Array.from({ length: tickCount }, (_, i) => {
         const f = i / (tickCount - 1);
-        return <text key={i} x={left + f * (right - left)} y="284" textAnchor={i === 0 ? "start" : i === tickCount - 1 ? "end" : "middle"} fontSize="12" fill="var(--color-muted)">{dm(new Date(first + f * (last - first)).toISOString())}</text>;
+        return <text key={i} x={left + f * (right - left)} y="284" textAnchor={i === 0 ? "start" : i === tickCount - 1 ? "end" : "middle"} fontSize="12" fill="var(--color-muted)">{axisLabel(new Date(first + f * (last - first)), last - first)}</text>;
       })}
     </svg>
     {active && <div className="pointer-events-none absolute right-2 top-0 max-w-[calc(100%-3.5rem)] rounded border border-line bg-surface/95 px-3 py-2 text-xs shadow-sm" role="status" aria-live="polite">
