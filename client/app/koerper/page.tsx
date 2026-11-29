@@ -15,6 +15,9 @@ import { WeightTube } from "@/components/WeightTube";
 import { ScaleWeigh } from "@/components/ScaleWeigh";
 import { de, dm } from "@/lib/format";
 
+// Weight chart ranges in days; "Gesamt" asks for far more days than there is history.
+const RANGES = [[90, "3 Monate"], [365, "1 Jahr"], [36500, "Gesamt"]] as const;
+
 export default function Koerper() {
   const [summary, setSummary] = useState<BodySummary | null>(null);
   const [weight, setWeight] = useState<WeightPoint[] | null>(null);
@@ -24,6 +27,7 @@ export default function Koerper() {
   const [details, setDetails] = useState(false);
   const [measurementsRevision, setMeasurementsRevision] = useState(0);
   const [phaseRevision, setPhaseRevision] = useState(0);
+  const [range, setRange] = useState<number>(90);
   useEffect(() => {
     let active = true;
     const failed = (key: string) => { if (active) setErrors((previous) => [...previous, key]); };
@@ -32,17 +36,16 @@ export default function Koerper() {
   }, [phaseRevision]);
   useEffect(() => {
     let active = true;
-    api.bodyWeight(180).then((value) => { if (active) setWeight(value); }).catch(() => { if (active) setErrors((previous) => [...previous, "weight"]); });
+    setWeight(null);
+    api.bodyWeight(range).then((value) => { if (active) setWeight(value); }).catch(() => { if (active) setErrors((previous) => [...previous, "weight"]); });
     return () => { active = false; };
-  }, [phaseRevision]);
+  }, [phaseRevision, range]);
   const delta = summary?.weight_delta7;
   const state = (key: string) => errors.includes(key) ? "Daten konnten nicht geladen werden. Bitte Seite neu laden." : "Wird geladen …";
   return <>
     <PageTitle title="Körper" sub="Körpermaße, Gewicht & Zusammensetzung" />
     <Card className="mb-5 min-w-0"><ScaleWeigh onSaved={() => setPhaseRevision((value) => value + 1)} /></Card>
-    <BodyProgress revision={measurementsRevision} />
-    <div className="mb-5"><BodyCircumferences onChange={() => setMeasurementsRevision(value => value + 1)} /></div>
-    <Card className="min-w-0">
+    <Card className="mb-5 min-w-0">
       <h2 className="text-sm font-semibold">Gewicht</h2>
       <p className="mt-1 text-xs text-muted">7-Tage-Mittel · neutral bewertet</p>
       {summary ? <>
@@ -52,15 +55,20 @@ export default function Koerper() {
         {summary.weight_date && <p className="mt-1 text-xs text-muted">{summary.weight_days7}/7 Messtage · Vergleichsfenster {summary.previous_weight_days7}/7</p>}
       </> : <p role="status" className="mt-3 text-xs text-muted">{state("summary")}</p>}
       <WeightRate onChange={() => setPhaseRevision((value) => value + 1)} />
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Zeitraum">
+        {RANGES.map(([days, label]) => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)} className={`rounded border px-3 py-1.5 text-xs font-semibold ${range === days ? "border-accent bg-accent text-white" : "border-line text-muted"}`}>{label}</button>)}
+      </div>
       {weight ? <WeightTube points={weight} raw={rawWeight} corridor={showCorridor} /> : <p role="status" className="mt-4 text-xs text-muted">{state("weight")}</p>}
       <div className="mt-2 flex flex-wrap justify-between gap-3 text-xs text-muted">
-        <span>Bis zu 180 Tage · Farbe = Änderungsrate der Wiegungen ±14 Tage · blass = noch unsicher · Lücken bleiben offen</span>
+        <span>Farbe = Änderungsrate der Wiegungen ±14 Tage · blass = noch unsicher · Lücken bleiben offen</span>
         <span className="flex gap-4">
           {weight?.some((p) => p.band_low != null) && <label className="flex items-center gap-2"><input type="checkbox" checked={showCorridor} onChange={(e) => setShowCorridor(e.target.checked)} />Zielkorridor</label>}
           <label className="flex items-center gap-2"><input type="checkbox" checked={rawWeight} onChange={(e) => setRawWeight(e.target.checked)} />Rohwerte</label>
         </span>
       </div>
     </Card>
+    <BodyProgress revision={measurementsRevision} />
+    <div className="mb-5"><BodyCircumferences onChange={() => setMeasurementsRevision(value => value + 1)} /></div>
     <BodyComposition revision={measurementsRevision} />
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
       <button className="py-2 text-accent underline underline-offset-4" onClick={() => setDetails(true)}>Weitere Körperanalysen</button>
