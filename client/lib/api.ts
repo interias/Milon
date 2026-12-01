@@ -78,6 +78,22 @@ export type GymCardioEntry = {
 };
 export type GymCardio = { default_incline_pct: number; incline_max: number; entries: GymCardioEntry[] };
 export type ActiveKcal = { stride_m: number; gym_met: number; today: ActiveKcalDay | null; latest: ActiveKcalDay | null; avg7: number | null; avg7_days: number; series: ActiveKcalDay[] };
+export type YearCard = {
+  color: "teal" | "paper" | "mint" | "ink" | "run" | "gym" | "ride" | "pad"; title: string; number: string | null; unit: string | null;
+  text: string; foot: string; figure: "run" | "lift" | null; rows: [string, string][] | null; bars: [string, number][] | null;
+  private: "weight" | "food" | null;
+};
+export type YearReview = {
+  year: number | null; years: number[]; ongoing: boolean; partial: boolean; as_of: string; intro: string; type: string;
+  cards: YearCard[]; poster: [string, string][];
+  days: Record<string, { run?: number; gym?: number; ride?: number; pad?: number; steps?: number }>;
+  sections: {
+    run?: { months: number[]; facts: [string, string][] }; gym?: { months: number[]; facts: [string, string][] };
+    more: [string, [string, string][]][]; awards: { title: string; value: string; text: string }[];
+    private: { title: string; kind: "weight" | "food"; facts: [string, string][]; poster: [string, string]; photos: { date: string; file: string }[] }[];
+    timeline: [string, string][]; compare: [string, string, string][];
+  };
+};
 export type BadgeShape = [number, number][];
 export type DayBadgeRun = { time: string; km: number | null; minutes: number | null; pace_s: number | null; avg_hr: number | null; shape: BadgeShape | null };
 export type DayBadgeRide = { kind: "outdoor" | "indoor" | "detected"; time: string; km: number | null; minutes: number | null; world: string | null; avg_power_w: number | null; elevation_m: number | null; shape: BadgeShape | null };
@@ -786,6 +802,7 @@ export const api = {
   sleepPerformance: (kind: "run" | "strength" = "run", source = "current", days = 180) => get<SleepPerformance>(`/metrics/sleep/performance?kind=${kind}&source=${source}&days=${days}`),
   bodySummary: () => get<BodySummary>("/metrics/body/summary"),
   dayBadge: (day?: string) => get<DayBadge>(`/metrics/activity/day-badge${day ? `?day=${day}` : ""}`),
+  yearReview: (year?: number) => get<YearReview>(`/metrics/year-review${year ? `?year=${year}` : ""}`),
   activeKcal: (days = 14) => get<ActiveKcal>(`/metrics/activity/active-kcal?days=${days}`),
   gymCardio: (days = 120) => get<GymCardio>(`/metrics/activity/gym-cardio?days=${days}`),
   gymCardioIncline: (key: string, incline_pct: number | null) => send<{ ok: boolean }>("PUT", `/metrics/activity/gym-cardio/${encodeURIComponent(key)}`, { incline_pct }),
