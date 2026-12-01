@@ -55,6 +55,8 @@ URLS = [
     "/metrics/strength/tonnage?weeks=12", "/metrics/strength/records?days=30&limit=200",
     # Laufband
     "/walkpad/daily?days=37",
+    # Jahr
+    "/metrics/year-review",
 ]
 
 _stop: threading.Event | None = None

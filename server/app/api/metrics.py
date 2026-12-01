@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from .. import zwift_worlds
 from ..metrics import egym, gym_cardio, race_prediction, week_plan, weight_phase
-from ..metrics import achievements, active_kcal, activity, day_badge, body, composition, cycling, endurance, health, nutrition, run_analysis, run_fitness_service, running, strength, strength_plan
+from ..metrics import achievements, active_kcal, activity, day_badge, body, composition, cycling, endurance, health, nutrition, run_analysis, run_fitness_service, running, strength, strength_plan, year_review
 
 router = APIRouter(prefix="/metrics", tags=["metrics"])
 
@@ -166,6 +166,15 @@ def activity_day_badge(day: date | None = None) -> dict:
     if day is not None and not today - timedelta(days=366) <= day <= today:
         raise HTTPException(422, "Tag muss im letzten Jahr liegen und darf nicht in der Zukunft sein.")
     return day_badge.badge(day)
+
+
+@router.get("/year-review")
+def year_review_get(year: int | None = Query(default=None, ge=2000, le=2100)) -> dict:
+    """Jahresrückblick; unbekanntes Jahr → 404 (ohne Trainingsdaten: `year: null`)."""
+    result = year_review.review(year)
+    if year is not None and result["year"] is None:
+        raise HTTPException(404, "Für dieses Jahr gibt es keine Trainingsdaten.")
+    return result
 
 
 @router.get("/activity/consistency")
