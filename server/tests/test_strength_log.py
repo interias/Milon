@@ -184,3 +184,13 @@ def test_api_flow(db):
     assert c.delete("/training/session").status_code == 404
     assert c.post("/training/templates", json={"name": "", "exercises": []}).status_code == 422
     assert started["state"]["exercises"] == []
+
+
+def test_plan_exercise_is_found_by_its_plan_name_and_logged_under_the_history_name(db):
+    _old_workout(db, NOW - timedelta(days=3), [("Trizepsstrecken (Langhantel)", "2F8D3067", "normal", 20, 12)])
+    item = next(e for e in sl.catalog()["exercises"] if e["template_id"] == "2F8D3067")
+    assert item["name"] == "Trizepsstrecken (Langhantel)" and item["alt"] == "Überkopf-Trizepsstrecken (SZ)"
+    assert "Triceps Extension (Barbell)" in item["aliases"]
+    ex = sl.session_exercise({"template_id": "2F8D3067", "name": "Überkopf-Trizepsstrecken (SZ)", "sets": 3})
+    assert ex["name"] == "Trizepsstrecken (Langhantel)"   # gleicher Name wie in der Historie → keine Aufspaltung
+    assert sl.session_exercise({"template_id": "NEU", "name": "Neu"})["name"] == "Neu"

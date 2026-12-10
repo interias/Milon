@@ -155,7 +155,7 @@ def catalog(refresh: bool = False) -> dict:
     from .strength import _muscle_group
     out: dict[str, dict] = {}
     for t in hevy_rows.values():
-        out[t.id] = {"template_id": t.id, "name": t.title, "alt": None, "type": t.type,
+        out[t.id] = {"template_id": t.id, "name": t.title, "alt": None, "type": t.type, "aliases": [],
                      "muscle": MUSCLE_DE.get(t.muscle or "", "Sonstige"), "equipment": t.equipment,
                      "last": None, "count": 0, "plan": False}
     for h in _history():
@@ -166,20 +166,40 @@ def catalog(refresh: bool = False) -> dict:
                 cur["alt"] = cur["name"]
             cur.update(name=h["name"], last=h["last"], count=h["count"])
         else:
-            out[key] = {"template_id": h["template_id"], "name": h["name"], "alt": None, "type": h["history_type"],
+            out[key] = {"template_id": h["template_id"], "name": h["name"], "alt": None, "type": h["history_type"], "aliases": [],
                         "muscle": _muscle_group(h["name"]), "equipment": None,
                         "last": h["last"], "count": h["count"], "plan": False}
     for ex in strength_plan._exercises().values():
         tid = ex.templates[0]
         cur = out.setdefault(tid, {"template_id": tid, "name": ex.name, "alt": None,
-                                   "type": "reps_only" if ex.bodyweight else "weight_reps",
+                                   "type": "reps_only" if ex.bodyweight else "weight_reps", "aliases": [],
                                    "muscle": _muscle_group(ex.name), "equipment": None,
-                                   "last": None, "count": 0, "plan": False})
+                                   "last": None, "count": 0, "plan": True})
         cur["plan"] = True
+        # Suche findet die Übung auch unter dem Plan-Namen und allen DE/EN-Namen („Überkopf-Trizepsstrecken (SZ)“).
+        cur["aliases"] = sorted({ex.name, *ex.names} - {cur["name"]})
+        if cur["name"] != ex.name:
+            cur["alt"] = ex.name
     items = sorted(out.values(), key=lambda e: (e["last"] is None,  # zuletzt trainierte zuerst, dann A–Z
                                                 -date.fromisoformat(e["last"]).toordinal() if e["last"] else 0,
                                                 e["name"].lower()))
     return {"exercises": items, "hevy": bool(settings.hevy_api_key), "hevy_count": len(hevy_rows), "error": error}
+
+
+def display_name(template_id: str | None, fallback: str) -> str:
+    """Name, unter dem diese Hevy-Vorlage in der Historie steht (jüngster), sonst Hevys Titel, sonst `fallback`.
+    Die Kraft-Auswertungen gruppieren nach Namen — ein neuer Name spaltete sonst die Historie."""
+    if not template_id:
+        return fallback
+    with engine.connect() as con:
+        row = con.exec_driver_sql(
+            "SELECT ws.exercise FROM workout_sets ws JOIN workouts w ON w.id = ws.workout_id "
+            "WHERE ws.exercise_template_id = ? ORDER BY w.started_at DESC LIMIT 1", (template_id,)).first()
+    if row:
+        return row[0]
+    with Session(engine) as db:
+        hevy_row = db.get(HevyExerciseCatalog, template_id)
+    return hevy_row.title if hevy_row else fallback
 
 
 def _type_of(template_id: str | None, fallback: str = "weight_reps") -> str:
@@ -313,7 +333,7 @@ def session_exercise(ex: dict, planned_sets: list[dict] | None = None) -> dict:
         planned_sets = [{"type": "normal", "weight_kg": weight, "reps": ex.get("reps_max"), "rpe": None}
                         for _ in range(int(ex.get("sets") or 3))]
     return {
-        "uid": _new_uid(), "template_id": ex.get("template_id"), "name": ex["name"],
+        "uid": _new_uid(), "template_id": ex.get("template_id"), "name": display_name(ex.get("template_id"), ex["name"]),
         "type": ex.get("type") or _type_of(ex.get("template_id")),
         "rest_s": ex.get("rest_s") if ex.get("rest_s") is not None else DEFAULT_REST,
         "superset": ex.get("superset"), "notes": ex.get("notes"),

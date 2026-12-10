@@ -62,6 +62,14 @@ const summary = (type: string, set: LogSetValues): string =>
 // Kurzform für die Spalte „Vorher“: „40 × 12“, „1,7 km · 20:00“.
 const compact = (type: string, set: LogSetValues): string =>
   fieldsOf(type).map((field) => show(field, set[field.key]) || "–").join(fieldsOf(type).some((f) => f.unit === "time") ? " · " : " × ");
+// Suche wortweise, deutsch/englisch gleichgesetzt: „overhead tricep sz“ findet „Überkopf-Trizepsstrecken (SZ)“.
+const SYNONYMS: [RegExp, string][] = [[/überkopf|ueberkopf/g, "overhead"], [/trizeps/g, "triceps"], [/bizeps/g, "biceps"],
+  [/\bez\b|ez-|sz-/g, "sz "], [/kurzhantel/g, "dumbbell"], [/langhantel/g, "barbell"], [/kabel|seilzug/g, "cable"], [/maschine/g, "machine"]];
+const norm = (text: string) => SYNONYMS.reduce((t, [re, to]) => t.replace(re, to), text.toLocaleLowerCase("de-DE"));
+export const matches = (query: string, ...texts: (string | null | undefined)[]) => {
+  const hay = norm(texts.filter(Boolean).join(" | "));
+  return norm(query).split(/[\s()/,-]+/).filter(Boolean).every((word) => hay.includes(word));
+};
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const since = (iso: string) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
 
@@ -100,7 +108,7 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (items: CatalogExe
   const muscles = useMemo(() => Array.from(new Set((data ?? []).map((item) => item.muscle))).sort(), [data]);
   const q = query.trim().toLocaleLowerCase("de-DE");
   const items = (data ?? []).filter((item) => (!muscle || item.muscle === muscle)
-    && (!q || item.name.toLocaleLowerCase("de-DE").includes(q) || (item.alt ?? "").toLocaleLowerCase("de-DE").includes(q)));
+    && (!q || matches(q, item.name, item.alt, ...(item.aliases ?? []))));
   const key = (item: CatalogExercise) => item.template_id ?? `name:${item.name}`;
   const toggle = (item: CatalogExercise) => setChosen((list) => list.some((c) => key(c) === key(item)) ? list.filter((c) => key(c) !== key(item)) : [...list, item]);
   const custom: CatalogExercise | null = q && !items.some((item) => item.name.toLocaleLowerCase("de-DE") === q)
