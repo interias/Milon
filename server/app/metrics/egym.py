@@ -15,7 +15,9 @@ from ..db import engine
 from ..models import Workout
 
 SOURCE = "egym"
-SOURCES_SQL = "('hevy', 'egym')"   # Quellen, die als Krafttraining-Einheit zählen
+SOURCES_SQL = "('hevy', 'egym', 'milon')"   # Quellen, die als Krafttraining-Einheit zählen
+LOGGED = ("hevy", "milon")          # Trainings mit Sätzen (Hevy-Import + in Milon geloggt)
+LOGGED_SQL = "('hevy', 'milon')"
 TITLE = "eGym"
 MINUTES = 60
 KCAL = 200

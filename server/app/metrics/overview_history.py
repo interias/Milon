@@ -33,10 +33,10 @@ def _inputs(cutoff):
         sessions = pd.read_sql(_SESSION_SQL, connection, parse_dates=["started_at", "ended_at"])
         windows = pd.read_sql("SELECT external_id, minute, speed_m_min, hr_bpm, coverage, steady, source FROM run_minutes WHERE model_version='shr-v1'", connection)
         sets = pd.read_sql("SELECT ws.exercise, ws.weight_kg, ws.reps, ws.rpe, w.started_at FROM workout_sets ws "
-                           "JOIN workouts w ON w.id=ws.workout_id WHERE w.source='hevy' AND ws.set_type='normal' "
+                           "JOIN workouts w ON w.id=ws.workout_id WHERE w.source IN ('hevy', 'milon') AND ws.set_type='normal' "
                            "AND ws.weight_kg > 0 AND ws.reps > 0 AND w.started_at <= ?", connection,
                            params=(cutoff.isoformat(sep=" "),), parse_dates=["started_at"])
-        workouts = pd.read_sql("SELECT started_at FROM workouts WHERE source IN ('hevy', 'egym') AND started_at <= ?", connection,
+        workouts = pd.read_sql("SELECT started_at FROM workouts WHERE source IN ('hevy', 'egym', 'milon') AND started_at <= ?", connection,
                                params=(cutoff.isoformat(sep=" "),), parse_dates=["started_at"])
     sessions = sessions[(sessions.started_at <= cutoff) & (sessions.ended_at <= cutoff)].copy()
     if not sets.empty:

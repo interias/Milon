@@ -130,7 +130,7 @@ def load(weeks=12, today=None):
                                    "distance_km": distance if _number(distance) and distance > 0 else None,
                                    "impact_load_km": impact if quality.get("impact_unit_verified") and _number(impact) and impact >= 0 else None})
         sets = session.exec(select(Workout, WorkoutSet).join(WorkoutSet, Workout.id == WorkoutSet.workout_id).where(
-            Workout.source == "hevy", Workout.started_at >= datetime.combine(first_week, time.min),
+            Workout.source.in_(("hevy", "milon")), Workout.started_at >= datetime.combine(first_week, time.min),
             Workout.started_at < datetime.combine(today + timedelta(days=1), time.min))).all()
         for workout, entry in sets:
             if entry.set_type == "warmup" or not entry.reps or entry.reps <= 0 or _muscle_group(entry.exercise) != "Beine":
