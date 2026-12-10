@@ -11,6 +11,7 @@ Drei Analysebereiche — **Körper · Laufen · Kraft** — plus **Coach**. Kern
 - **UI deutsch, Code/Identifier englisch.**
 - Kleine, lauffähige Schritte; nach jedem Schritt kurz zusammenfassen.
 - Secrets nur in `.env` (gitignored). Gesundheitsdaten nie committen (`data/` ist gitignored).
+- **Direkt live (Projektregel, User-Entscheid 2026-12-10):** Milon ist ein privates Single-User-Projekt. Fertige, getestete Änderungen ohne Rückfrage committen, pushen, PR anlegen, mergen und lokal deployen (`docker compose up -d --build`). Das ersetzt hier die globale Regel „vor Push/Merge fragen“. Weiter fragen: Löschen echter Daten (DB, `data/`), Force-Push und Schreiben in fremde Konten über das hinaus, was die Funktion ohnehin tut.
 
 ## Struktur (weicht bewusst von ARCHITECTURE.md ab)
 - **`client/`** (Next.js) und **`server/`** (FastAPI) statt frontend/backend; **kein** docker-compose.
