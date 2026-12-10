@@ -2,12 +2,32 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { api, type LogRecent, type LogSession, type TrainingTemplate, type TrainingTemplates } from "@/lib/api";
+import { api, type LogRecent, type LogSession, type TemplateExercise, type TrainingTemplate, type TrainingTemplates } from "@/lib/api";
 import { Card, PageTitle } from "@/components/ui";
 import { Logger, TemplateEditor } from "@/components/StrengthLogger";
-import { de0 } from "@/lib/format";
+import { de, de0, dur } from "@/lib/format";
 
 const when = (iso: string) => new Date(iso).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+// Übungen einer Vorlage, aufgeklappt unter ihrer Zeile.
+function ExerciseList({ exercises }: { exercises: TemplateExercise[] }) {
+  return <ol className="mt-2 w-full space-y-1 border-l-2 border-accent-2 pl-3 text-xs">
+    {exercises.map((ex, i) => {
+      const reps = ex.reps_min && ex.reps_max ? (ex.reps_min === ex.reps_max ? `${ex.reps_max}` : `${ex.reps_min}–${ex.reps_max}`) : null;
+      return <li key={`${ex.name}-${i}`} className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0">
+          {ex.superset != null && <span className="mr-1 rounded bg-accent-2 px-1 text-[10px] text-white">{"ABCD"[ex.superset] ?? ex.superset}</span>}
+          <Link href={`/kraft/${encodeURIComponent(ex.name)}`} className="hover:text-accent hover:underline">{ex.name}</Link>
+        </span>
+        <span className="shrink-0 text-right tabular-nums text-muted">
+          {ex.sets} × {reps ?? "–"}{reps ? " Wdh." : ""}
+          {ex.weight_kg != null && <> · <b className="text-ink">{de(ex.weight_kg, ex.weight_kg % 1 ? 1 : 0)} kg</b></>}
+          {ex.rest_s ? ` · ${dur(ex.rest_s)}` : ""}
+        </span>
+      </li>;
+    })}
+  </ol>;
+}
 
 export default function Training() {
   const [session, setSession] = useState<LogSession | null | undefined>(undefined);
@@ -17,6 +37,8 @@ export default function Training() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const toggle = (key: string) => setOpen((set) => { const next = new Set(set); if (next.has(key)) next.delete(key); else next.add(key); return next; });
 
   const loadTemplates = () => api.trainingTemplates().then(setTemplates).catch(() => setError("Vorlagen konnten nicht geladen werden."));
   const loadSession = () => api.trainingSession().then((value) => { setSession(value.session); setRecent(value.recent); })
@@ -75,14 +97,15 @@ export default function Training() {
       <p className="mt-1 text-xs text-muted">Mit den Gewichten aus „Nächstes Training“. Dieselben Programme stehen als Routinen in Hevy.</p>
       <div className="mt-2 divide-y divide-line">
         {(templates?.plans ?? []).map((plan) => <div key={plan.key} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold">{plan.name}{plan.dran && <span className="ml-1.5 rounded bg-accent px-1 text-[10px] text-white">dran</span>}</p>
+          <button type="button" onClick={() => toggle(`plan:${plan.key}`)} title={plan.exercises.map((ex) => ex.name).join("\n")} aria-expanded={open.has(`plan:${plan.key}`)} className="min-w-0 text-left">
+            <p className="text-sm font-semibold"><span className="text-muted">{open.has(`plan:${plan.key}`) ? "▾" : "▸"}</span> {plan.name}{plan.dran && <span className="ml-1.5 rounded bg-accent px-1 text-[10px] text-white">dran</span>}</p>
             <p className="text-xs text-muted">{plan.sub} · {plan.exercises.length} Übungen · ~{plan.duration_min} min · diese Woche {plan.done}/{plan.per_week}</p>
-          </div>
+          </button>
           <div className="flex gap-1.5">
             <button type="button" onClick={() => setEditing({ name: `${plan.name} (eigene)`, exercises: plan.exercises.map(({ weight_kg: _, ...ex }) => ex) })} className="rounded border border-line px-3 py-1.5 text-xs">Kopieren</button>
             <button type="button" disabled={busy} onClick={() => start(`plan:${plan.key}`)} className="rounded bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">Starten</button>
           </div>
+          {open.has(`plan:${plan.key}`) && <ExerciseList exercises={plan.exercises} />}
         </div>)}
         {!templates && <p className="py-2 text-sm text-muted" role="status">Wird geladen …</p>}
       </div>
@@ -95,14 +118,15 @@ export default function Training() {
       </div>
       <div className="mt-2 divide-y divide-line">
         {(templates?.own ?? []).map((tpl) => <div key={tpl.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-          <div className="min-w-0">
-            <p className="text-sm font-semibold">{tpl.name}</p>
-            <p className="truncate text-xs text-muted">{tpl.exercises.map((ex) => ex.name).join(" · ")}</p>
-          </div>
+          <button type="button" onClick={() => toggle(`tpl:${tpl.id}`)} title={tpl.exercises.map((ex) => ex.name).join("\n")} aria-expanded={open.has(`tpl:${tpl.id}`)} className="min-w-0 text-left">
+            <p className="text-sm font-semibold"><span className="text-muted">{open.has(`tpl:${tpl.id}`) ? "▾" : "▸"}</span> {tpl.name}</p>
+            <p className="truncate text-xs text-muted">{tpl.exercises.length} Übungen{tpl.notes ? ` · ${tpl.notes}` : ""}</p>
+          </button>
           <div className="flex gap-1.5">
             <button type="button" onClick={() => setEditing(tpl)} className="rounded border border-line px-3 py-1.5 text-xs">Bearbeiten</button>
             <button type="button" disabled={busy} onClick={() => start(`tpl:${tpl.id}`)} className="rounded bg-accent px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60">Starten</button>
           </div>
+          {open.has(`tpl:${tpl.id}`) && <ExerciseList exercises={tpl.exercises} />}
         </div>)}
         {templates && !templates.own.length && <p className="py-2 text-sm text-muted">Noch keine eigene Vorlage – z. B. fürs Home-Gym anlegen oder ein Milon-Programm kopieren.</p>}
       </div>
