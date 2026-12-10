@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { api, type NextTraining as Data, type PlanExercise } from "@/lib/api";
 import { Card } from "@/components/ui";
 import { de, dm } from "@/lib/format";
@@ -107,6 +108,7 @@ export function NextTraining() {
         : <ExerciseRow key={block[0].key} ex={block[0]} onChange={reload} />)}
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-3">
+      <Link href={`/kraft/training?start=plan:${active.key}`} className="rounded bg-accent px-3 py-2 text-sm font-semibold text-white">{active.name} in Milon starten</Link>
       <button type="button" onClick={write} disabled={writing} className="rounded border border-line px-3 py-2 text-sm disabled:opacity-60">{writing ? "Schreibe …" : "Jetzt nach Hevy schreiben"}</button>
       <p className="text-xs text-muted" role="status">{message ?? "Wird nach jedem Hevy-Sync automatisch als Routinen „Milon OK“, „Milon UK“, „Milon Arme A“ und „Milon Arme B“ gesetzt."}</p>
     </div>

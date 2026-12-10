@@ -101,7 +101,7 @@ def compute(start: date, end: date) -> tuple[dict[date, dict], dict[date, int]]:
         ).fetchall() if inspect(con).has_table("walkpad_sessions") else []
         workouts = con.exec_driver_sql(
             "SELECT external_id, started_at, ended_at FROM workouts "
-            "WHERE source='hevy' AND started_at IS NOT NULL AND ended_at IS NOT NULL"
+            f"WHERE source IN {egym.LOGGED_SQL} AND started_at IS NOT NULL AND ended_at IS NOT NULL"
         ).fetchall()
         flat_gym = con.exec_driver_sql(
             "SELECT started_at FROM workouts WHERE source=? AND started_at IS NOT NULL", (egym.SOURCE,)

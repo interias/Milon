@@ -490,6 +490,23 @@ export type TrainingPlan = {
 export type MuscleVolume = { muscle: string; this_week: number; avg_4w: number; planned: number };
 export type WeeklyVolume = { week_start: string; band: [number, number]; muscles: MuscleVolume[] };
 export type NextTraining = { date: string; week_start: string; next: string | null; plans: TrainingPlan[] };
+// Training in Milon loggen (server/app/metrics/strength_log.py)
+export type SetType = "warmup" | "normal" | "failure" | "dropset";
+export type LogSetValues = { type: SetType; weight_kg: number | null; reps: number | null; rpe: number | null; distance_m: number | null; duration_s: number | null; custom_metric: number | null };
+export type LogSet = LogSetValues & { uid: string; done: boolean; target_weight: number | null; target_reps: number | null; target_rpe: number | null };
+export type LogPrevious = { date: string; sets: LogSetValues[] } | null;
+export type LogExercise = {
+  uid: string; template_id: string | null; name: string; type: string; rest_s: number; superset: number | null; notes: string | null;
+  reps_min: number | null; reps_max: number | null; previous: LogPrevious; sets: LogSet[];
+};
+export type LogState = { notes: string; exercises: LogExercise[] };
+export type LogSession = { id: number; title: string; origin: string | null; status: "active" | "saved"; started_at: string; ended_at: string | null; state: LogState; workout_id: number | null; hevy_id: string | null; hevy_error: string | null; template?: TrainingTemplate };
+export type LogRecent = { id: number; title: string; started_at: string; minutes: number; exercises: number; sets: number; volume_kg: number; hevy_id: string | null; hevy_error: string | null };
+export type TemplateExercise = { template_id: string | null; name: string; type: string; sets: number; reps_min: number | null; reps_max: number | null; rest_s: number; superset: number | null; notes: string | null; weight_kg?: number | null };
+export type TrainingTemplate = { id: number; name: string; notes: string | null; exercises: TemplateExercise[]; updated_at: string };
+export type TrainingTemplates = { plans: { key: string; name: string; sub: string; duration_min: number; dran: boolean; done: number; per_week: number; exercises: TemplateExercise[] }[]; own: TrainingTemplate[] };
+export type CatalogExercise = { template_id: string | null; name: string; alt: string | null; type: string; muscle: string; equipment: string | null; last: string | null; count: number; plan: boolean };
+export type TrainingCatalog = { exercises: CatalogExercise[]; hevy: boolean; hevy_count: number; error: string | null };
 export type StrengthIndexPoint = { week: string; raw: number; smoothed: number; anchor: number };
 export type StrengthDriver = { exercise: string; muscle: string; pct: number };
 export type StrengthIndex = {
@@ -959,6 +976,17 @@ export const api = {
   resetStrengthRule: (key: string) => send<StrengthRule>("DELETE", `/metrics/strength/rules/${encodeURIComponent(key)}`),
   strengthVolume: () => get<WeeklyVolume>("/metrics/strength/volume"),
   egym: () => get<Egym>("/metrics/strength/egym"),
+  trainingSession: () => get<{ session: LogSession | null; recent: LogRecent[] }>("/training/session"),
+  trainingStart: (origin: string | null) => send<LogSession>("POST", "/training/session", { origin }),
+  trainingSave: (state: LogState, title?: string) => send<LogSession>("PUT", "/training/session", { state, title: title ?? null }),
+  trainingDiscard: () => send<{ discarded: boolean }>("DELETE", "/training/session"),
+  trainingFinish: (body: { title: string; notes: string; to_hevy: boolean; template_name: string | null }) => send<LogSession>("POST", "/training/session/finish", body),
+  trainingExercise: (body: { template_id: string | null; name: string; type?: string | null; rest_s?: number | null; sets?: number }) => send<LogExercise>("POST", "/training/session/exercise", body),
+  trainingSendToHevy: (id: number) => send<LogSession>("POST", `/training/sessions/${id}/hevy`),
+  trainingTemplates: () => get<TrainingTemplates>("/training/templates"),
+  trainingTemplateSave: (body: { name: string; notes: string | null; exercises: TemplateExercise[] }, id?: number) => send<TrainingTemplate>(id ? "PUT" : "POST", id ? `/training/templates/${id}` : "/training/templates", body),
+  trainingTemplateDelete: (id: number) => send<{ deleted: number }>("DELETE", `/training/templates/${id}`),
+  trainingCatalog: (refresh = false) => get<TrainingCatalog>(`/training/catalog${refresh ? "?refresh=true" : ""}`),
   egymAdd: (day?: string) => send<Egym>("POST", "/metrics/strength/egym", { day: day ?? null }),
   egymRemove: (day: string) => send<Egym>("DELETE", `/metrics/strength/egym/${day}`),
   writeHevyRoutines: () => post<Record<string, unknown>>("/ingest/hevy-routines"),

@@ -72,7 +72,7 @@ def sessions_on(day: date) -> list[dict]:
             ExerciseSession.exercise_type.in_([33, 58]), ExerciseSession.external_id.is_not(None),
         )).scalars().all()
         workouts = session.execute(select(Workout).where(
-            Workout.started_at >= start, Workout.started_at < end, Workout.source == "hevy",
+            Workout.started_at >= start, Workout.started_at < end, Workout.source.in_(("hevy", "milon")),
             Workout.external_id.is_not(None),
         )).scalars().all()
         items = [{"kind": "run", "external_id": run.external_id,
@@ -91,5 +91,5 @@ def valid_session(session: Session, day: date, kind: str, external_id: str) -> b
     row = session.execute(select(model).where(model.external_id == external_id)).scalar_one_or_none()
     if row is None or row.started_at is None or row.started_at.date() != day:
         return False
-    return row.exercise_type in (33, 58) if kind == "run" else row.source == "hevy"
+    return row.exercise_type in (33, 58) if kind == "run" else row.source in ("hevy", "milon")
 

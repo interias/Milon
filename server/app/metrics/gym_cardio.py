@@ -93,7 +93,7 @@ def set_incline(key: str, incline_pct: float | None) -> bool:
 def _rows(start: date | None, end: date | None) -> list[tuple]:
     sql = ("SELECT w.external_id, w.title, w.started_at, s.exercise, s.exercise_template_id, s.set_index, "
            "s.distance_m, s.duration_s, s.notes FROM workout_sets s JOIN workouts w ON w.id = s.workout_id "
-           "WHERE w.source='hevy' AND w.started_at IS NOT NULL AND s.reps IS NULL AND s.weight_kg IS NULL")
+           "WHERE w.source IN ('hevy', 'milon') AND w.started_at IS NOT NULL AND s.reps IS NULL AND s.weight_kg IS NULL")
     with engine.connect() as con:
         rows = con.exec_driver_sql(sql).fetchall()
     out = []

@@ -34,6 +34,7 @@ def init_db() -> None:
     from . import bike_plan  # noqa: F401 -- imported bike training block (local only)
     from .metrics import week_plan  # noqa: F401 -- gym-day overrides outside a bike plan
     from .metrics import strength_plan  # noqa: F401 -- per-exercise rep rules of the strength plan
+    from .metrics import strength_log  # noqa: F401 -- workouts logged in Milon, own templates, Hevy exercise catalog
     from .metrics import weight_phase  # noqa: F401 -- cut/maintain/bulk phases with a rate corridor
     from . import walkpad  # noqa: F401 -- walking pad sessions from the host recorder
     from . import scale  # noqa: F401 -- body scale readings over Web Bluetooth (raw resistances)
