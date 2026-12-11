@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { mechanicsApi, type MechanicsMetric, type RunMechanicsData } from "@/lib/run-mechanics";
 import { de } from "@/lib/format";
+import { Info } from "./Info";
 import styles from "./RunMechanics.module.css";
 
 const value = (number: number | null, unit: string) => number == null ? "–" : de(number, unit === "spm" || unit === "ms" ? 1 : 2);
@@ -63,14 +64,18 @@ export function RunMechanics({ activityId }: { activityId: string }) {
   }, []);
   const metric = data?.metrics.find(item => item.key === selected) ?? data?.metrics[0];
   return <section className={styles.section} aria-label="Laufstil im Verlauf">
-    <header className={styles.header}><div><h2>Laufstil · früh und spät</h2><p>Was sich bei ähnlichem Tempo verändert</p></div><span className={styles.badge}>Garmin · Laufdynamik</span></header>
+    <header className={styles.header}><h2 className="flex items-center gap-1.5">Laufstil · früh und spät<Info className="no-underline! text-muted/70!">
+      <p>Was sich bei ähnlichem Tempo verändert · Garmin · Laufdynamik</p>
+      {metric && <p>{metric.pairs} passende Minutenpaare · {metric.definition}</p>}
+      {metric?.status === "observed" && <p>Unterschiede der Paare: {change(metric.delta_min, metric.unit)} bis {change(metric.delta_max, metric.unit)} {metric.unit === "%" ? "Prozentpunkte" : metric.unit}. Tempoabweichung im Mittel {change(metric.pace_delta_seconds, "ms")} s/km. Verlauf: alle geeigneten Minuten.</p>}
+      {data && <p>{data.method}</p>}
+      <p>SSL% ist der prozentuale Geschwindigkeitsverlust pro Schritt. Die Rohdaten belegen nicht für jede Kennzahl das genaue Sensormodell. Keine absolute SSL-Einheit aus uneindeutigen Garmin-Metadaten abgeleitet.</p>
+    </Info></h2></header>
     {error ? <p className={styles.empty} role="alert">{error} <button onClick={() => setRevision(current => current + 1)}>Erneut laden</button></p> : !data || !metric ? <p className={styles.empty} role="status">Laufstil wird ausgewertet …</p> : <>
-      <div className={styles.toolbar}><label htmlFor={selectId} className="sr-only">Kennzahl</label><select id={selectId} value={metric.key} onChange={event => setSelected(event.target.value)}>{data.metrics.map(item => <option key={item.key} value={item.key}>{item.label} · {item.unit}</option>)}</select><span>{metric.pairs} passende Minutenpaare</span></div>
+      <div className={styles.toolbar}><label htmlFor={selectId} className="sr-only">Kennzahl</label><select id={selectId} value={metric.key} onChange={event => setSelected(event.target.value)}>{data.metrics.map(item => <option key={item.key} value={item.key}>{item.label} · {item.unit}</option>)}</select></div>
       <div className={styles.values}><div><span>Früh</span><strong>{value(metric.early, metric.unit)}<small>{metric.unit}</small></strong></div><div><span>Spät</span><strong>{value(metric.late, metric.unit)}<small>{metric.unit}</small></strong></div><div><span>Veränderung</span><strong className={styles.delta}>{change(metric.delta, metric.unit)}<small>{metric.unit === "%" ? "%-Pkt." : metric.unit}</small></strong></div></div>
       <MechanicsChart metric={metric} midpoint={data.midpoint_minute} />
-      <p className={styles.note}>{metric.definition}</p>
-      {metric.status === "observed" ? <p className={styles.note}>Unterschiede der Paare: {change(metric.delta_min, metric.unit)} bis {change(metric.delta_max, metric.unit)} {metric.unit === "%" ? "Prozentpunkte" : metric.unit}. Tempoabweichung im Mittel {change(metric.pace_delta_seconds, "ms")} s/km. Verlauf: alle geeigneten Minuten.</p> : <p className={styles.note}>{data.status === "excluded" ? data.reason : "Für einen Vergleich brauchen wir sechs passende Minutenpaare mit dieser Kennzahl. Fehlende Werte bleiben offen."}</p>}
-      <details className={styles.method}><summary>So vergleichen wir</summary><p>{data.method}</p><p>SSL% ist der prozentuale Geschwindigkeitsverlust pro Schritt. Die Rohdaten belegen nicht für jede Kennzahl das genaue Sensormodell. Keine absolute SSL-Einheit aus uneindeutigen Garmin-Metadaten abgeleitet.</p></details>
+      {metric.status !== "observed" && <p className={styles.note}>{data.status === "excluded" ? data.reason : "Für einen Vergleich brauchen wir sechs passende Minutenpaare mit dieser Kennzahl. Fehlende Werte bleiben offen."}</p>}
     </>}
   </section>;
 }

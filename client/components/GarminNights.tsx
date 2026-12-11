@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { Card } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { garminNightsApi, nightClock, nightValue, nightWallHour, type GarminNight, type GarminNightList, type NightMetric, type NightStage } from "@/lib/garmin-nights";
 import styles from "./GarminNights.module.css";
 import { useSyncFeedback } from "@/components/SyncFeedback";
@@ -129,7 +130,6 @@ function Rhythm({ data, selected, onSelect, freshDays }: { data: GarminNightList
           <span className={styles.midnight} style={{ left: `${position(0)}%` }} /></span>
       </button>;
     })}</div>
-    <p className={styles.note}>Eine Zeile = ein Schlaffenster. Antippen für die Nacht.</p>
   </div>;
 }
 
@@ -185,7 +185,11 @@ export function GarminNights() {
     }
   }, [requested, night, nightError]);
   return <div ref={section} className={styles.anchor}><Card className={`mt-4 ${styles.card}`}>
-    <div className={styles.header}><div><h2>Deine Nacht</h2><p>Messwerte & Rhythmus · Garmin</p></div>
+    <div className={styles.header}><div><h2 className="flex items-center gap-1.5">Deine Nacht<Info>
+      <p>Messwerte & Rhythmus · Garmin</p>
+      <p>Schlafphasen, Stress und Body Battery sind Garmin-Schätzungen. Lücken bleiben sichtbar.</p>
+      <p>Eine Zeile = ein Schlaffenster. Antippen für die Nacht.</p>
+    </Info></h2></div>
       <div className={styles.period} aria-label="Zeitraum">{requested && <button type="button" onClick={() => { setRequested(undefined); setSelected(""); const url = new URL(window.location.href); url.searchParams.delete("night"); window.history.replaceState(window.history.state, "", url); }}>Heute</button>}{([14, 30] as const).map(value => <button type="button" key={value} aria-pressed={days === value} onClick={() => setDays(value)}>{value} Tage</button>)}</div>
     </div>
     {error && <p className={styles.error} role="alert">{error} <button type="button" onClick={() => setRevision(value => value + 1)}>Erneut laden</button></p>}
@@ -203,7 +207,7 @@ export function GarminNights() {
           {!night.complete && <p className={styles.note}>Phasen unvollständig · Schlafdauer bleibt offen.</p>}
           {night.clock_change && <p className={styles.note}>Zeitumstellung: Die Kurven zeigen tatsächlich vergangene Zeit.</p>}
           <NightPlot key={night.day + (night.synced_at ?? "")} night={night} />
-          <p className={styles.note}>Schlafphasen, Stress und Body Battery sind Garmin-Schätzungen. Lücken bleiben sichtbar.{night.sync_issue ? " Letzter Abruf fehlgeschlagen; letzter verfügbarer Stand." : ""}</p>
+          {night.sync_issue && <p className={styles.note}>Letzter Abruf fehlgeschlagen; letzter verfügbarer Stand.</p>}
         </>}
       </div>
       <Rhythm data={data} selected={selected} freshDays={freshDays} onSelect={day => { setSelected(day); const url = new URL(window.location.href); url.searchParams.set("night", day); window.history.replaceState(window.history.state, "", url); }} />

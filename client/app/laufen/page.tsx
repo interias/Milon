@@ -8,6 +8,7 @@ import { Bars } from "@/components/charts";
 import { StandardizedRunHr } from "@/components/StandardizedRunHr";
 import { RunAnalysisSettings } from "@/components/RunAnalysisSettings";
 import { RunningFitness } from "@/components/RunningFitness";
+import { Info } from "@/components/Info";
 import { RunningMoreAnalyses } from "@/components/RunningMoreAnalyses";
 import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
 import { RunZones } from "@/components/RunZones";
@@ -69,7 +70,7 @@ export default function Laufen() {
     <section aria-labelledby="running-training">
       <h2 id="running-training" className="mb-3 font-display text-lg font-extrabold">Training</h2>
       <Card>
-        <p className="text-xs text-muted">Diese Woche · seit {dm(week.week_start)}</p>
+        <p className="flex items-center gap-1.5 text-sm font-semibold">Diese Woche<Info>Seit {dm(week.week_start)} · Veränderung gegenüber der gesamten Vorwoche · aktuelle Woche noch laufend</Info></p>
         <div className="mt-3 grid grid-cols-3 gap-3 tabular-nums">
           {[
             { label: "Kilometer", value: de(current.km, 1), change: `${delta(current.km, previous.km, 1)} km` },
@@ -77,7 +78,6 @@ export default function Laufen() {
             { label: "Laufzeit", value: `${de0(current.minutes)} min`, change: `${delta(current.minutes, previous.minutes)} min` },
           ].map((item) => <div key={item.label}><p className="text-xs text-muted">{item.label}</p><p className="mt-1 font-display text-xl font-extrabold sm:text-3xl">{item.value}</p><p className="mt-1 text-xs text-muted">{item.change}</p></div>)}
         </div>
-        <p className="mt-3 text-[11px] text-muted">Veränderung gegenüber der gesamten Vorwoche · aktuelle Woche noch laufend</p>
         <div className="mt-5 border-t border-line pt-4">
           <CardTitle title="Wochenkilometer" sub="Letzte 12 Kalenderwochen" />
           {vol ? <Bars data={Array.from({ length: 12 }, (_, i) => {
@@ -112,7 +112,7 @@ export default function Laufen() {
     <section className="mt-6" aria-labelledby="running-records">
       <h2 id="running-records" className="mb-3 font-display text-lg font-extrabold">Bestleistungen</h2>
       <Card>
-        <div className="mb-3 flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Bestzeiten</h3><button className={linkClass} onClick={() => setPanel("records")}>Rekorddetails</button></div>
+        <div className="mb-3 flex items-center justify-between gap-3"><h3 className="flex items-center gap-1.5 text-sm font-semibold">Bestzeiten<Info>Schnellster Abschnitt innerhalb eines Laufs</Info></h3><button className={linkClass} onClick={() => setPanel("records")}>Rekorddetails</button></div>
         {best?.distances.some((d) => d.entries.length > 0) ? <>
             <table className="w-full text-sm tabular-nums">
               <thead>
@@ -136,10 +136,9 @@ export default function Laufen() {
               </tbody>
             </table>
         </> : <p className="text-xs text-muted">Noch keine Bestzeiten verfügbar.</p>}
-        <p className="mt-2 text-[11px] text-muted">Schnellster Abschnitt innerhalb eines Laufs</p>
         <RacePrediction />
         {ach && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-          <p className="text-sm"><strong>{ach.summary.earned} Erfolge</strong><span className="text-muted"> · {de0(ach.summary.points)} Punkte · Level, Beute & Truhe in der Heldenreise</span></p>
+          <p className="text-sm"><strong>{ach.summary.earned} Erfolge</strong><span className="text-muted"> · {de0(ach.summary.points)} Punkte</span> <Info>Level, Beute & Truhe in der Heldenreise</Info></p>
           <Link className={linkClass} href="/heldenreise#sammlung">Zur Heldenreise</Link>
         </div>}
       </Card>

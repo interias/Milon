@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ScaleMeasurement } from "@/lib/api";
 import { pickScale, rememberedScale, watchScale, type ScaleReading } from "@/lib/scale/qnScale";
 import { de, dm, isToday } from "@/lib/format";
+import { Info } from "@/components/Info";
 
 type Phase = "idle" | "measuring" | "saving" | "saved" | "error";
 export const WEIGHT_SAVED = "milon:weight-saved";
@@ -205,7 +206,7 @@ export function ScaleWeigh({ onSaved, compact = false }: { onSaved?: () => void;
       {status}
       {phase === "saved" && reading && (duplicate
         ? "Diese Messung war schon gespeichert."
-        : `Gespeichert · ${reading.source === "stored" ? "aus dem Waagenspeicher" : "live"} · Widerstand ${reading.r1}/${reading.r2}`)}
+        : <span className="inline-flex items-center gap-1.5">Gespeichert<Info>{reading.source === "stored" ? "Aus dem Waagenspeicher" : "Live gemessen"} · Widerstand {reading.r1}/{reading.r2}</Info></span>)}
       {phase === "error" && <span className="text-bad">{error}</span>}
     </p>
     {backfilled.length > 0 && <p className="text-sm text-accent">Aus dem Waagenspeicher nachgetragen: {backfilled.join(" · ")}</p>}

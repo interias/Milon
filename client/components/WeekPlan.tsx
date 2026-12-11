@@ -5,6 +5,7 @@ import { useState } from "react";
 import { api, bikeZwoUrl, type WeekColor, type WeekDay, type WeekItem, type WeekPlan, type WeekToday } from "@/lib/api";
 import { de, de0, dm } from "@/lib/format";
 import { ExecutionLine, Warnings } from "@/components/BikePlan";
+import { Info } from "@/components/Info";
 
 // Farben angelehnt an TrainingPeaks; Farbe steht nie allein, jede Einheit trägt auch ihren Text-Status.
 export const WEEK_COLOR: Record<WeekColor, { bar: string; label: string }> = {
@@ -153,7 +154,7 @@ export function WeekLegend() {
       {(["green", "yellow", "orange", "red", "grey", "sick", "open"] as WeekColor[]).map((k) => (
         <span key={k} className="flex items-center gap-1"><span className="inline-block h-2.5 w-1 rounded-sm" style={{ background: WEEK_COLOR[k].bar }} />{WEEK_COLOR[k].label}</span>
       ))}
-      <span>· Rad im Soll = Dauer ±20 % · Cardio im Soll ab 80 % der Dauer, Lauf oder Rad, an jedem Tag der Woche</span>
+      <Info>Rad im Soll = Dauer ±20 % · Cardio im Soll ab 80 % der Dauer, Lauf oder Rad, an jedem Tag der Woche</Info>
     </div>
   );
 }

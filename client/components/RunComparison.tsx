@@ -6,6 +6,7 @@ import { de, de0 } from "@/lib/format";
 import { finite, paceLabel } from "@/lib/garmin";
 import { routeDate } from "@/lib/run-routes";
 import { runInsightsApi, type RunCohortComparison, type RunDistribution } from "@/lib/run-insights";
+import { Info } from "./Info";
 import styles from "./RunComparison.module.css";
 
 type Metric = "pace_seconds" | "avg_hr";
@@ -125,12 +126,16 @@ export function RunComparison({ activityId }: { activityId: string }) {
   const active = current?.cohort.find(run => run.activity_id === selectedId) || current?.selected;
   return <section className={styles.section} aria-labelledby={headingId}>
     <header className={styles.header}>
-      <div><h2 id={headingId}>Läufe vergleichen</h2><p>Alle anderen passenden Läufe auf dieser Strecke</p></div>
-      {current && <span className={styles.threshold}>≥ {de0(current.threshold_pct)} % Überdeckung · {de0(current.tolerance_m)} m GPS-Toleranz</span>}
+      <h2 id={headingId} className="flex items-center gap-1.5">Läufe vergleichen<Info className="no-underline! text-muted/70!">
+        <p>Alle anderen passenden Läufe auf dieser Strecke</p>
+        {current && <p>≥ {de0(current.threshold_pct)} % Überdeckung · {de0(current.tolerance_m)} m GPS-Toleranz · {current.sensor_label}{current.sensor_since ? ` seit ${dateLabel(current.sensor_since)}` : ""}</p>}
+        {current?.status === "ready" && <p>Abstand = dieser Lauf minus Median. Tempo und Puls gemeinsam lesen; Wetter und Trainingsziel wirken mit.</p>}
+        {current && <p>{current.method} Alle gespeicherten passenden Läufe, auch nach dem ausgewählten Datum; dieser Lauf selbst bleibt aus der Verteilung ausgeschlossen.</p>}
+      </Info></h2>
     </header>
     {error ? <p className={styles.note} role="alert">{error} <button type="button" onClick={() => setRevision(value => value + 1)}>Erneut laden</button></p> : !current ? <p className={styles.note} role="status">Passende Strecken werden verglichen …</p> : <>
       {current.status === "ready" ? <>
-        <p className={styles.scope}><strong>{de0(current.cohort.length)} {current.cohort.length === 1 ? "Vergleichslauf" : "Vergleichsläufe"}</strong>{current.period_start && current.period_end && <span>{dateLabel(current.period_start)}{current.period_start.slice(0, 10) !== current.period_end.slice(0, 10) ? `–${dateLabel(current.period_end)}` : ""}</span>}<span>{current.sensor_label}</span></p>
+        <p className={styles.scope}><strong>{de0(current.cohort.length)} {current.cohort.length === 1 ? "Vergleichslauf" : "Vergleichsläufe"}</strong>{current.period_start && current.period_end && <span>{dateLabel(current.period_start)}{current.period_start.slice(0, 10) !== current.period_end.slice(0, 10) ? `–${dateLabel(current.period_end)}` : ""}</span>}</p>
         <div className={styles.legend} aria-hidden="true"><span><i className={styles.selectedKey} />Dieser Lauf</span><span><i className={styles.dotKey} />Andere Läufe</span><span><i className={styles.medianKey} />Median</span>{Math.max(current.metrics.pace_seconds.n, current.metrics.avg_hr.n) >= 5 && <span><i className={styles.quartileKey} />Mittlere 50 %</span>}</div>
         {active && <div className={styles.readout}>
           <span className={styles.readoutDate}>{active.activity_id === activityId ? "Dieser Lauf" : dateLabel(active.started_at)}</span>
@@ -140,9 +145,7 @@ export function RunComparison({ activityId }: { activityId: string }) {
         <DistributionRow data={current} metric="pace_seconds" activeId={active?.activity_id || activityId} onSelect={setSelectedId} />
         <DistributionRow data={current} metric="avg_hr" activeId={active?.activity_id || activityId} onSelect={setSelectedId} />
         {current.cohort.length < 5 && <p className={styles.note}>{current.cohort.length === 1 ? "Erst ein Vergleichslauf: noch keine Streuung ablesbar." : "Noch wenige Wiederholungen: Einzelwerte und gesamte Spanne, kein Quartilband."}</p>}
-        <p className={styles.note}>Abstand = dieser Lauf minus Median. Tempo und Puls gemeinsam lesen; Wetter und Trainingsziel wirken mit.</p>
       </> : <p className={styles.empty}>{current.reason || "Noch kein anderer Lauf erfüllt die Streckenübereinstimmung."}</p>}
-      <details className={styles.method}><summary>So wird verglichen</summary><p>{current.method}</p><p>{de0(current.tolerance_m)} m GPS-Toleranz · {current.sensor_label}{current.sensor_since ? ` seit ${dateLabel(current.sensor_since)}` : ""}. Alle gespeicherten passenden Läufe, auch nach dem ausgewählten Datum; dieser Lauf selbst bleibt aus der Verteilung ausgeschlossen.</p></details>
     </>}
   </section>;
 }

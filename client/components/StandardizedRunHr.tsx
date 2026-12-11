@@ -5,6 +5,7 @@ import { api, type StandardizedHr, type StandardizedHrPoint } from "@/lib/api";
 import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
 import { RunTrendChart } from "@/components/RunTrendChart";
 import { Card } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { de, dm, pace } from "@/lib/format";
 
 const monthLabel = (month: string) => new Date(`${month.length > 7 ? month : month + "-01"}T12:00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "short", year: "2-digit" });
@@ -37,10 +38,13 @@ export function StandardizedRunHr() {
   const comparison = series?.comparison;
   return <Card className="mt-6">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold">Puls bei gleicher Pace</h2>
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold">Puls bei gleicher Pace<Info>
+        <p>Standardisiert auf Laufminute {data?.reference_minute ?? 30} · Rollierende 8 Wochen aus gleichmäßigen Laufabschnitten</p>
+        <p className="mt-1">Niedriger = bessere Effizienz bei gleicher Pace · Band: 95%-Unsicherheit</p>
+        {latest && usable(latest) && <p className="mt-1">Fenster bis: {monthLabel(latest.month)} · {STATUS[latest.status]}</p>}
+      </Info></h2>
       <span className="rounded-full border border-line px-2 py-0.5 text-[10px] text-muted">Experimentell</span>
     </div>
-    <p className="mt-1 text-xs text-muted">Standardisiert auf Laufminute {data?.reference_minute ?? 30} · Rollierende 8 Wochen aus gleichmäßigen Laufabschnitten</p>
     {loading && <p className="mt-4 text-sm text-muted" role="status">Laufanalyse wird berechnet …</p>}
     {error && <div className="mt-4 text-sm" role="alert"><p>Die Laufanalyse konnte nicht geladen werden.</p><p className="break-words text-xs text-muted">{error}</p><button onClick={() => void refresh()} className="mt-2 underline">Erneut versuchen</button></div>}
     {!loading && data && <>
@@ -50,12 +54,11 @@ export function StandardizedRunHr() {
         </div>
         {latest && usable(latest) && <div className="mt-4">
           <p className="font-display text-3xl font-extrabold">{de(latest.hr, 1)} <span className="text-sm font-normal text-muted">bpm</span></p>
-          <p className="text-xs text-muted">Fenster bis: {monthLabel(latest.month)} · {STATUS[latest.status]}</p>
+          {latest.status !== "ok" && <p className="text-xs text-muted">{STATUS[latest.status]}</p>}
         </div>}
         {latest && !usable(latest) && <p className="mt-4 text-sm text-muted">Aktuell keine ausreichend gestützte Schätzung: {latest.reasons.join(" · ")}</p>}
-        <p className="mt-2 text-xs text-muted">Niedriger = bessere Effizienz bei gleicher Pace</p>
         <RunTrendChart key={series.pace_seconds} label="Puls bei gleicher Pace" unit="bpm" points={series.points.map((p) => ({ ...p, date: p.month, value: usable(p) ? p.hr : null, low: p.ci_low, high: p.ci_high, detail: `${p.runs} Läufe · ${p.local_runs} nahe Referenz` }))} />
-        <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted"><span>Band: 95%-Unsicherheit</span><button className="underline underline-offset-4" onClick={() => setDetails(true)}>Details</button></div>
+        <div className="mt-2 flex items-center justify-end gap-3 text-xs text-muted"><button className="underline underline-offset-4" onClick={() => setDetails(true)}>Details</button></div>
         {details && <RunAnalysisDialog title="Puls bei gleicher Pace · Details" onClose={() => setDetails(false)}>
         <p className="text-[11px] text-muted">Band: nominales 95%-Intervall aus Lauf-Bootstrap. Überlappende Fenster sind keine unabhängigen Messungen. Lücken: nicht ausreichend auswertbar.</p>
         {comparison && <p className="mt-3 text-xs">{monthLabel(comparison.from_month)} → {monthLabel(comparison.to_month)}: {comparison.delta > 0 ? "+" : ""}{de(comparison.delta, 1)} bpm (95%-Intervall {de(comparison.ci_low, 1)} bis {de(comparison.ci_high, 1)}). {comparison.verdict === "unclear" ? "Unterschied unklar." : comparison.verdict === "lower" ? "Standardisierter Puls niedriger." : "Standardisierter Puls höher."}</p>}

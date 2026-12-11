@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, type MacroPoint, type NutritionFoods, type NutritionFood, type NutritionMeals, type NutritionToday } from "@/lib/api";
 import { Card } from "@/components/ui";
 import { RunTrendChart } from "@/components/RunTrendChart";
+import { Info } from "@/components/Info";
 import { de0, dm } from "@/lib/format";
 
 const COLOR = { kcal: "var(--color-ink)", protein: "#00917d", carb: "#ab7f00", fat: "#2a78d6" } as const;
@@ -32,8 +33,13 @@ export function MacrosToday() {
   if (!data) return <Card><h2 className="text-sm font-semibold">Heute gegessen</h2><p className="mt-3 text-xs text-muted" role="status">{error ? "Daten konnten nicht geladen werden." : "Wird geladen …"}</p></Card>;
   return <Card>
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 className="text-sm font-semibold">Heute gegessen · {dm(data.date)}</h2>
-      <p className="text-xs text-muted">{data.entries ? `${data.entries} Einträge · zuletzt ${data.last_entry} Uhr` : "noch nichts eingetragen"} · {SOURCE[data.source]}</p>
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold">Heute gegessen · {dm(data.date)}<Info>
+        <p>{data.entries ? `${data.entries} Einträge · zuletzt ${data.last_entry} Uhr` : "noch nichts eingetragen"} · {SOURCE[data.source]}</p>
+        <p className="mt-1">Ziele aus dem Tagebuch{data.protein_target != null ? ` · Milon-Referenz für Protein ${de0(data.protein_target)} g` : ""}
+          {data.source === "biss" ? " · der Tag endet wie in BISS um 04:00 Uhr" : ""}
+          {data.avg7_days ? ` · Ø aus ${data.avg7_days} erfassten Tagen davor` : ""}</p>
+      </Info></h2>
+      {!data.entries && <p className="text-xs text-muted">noch nichts eingetragen</p>}
     </div>
     <div className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
       {MACROS.map((key) => {
@@ -50,11 +56,6 @@ export function MacrosToday() {
         </div>;
       })}
     </div>
-    <p className="mt-4 text-xs text-muted">
-      Ziele aus dem Tagebuch{data.protein_target != null ? ` · Milon-Referenz für Protein ${de0(data.protein_target)} g` : ""}
-      {data.source === "biss" ? " · der Tag endet wie in BISS um 04:00 Uhr" : ""}
-      {data.avg7_days ? ` · Ø aus ${data.avg7_days} erfassten Tagen davor` : ""}
-    </p>
   </Card>;
 }
 
@@ -65,12 +66,12 @@ export function MacroTrend({ macro }: { macro: "carb" | "fat" }) {
   const [raw, setRaw] = useState(false);
   useEffect(() => { api.nutritionMacro(macro, 60).then(setPoints).catch(() => setError(true)); }, [macro]);
   return <Card className="min-w-0">
-    <h2 className="text-sm font-semibold">{LABEL[macro]} · Verlauf</h2>
+    <h2 className="flex items-center gap-1.5 text-sm font-semibold">{LABEL[macro]} · Verlauf<Info>Bis zu 60 Tage · 7-Tage-Mittel</Info></h2>
     {points ? <RunTrendChart label={`${LABEL[macro]} · 7-Tage-Mittel`} unit="g" showPoints={false}
       points={points.map((point) => ({ date: point.date, value: point.avg7, detail: `${point.days7} erfasste Tage im 7-Tage-Fenster` }))}
       observations={raw ? points.map((point) => ({ date: point.date, value: point.value, detail: "Erfasste Tagesmenge" })) : []} />
       : <p className="mt-4 text-xs text-muted" role="status">{error ? "Daten konnten nicht geladen werden." : "Wird geladen …"}</p>}
-    <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted"><span>Bis zu 60 Tage · 7-Tage-Mittel</span>
+    <div className="mt-2 flex flex-wrap justify-end gap-2 text-xs text-muted">
       <label className="flex items-center gap-2"><input type="checkbox" checked={raw} onChange={(event) => setRaw(event.target.checked)} />Tageswerte</label></div>
   </Card>;
 }
@@ -91,7 +92,7 @@ export function FoodInsights() {
   const chip = (on: boolean) => `rounded border px-2.5 py-1 text-xs ${on ? "border-accent bg-accent text-white" : "border-line"}`;
   return <Card className="min-w-0">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold">Lieblingslebensmittel & Quellen</h2>
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold">Lieblingslebensmittel & Quellen{data && rows.length > 0 && <Info>{data.recorded_days} erfasste Tage{tab !== "favorites" ? " · Anteil an der Gesamtmenge im Zeitraum" : ""} · Namen aus FDDB und BISS werden nicht zusammengeführt.</Info>}</h2>
       <div className="flex gap-1">{PERIODS.map(([value, label]) => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)} className={chip(days === value)}>{label}</button>)}</div>
     </div>
     <div className="mt-3 flex flex-wrap gap-1">{TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={chip(tab === key)}>{label}</button>)}</div>
@@ -108,7 +109,6 @@ export function FoodInsights() {
           <p className="mt-1 text-xs text-muted">{tab === "favorites" ? `an ${row.days} Tagen · ${de0(row.kcal)} kcal · ${de0(row.protein)} g Protein gesamt` : `${row.count}× an ${row.days} Tagen`}</p>
         </li>;
       })}</ol>}
-    {data && rows.length > 0 && <p className="mt-4 text-xs text-muted">{data.recorded_days} erfasste Tage{tab !== "favorites" ? " · Anteil an der Gesamtmenge im Zeitraum" : ""} · Namen aus FDDB und BISS werden nicht zusammengeführt.</p>}
   </Card>;
 }
 
@@ -118,7 +118,7 @@ export function MealSplit() {
   const [error, setError] = useState(false);
   useEffect(() => { api.nutritionMeals(30).then(setData).catch(() => setError(true)); }, []);
   return <Card className="min-w-0">
-    <h2 className="text-sm font-semibold">Mahlzeiten · Ø je Tag</h2>
+    <h2 className="flex items-center gap-1.5 text-sm font-semibold">Mahlzeiten · Ø je Tag{data && data.meals.length > 0 && <Info>{data.recorded_days} {data.recorded_days === 1 ? "erfasster Tag" : "erfasste Tage"} aus BISS, letzte 30 Tage · Balken = Anteil am Tages-Protein. BISS ordnet die Mahlzeit nach der Uhrzeit zu.</Info>}</h2>
     {!data ? <p className="mt-4 text-xs text-muted" role="status">{error ? "Daten konnten nicht geladen werden." : "Wird geladen …"}</p>
       : data.meals.length === 0 ? <p className="mt-4 text-xs text-muted">Mahlzeiten kennt nur BISS. Sobald dort Einträge liegen, erscheint hier die Verteilung.</p>
       : <>
@@ -128,7 +128,6 @@ export function MealSplit() {
           <div className="mt-1"><Bar share={(meal.protein_share ?? 0) / 100} color={COLOR.protein} /></div>
           <p className="mt-1 text-xs text-muted">{de0(meal.kcal)} kcal · {de0(meal.carb)} g KH · {de0(meal.fat)} g Fett</p>
         </li>)}</ul>
-        <p className="mt-4 text-xs text-muted">{data.recorded_days} {data.recorded_days === 1 ? "erfasster Tag" : "erfasste Tage"} aus BISS, letzte 30 Tage · Balken = Anteil am Tages-Protein. BISS ordnet die Mahlzeit nach der Uhrzeit zu.</p>
       </>}
   </Card>;
 }

@@ -740,6 +740,9 @@ Schlankes Zwei-Container-Setup für **Docker Desktop** (verifiziert lauffähig, 
 - Wiegen (`DailyWeighCard`) und Check-in (`CheckIn hideWhenDone`) stehen nebeneinander als erste Karten (flex-wrap, schmal untereinander). Jede verschwindet **sofort**, wenn erledigt (Check-in ohne 2,5-s-Bestätigung; Wiegen nach erneutem Abruf „heute gewogen?“, weil nachgetragene Speicher-Wiegungen dasselbe `onSaved` auslösen). Erneut wiegen nur noch auf der Körper-Seite/`/wiegen`.
 - **Entfernt (User-Entscheid):** Coach-Karte unten und die Zeitreise (`OverviewHistory`, `MonthlyRecap`, `lib/overview-history.ts`, `lib/monthly-recap.ts` samt Test). Server-Seite `overview_history`/`GET /metrics/overview/history` bleibt.
 
+## Ruhige Oberfläche (2026-12-11)
+- Randinfos (Untertitel, Stand, Messtage, Methode, Vorbehalte, Quellen) stehen nicht mehr als graue Zeilen, sondern im **ⓘ-Toggletip** `components/Info.tsx` (Maus = Drüberfahren, Handy = Tippen; Portal, an den Rand geklemmt). `CardTitle`/`Kpi`/`PageTitle` legen ihr `sub` automatisch dort ab. Regeln + Quellen: `docs/ux-ruhig.md`. Rund 210 Zeilen auf allen Seiten außer Heldenreise und „Mein Jahr“ (eigenes Design) verschoben. Bei 375 px ohne Überlauf geprüft.
+
 ## Übersicht: Kalorien heute + Briefing ausblendbar (2026-10-28)
 - **Karte „Kalorien heute“** (`components/TodayKcal.tsx`, unter der Wetterkarte): Prognose = Grundverbrauch + typische Verdauung + Bewegung (bisher heute, mindestens das 14-T-Mittel) → `adaptive_tdee().tdee_forecast` (+ `active_avg`, `intake_today_last` = Uhrzeit des letzten FDDB-Eintrags). Gegessen = FDDB heute, Rest = Prognose − gegessen.
 - **FDDB tagsüber alle 30 min** (Cron 04–23 Uhr, :00/:30) statt nur 04:30. Jeder inkrementelle Import **ersetzt die letzten 3 Tage** (`fddb.RECENT_DAYS`) ganz, damit tagsüber geänderte/gelöschte Einträge nicht doppelt zählen (Upsert-Schlüssel enthält kcal). Test `tests/test_fddb_recent.py`.

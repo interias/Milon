@@ -6,6 +6,7 @@ import { api, type BikeCheckpoints, type BikePlanOverview } from "@/lib/api";
 import { Card, CardTitle, Loading, ApiError, PageTitle } from "@/components/ui";
 import { CheckpointTable, FTP_SOURCE, SessionCard, Warnings } from "@/components/BikePlan";
 import { WeekEditor } from "@/components/BikePlanEditor";
+import { Info } from "@/components/Info";
 import { de, de0, dm } from "@/lib/format";
 
 function ImportCard({ onDone, replace }: { onDone: () => void; replace?: boolean }) {
@@ -24,11 +25,13 @@ function ImportCard({ onDone, replace }: { onDone: () => void; replace?: boolean
   };
   return (
     <div className="grid gap-2">
-      <p className="text-xs text-muted">{replace ? "Ein neuer Plan ersetzt den aktiven (der alte bleibt gespeichert, aber inaktiv)." : "Plan als JSON oder als HTML-Datei mit eingebettetem Datensatz (#agent-context) hochladen. Er wird nur lokal gespeichert."}</p>
-      <label className="justify-self-start cursor-pointer rounded-md border border-accent px-3 py-1.5 text-xs font-semibold text-accent">
-        {busy ? "lädt …" : "Plan-Datei wählen"}
-        <input ref={ref} type="file" accept=".json,.html,.htm,application/json,text/html" className="sr-only" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} />
-      </label>
+      <div className="flex items-center gap-2">
+        <label className="cursor-pointer rounded-md border border-accent px-3 py-1.5 text-xs font-semibold text-accent">
+          {busy ? "lädt …" : "Plan-Datei wählen"}
+          <input ref={ref} type="file" accept=".json,.html,.htm,application/json,text/html" className="sr-only" disabled={busy} onChange={(e) => upload(e.target.files?.[0])} />
+        </label>
+        <Info>{replace ? "Ein neuer Plan ersetzt den aktiven (der alte bleibt gespeichert, aber inaktiv)." : "Plan als JSON oder als HTML-Datei mit eingebettetem Datensatz (#agent-context) hochladen. Er wird nur lokal gespeichert."}</Info>
+      </div>
       {msg && <p role="status" className="text-xs">{msg}</p>}
     </div>
   );
@@ -73,10 +76,12 @@ export default function RadPlan() {
 
     <div className="grid items-start gap-4 [&>*]:min-w-0 lg:grid-cols-2">
       <Card>
-        <CardTitle title="FTP" sub="Grundlage aller Watt im Plan — Ramp-Test wird erkannt (75 % der besten Minute), ein Handwert übersteuert" />
+        <CardTitle title="FTP" sub={<>
+          <p>Grundlage aller Watt im Plan — Ramp-Test wird erkannt (75 % der besten Minute), ein Handwert übersteuert</p>
+          <p className="mt-1">Aktuell seit {dm(ftp.date)} · {FTP_SOURCE[ftp.source]}</p>
+        </>} />
         <p className="text-3xl font-semibold tabular-nums">{de0(ftp.watts)} <span className="text-base font-normal text-muted">W</span>
           {ftp.wkg != null && <span className="ml-2 text-sm font-normal text-muted">{de(ftp.wkg, 2)} W/kg</span>}</p>
-        <p className="text-[11px] text-muted">seit {dm(ftp.date)} · {FTP_SOURCE[ftp.source]}</p>
         <ul className="mt-3 divide-y divide-line text-xs tabular-nums">
           {[...ftp.history].reverse().map((e, i) => (
             <li key={`${e.source}-${e.id ?? i}`} className="flex items-center justify-between gap-3 py-1.5">
@@ -96,10 +101,12 @@ export default function RadPlan() {
       </Card>
 
       <Card>
-        <CardTitle title="Stand" sub="Kern-Einheiten (ohne optionale) erledigt — auf dem Rad oder als Lauf" />
+        <CardTitle title="Stand" sub={<>
+          <p>Kern-Einheiten (ohne optionale) erledigt — auf dem Rad oder als Lauf</p>
+          <p className="mt-1">{progress.optional_done} optionale gefahren · {progress.missed} verpasst</p>
+        </>} />
         <p className="text-3xl font-semibold tabular-nums">{progress.core_done}<span className="text-base font-normal text-muted"> / {progress.core}</span></p>
         <div className="mt-2 h-2 overflow-hidden rounded bg-surface-alt"><div className="h-full bg-accent" style={{ width: `${(progress.core_done / Math.max(1, progress.core)) * 100}%` }} /></div>
-        <p className="mt-2 text-[11px] text-muted">{progress.optional_done} optionale gefahren · {progress.missed} verpasst</p>
         {(data.zones ?? []).length > 0 && (
           <table className="mt-3 w-full text-xs tabular-nums">
             <tbody className="divide-y divide-line">
@@ -112,13 +119,12 @@ export default function RadPlan() {
 
     <section aria-label="Wochen" className="mt-4 grid gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Wochen</h2>
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">Wochen{edit && <Info>Einheiten auf einen anderen Tag ziehen (belegter Tag = tauschen), bearbeiten, löschen oder an Ruhetagen neu anlegen. Gym-Tage je Tag festlegen; Krafttrainings aus Hevy zählen für die Regeln automatisch mit.</Info>}</h2>
         <button type="button" onClick={() => setEdit(!edit)} aria-pressed={edit}
           className={`rounded-md border px-3 py-1 text-xs font-semibold ${edit ? "border-accent bg-accent text-white" : "border-accent text-accent"}`}>
           {edit ? "Fertig" : "Bearbeiten"}
         </button>
       </div>
-      {edit && <p className="text-[11px] text-muted">Einheiten auf einen anderen Tag ziehen (belegter Tag = tauschen), bearbeiten, löschen oder an Ruhetagen neu anlegen. Gym-Tage je Tag festlegen; Krafttrainings aus Hevy zählen für die Regeln automatisch mit.</p>}
       {weeks.map((w) => {
         const done = w.sessions.filter((s) => s.status === "done" || s.status === "run").length;
         return (

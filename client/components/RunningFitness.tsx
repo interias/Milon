@@ -5,6 +5,7 @@ import { api, type RunningFitnessData } from "@/lib/api";
 import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
 import { RunTrendChart } from "@/components/RunTrendChart";
 import { Card } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { de, dm, pace } from "@/lib/format";
 
 type Metric = "vo2" | "hr";
@@ -34,19 +35,22 @@ export function RunningFitness() {
   const value = latest && (metric === "vo2" ? latest.vo2_eq : latest.hr);
   const calibration = data?.calibration;
   return <Card className="mt-6">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">Eigener Lauf-Fitness-Trend</h2><span className="rounded-full border border-line px-2 py-0.5 text-[10px] text-muted">Experimentell</span></div>
-    <p className="mt-1 text-xs text-muted">{data?.window_days ?? 56} Tage gemeinsam ausgewertet · Referenz {pace((data?.reference_pace_seconds ?? 360) / 60)} /km bei Laufminute {data?.reference_minute ?? 20}</p>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="flex items-center gap-1.5 text-sm font-semibold">Eigener Lauf-Fitness-Trend<Info>
+      <p>{data?.window_days ?? 56} Tage gemeinsam ausgewertet · Referenz {pace((data?.reference_pace_seconds ?? 360) / 60)} /km bei Laufminute {data?.reference_minute ?? 20}</p>
+      {latest && <p className="mt-1">Letzter geeigneter Wert: {dm(latest.date)} · {latest.runs} Läufe, davon {latest.local_runs} nahe Referenz</p>}
+      <p className="mt-1">{metric === "vo2" ? "Höher = bessere geschätzte Fitness · Vorläufige Schätzung" : "Niedriger = bessere Effizienz bei gleicher Pace"} · Band: 95%-Unsicherheit</p>
+    </Info></h2><span className="rounded-full border border-line px-2 py-0.5 text-[10px] text-muted">Experimentell</span></div>
     {loading && <p className="mt-4 text-sm text-muted" role="status">Fitness-Trend wird berechnet …</p>}
     {error && <div className="mt-4 text-xs" role="alert"><p>Der Fitness-Trend konnte nicht geladen werden.</p><p className="break-words text-muted">{error}</p><button className="mt-2 underline" onClick={() => void refresh()}>Erneut versuchen</button></div>}
     {!loading && data && <>
       <div className="mt-4 flex flex-wrap gap-2">{([ ["vo2", "VO₂-Äquivalent"], ["hr", "Standardisierter Puls"] ] as const).map(([key, label]) => <button key={key} aria-pressed={metric === key} onClick={() => setMetric(key)} className={`rounded border px-3 py-2 text-sm ${metric === key ? "border-accent bg-accent/10 text-accent" : "border-line text-muted"}`}>{label}</button>)}</div>
-      {latest && <div className="mt-4"><p className="font-display text-3xl font-extrabold">{de(value, 1)} <span className="text-sm font-normal text-muted">{metric === "vo2" ? "ml/kg/min" : "bpm"}</span></p><p className="mt-1 text-xs text-muted">Letzter geeigneter Wert: {dm(latest.date)} · {latest.runs} Läufe, davon {latest.local_runs} nahe Referenz</p></div>}
-      <p className="mt-2 text-xs text-muted">{metric === "vo2" ? "Höher = bessere geschätzte Fitness · Vorläufige Schätzung" : "Niedriger = bessere Effizienz bei gleicher Pace"}{latest?.status === "sensitive" ? " · Unsicherer Wert" : ""}</p>
+      {latest && <div className="mt-4"><p className="font-display text-3xl font-extrabold">{de(value, 1)} <span className="text-sm font-normal text-muted">{metric === "vo2" ? "ml/kg/min" : "bpm"}</span></p></div>}
+      {latest?.status === "sensitive" && <p className="mt-2 text-xs text-muted">Unsicherer Wert</p>}
       {current && (metric === "vo2" ? current.vo2_eq : current.hr) == null && <p className="mt-2 text-xs text-muted">Aktuell keine geeignete Schätzung.{latest ? " Angezeigt wird der letzte verfügbare Wert." : ""}</p>}
       <RunTrendChart label={metric === "vo2" ? "Eigener VO₂-Trend" : "Standardisierter Puls"} unit={metric === "vo2" ? "ml/kg/min" : "bpm"}
         points={data.points.map((p) => ({ ...p, value: metric === "vo2" ? p.vo2_eq : p.hr, low: metric === "vo2" ? p.vo2_low : p.ci_low, high: metric === "vo2" ? p.vo2_high : p.ci_high, detail: `${p.runs} Läufe · ${p.local_runs} nahe Referenz` }))}
         observations={raw ? data.observations.map((p) => ({ ...p, value: metric === "vo2" ? p.vo2_eq : p.hr })) : []} />
-      <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted"><span>Band: 95%-Unsicherheit{raw ? " · Einzelwerte eingeblendet" : ""}</span><button className="underline underline-offset-4" onClick={() => setDetails(true)}>Details</button></div>
+      <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted"><span>{raw ? "Einzelwerte eingeblendet" : ""}</span><button className="underline underline-offset-4" onClick={() => setDetails(true)}>Details</button></div>
       {details && <RunAnalysisDialog title="Eigener Lauf-Fitness-Trend · Details" onClose={() => setDetails(false)}>
       {metric === "vo2" && <p className="mt-2 text-xs text-muted">{calibration?.provisional ? `Vorläufige Skala · Ruhepulsannahme ${de(calibration.rest_hr, 0)} bpm, keine Ruhemessung.` : "Persönliches Modelläquivalent, keine gemessene VO₂max."} {calibration?.max_hr == null && "Eine wiederholt erreichte hohe Pulsreferenz fehlt noch; bis dahin steht der Puls-Trend zur Verfügung."}</p>}
       {latest?.status === "sensitive" && <p className="mt-2 text-xs text-muted">Der letzte Wert reagiert empfindlich auf einzelne Läufe und ist entsprechend unsicher.</p>}

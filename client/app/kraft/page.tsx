@@ -13,6 +13,7 @@ import { EgymCard } from "@/components/EgymCard";
 import { TrainingEntry } from "@/components/TrainingEntry";
 import { RULES_EVENT, ruleChip } from "@/components/StrengthRule";
 import { de, dm } from "@/lib/format";
+import { Info } from "@/components/Info";
 
 const MUSCLE_ICON: Record<string, string> = {
   Beine: "beine", Brust: "brust", Rücken: "ruecken", Schultern: "schultern",
@@ -93,7 +94,7 @@ export default function Kraft() {
     <div className="mb-4"><EgymCard /></div>
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="text-sm font-semibold">Gesamtstärke</h2>
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">Gesamtstärke{index?.value != null && <Info>Basis 100 = {month(index.base_week)}{latestWeek ? ` · zuletzt Woche ab ${dm(latestWeek)}` : ""}</Info>}</h2>
         <div className="flex gap-1" aria-label="Zeitraum der Gesamtstärke">
           {PERIODS.map(([key, label]) => <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)} className={`rounded border px-3 py-1.5 text-xs font-semibold ${period === key ? "border-accent bg-accent text-white" : "border-line text-muted"}`}>{label}</button>)}
         </div>
@@ -103,7 +104,6 @@ export default function Kraft() {
           <span className="font-display text-4xl font-extrabold text-accent">{de(index.value, 0)}</span>
           <span className={`text-sm font-semibold ${index.trend === "steigt" ? "text-good" : index.trend === "faellt" ? "text-bad" : "text-muted"}`}>{index.window_delta_pct > 0 ? "+" : ""}{de(index.window_delta_pct, 1)} % · {period === "all" ? "seit Start" : period.toUpperCase()}</span>
         </div>
-        <p className="mt-1 text-xs text-muted">Basis 100 = {month(index.base_week)}{latestWeek ? ` · zuletzt Woche ab ${dm(latestWeek)}` : ""}</p>
         <RunTrendChart label="Gesamtstärke · geglätteter Wochenverlauf" unit="Index" showPoints={false} points={series.map((point) => ({ date: point.week, value: point.smoothed }))} />
         <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
           {([["Steigende Beiträge", index.drivers_up, "text-good"], ["Fallende Beiträge", index.drivers_down, "text-bad"]] as const).map(([label, drivers, color]) => drivers?.length > 0 && <div key={label}><span className="text-muted">{label}: </span>{drivers.slice(0, 2).map((driver, i) => <span key={driver.exercise}>{i > 0 && " · "}<Link href={`/kraft/${encodeURIComponent(driver.exercise)}`} className={`${color} hover:underline`}>{driver.exercise.split(" (")[0]} {driver.pct > 0 ? "+" : ""}{de(driver.pct, 1)} %</Link></span>)}</div>)}
@@ -117,17 +117,19 @@ export default function Kraft() {
 
     <Card className="mt-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div><h2 className="text-sm font-semibold">Trainingsumfang</h2><p className="mt-1 text-xs text-muted">{lastTonnage ? `Letzte erfasste Trainingswoche · ab ${dm(lastTonnage.week)}` : "Erfasste bewegte Last"}</p></div>
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">Trainingsumfang<Info>{lastTonnage ? `Letzte erfasste Trainingswoche · ab ${dm(lastTonnage.week)}` : "Erfasste bewegte Last"}</Info></h2>
         <p className="text-lg font-semibold tabular-nums">{lastTonnage ? `${de(lastTonnage.tonnage_kg / 1000, 1)} t` : <span className="text-xs font-normal text-muted">{status("tonnage", tonnage != null)}</span>}</p>
       </div>
     </Card>
 
     <Card className="mt-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <button type="button" onClick={toggleCatalog} aria-expanded={catalogOpen} className="text-left">
-          <h2 className="text-sm font-semibold">Übungen <span className="text-muted">{catalogOpen ? "▾" : "▸"}</span></h2>
-          <p className="mt-1 text-xs text-muted">{showAll ? "Gesamte Historie" : "In den letzten 90 Tagen trainiert"} · {filtered.length} {catalogOpen ? "angezeigt" : "Übungen · aufklappen"}</p>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button type="button" onClick={toggleCatalog} aria-expanded={catalogOpen} className="text-left">
+            <h2 className="text-sm font-semibold">Übungen <span className="font-normal text-muted">{filtered.length} {catalogOpen ? "▾" : "▸"}</span></h2>
+          </button>
+          <Info>{showAll ? "Gesamte Historie" : "In den letzten 90 Tagen trainiert"} · {filtered.length} {catalogOpen ? "angezeigt" : "Übungen · aufklappen"} · Wert rechts = geschätztes 1RM</Info>
+        </div>
         {catalogOpen && <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={showAll} onChange={(event) => setShowAll(event.target.checked)} />Alle Übungen</label>}
       </div>
       {catalogOpen && <><input aria-label="Übung suchen" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Übung suchen …" className="my-4 w-full rounded border border-line bg-surface-alt px-3 py-2 text-base sm:text-sm" />
@@ -137,7 +139,7 @@ export default function Kraft() {
         </h3>
         {items.map((exercise) => <Link key={exercise.exercise} href={`/kraft/${encodeURIComponent(exercise.exercise)}`} className="flex items-center justify-between gap-3 border-b border-line py-2 hover:bg-surface-alt">
           <div className="min-w-0"><p className="text-sm">{records.has(exercise.exercise) && <span title="Bestleistung in den letzten 30 Tagen">🏆 </span>}{exercise.exercise}</p><p className="mt-0.5 text-xs text-muted">Zuletzt {new Date(`${exercise.last}T12:00:00`).toLocaleDateString("de-DE")}{rules.get(exercise.exercise) && <span className="text-accent"> · {ruleChip(rules.get(exercise.exercise)!)}</span>}</p></div>
-          <div className="shrink-0 text-right"><p className="text-sm font-semibold tabular-nums">{de(exercise.e1rm, 1)} kg</p><p className="text-[11px] text-muted">geschätztes 1RM ›</p></div>
+          <div className="shrink-0 text-right"><p className="text-sm font-semibold tabular-nums" title="geschätztes 1RM">{de(exercise.e1rm, 1)} kg <span className="font-normal text-muted">›</span></p></div>
         </Link>)}
       </section>)}</div>}</>}
     </Card>

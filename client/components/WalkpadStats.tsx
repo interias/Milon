@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type WalkpadDaily, type WalkpadLive } from "@/lib/api";
 import { Card } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { de, de0, dm, dur } from "@/lib/format";
 
 const TILE = "rounded-lg border border-line px-3 py-2";
@@ -86,7 +87,10 @@ export function WalkpadDailyStats({ days = 37, revision = 0, onLoaded }: { days?
   const t = data?.total, p = data?.previous ?? undefined;
 
   return <Card className="mt-4">
-    <h2 className="text-sm font-semibold">Laufband · letzte {days} Tage</h2>
+    <h2 className="flex items-center gap-1.5 text-sm font-semibold">Laufband · letzte {days} Tage<Info>
+      <p>{m.label} je Tag{m.unit ? ` (${m.unit})` : ""} · heller Balken = heute, noch offen</p>
+      <p>Vergleich mit den {days} Tagen davor. Schritte geschätzt aus der Strecke, kcal = Aktivkalorien nach der ACSM-Gehformel inkl. Steigung.</p>
+    </Info></h2>
     {!data || !t ? <p className="mt-3 text-xs text-muted" role="status">{failed ? "Daten konnten nicht geladen werden." : "Wird geladen …"}</p> : <>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Tile label="Gehzeit" value={`${de0(t.minutes)} min`} sub={delta(t.minutes, p?.minutes, de0)} />
@@ -128,7 +132,6 @@ export function WalkpadDailyStats({ days = 37, revision = 0, onLoaded }: { days?
           })}
         </div>
       </div>
-      <p className="mt-2 text-xs text-muted">{m.label} je Tag{m.unit ? ` (${m.unit})` : ""} · heller Balken = heute, noch offen</p>
 
       <details className="mt-3 text-xs text-muted">
         <summary className="cursor-pointer py-1">Werte als Tabelle</summary>
@@ -147,9 +150,6 @@ export function WalkpadDailyStats({ days = 37, revision = 0, onLoaded }: { days?
           </table>
         </div>
       </details>
-      <p className="mt-3 text-xs text-muted">
-        Vergleich mit den {days} Tagen davor. Schritte geschätzt aus der Strecke, kcal = Aktivkalorien nach der ACSM-Gehformel inkl. Steigung.
-      </p>
     </>}
   </Card>;
 }

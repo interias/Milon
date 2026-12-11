@@ -5,6 +5,7 @@ import Link from "next/link";
 import { bodyProgress, type BodyProgressData, type BodyProgressObservation } from "@/lib/body-progress";
 import { measurementDate, formatCm, signedCm } from "@/lib/circumferences";
 import { Card } from "@/components/ui";
+import { Info } from "@/components/Info";
 import styles from "./BodyProgress.module.css";
 
 const range = (observation: BodyProgressObservation) => observation.first_date
@@ -19,9 +20,8 @@ function ObservationRow({ label, detail, baseline, current, delta, unit, countLa
   delta: number | null; unit: string; countLabel: string; missing: string;
 }) {
   return <div className={styles.row}>
-    <div className={styles.name}><strong>{label}</strong><span>{detail}</span></div>
+    <div className={styles.name}><strong className="flex items-center gap-1.5">{label}<Info><p>{detail}</p><p className="mt-1">{baseline.count} → {current.count} {countLabel} · {range(baseline)} → {range(current)}</p></Info></strong></div>
     <div className={styles.values}><span>{formatCm(baseline.value)} <i>→</i> <b>{formatCm(current.value)}</b> {unit}</span>
-      <small>{baseline.count} → {current.count} {countLabel} · {range(baseline)} → {range(current)}</small>
       {delta == null && <small>{missing}</small>}
     </div>
     <Change value={delta} unit={unit} />
@@ -40,10 +40,9 @@ export function BodyProgress({ revision = 0 }: { revision?: number }) {
   }, [weeks, measure, revision, retry]);
   const current = data?.weeks === weeks && data?.circumference.key === measure ? data : null;
   return <section aria-label="Körperfortschritt gemeinsam einordnen" className={styles.root}><Card>
-    <header className={styles.header}><h2>Körperfortschritt</h2>
+    <header className={styles.header}><h2 className="flex items-center gap-1.5">Körperfortschritt<Info><p>Umfang, Gewicht und Kraft · erste → letzte 14 Tage.</p><p className="mt-1">Beschreibender Vergleich · kein Körperfett- oder Muskelmassennachweis.</p></Info></h2>
       <div className={styles.period} aria-label="Vergleichszeitraum">{[4, 8, 12].map(value => <button key={value} type="button" aria-pressed={weeks === value} onClick={() => setWeeks(value)}>{value} W</button>)}</div>
     </header>
-    <p className={styles.intro}>Umfang, Gewicht und Kraft · erste → letzte 14 Tage.</p>
     <div className={styles.toolbar}><label>Messstelle<select value={measure} onChange={event => setMeasure(event.target.value)}><option value="abdomen_navel">Bauch · Nabelhöhe</option><option value="waist_narrowest">Taille · schmalste Stelle</option></select></label>
       {current && <span>{measurementDate(current.start, true)} – {measurementDate(current.end, true)}</span>}
     </div>
@@ -55,14 +54,12 @@ export function BodyProgress({ revision = 0 }: { revision?: number }) {
         <ObservationRow label="Gewichtsmittel" detail="Alle erfassten Messtage" baseline={current.weight.baseline}
           current={current.weight.current} delta={current.weight.delta} unit="kg" countLabel="Messtage"
           missing="Für den Vergleich sind je drei Messtage nötig." />
-        <div className={styles.row}><div className={styles.name}><strong>Kraftleistung</strong><span>Gleiche Übungen · e1RM</span></div>
+        <div className={styles.row}><div className={styles.name}><strong className="flex items-center gap-1.5">Kraftleistung<Info><p>Gleiche Übungen · e1RM</p>{current.strength.unmatched_exercises > 0 && <p className="mt-1">{current.strength.unmatched_exercises} weitere Übungen nicht vergleichbar.</p>}</Info></strong></div>
           <div className={styles.values}><span><b>{current.strength.exercises.length}</b> vergleichbare Übungen · {current.strength.groups} Muskelgruppen</span>
             {current.strength.delta_pct == null && <small>Für eine gemeinsame Einordnung fehlen wiederholte Übungen.</small>}
-            {current.strength.unmatched_exercises > 0 && <small>{current.strength.unmatched_exercises} weitere Übungen nicht vergleichbar.</small>}
           </div><Change value={current.strength.delta_pct} unit="%" />
         </div>
       </div>
-      <p className={styles.note}>Beschreibender Vergleich · kein Körperfett- oder Muskelmassennachweis.</p>
       <details className={styles.method}><summary>Vergleichsfenster & Datenbasis</summary>
         <p>Start: {measurementDate(current.baseline.start, true)} – {measurementDate(current.baseline.end, true)}. Jetzt: {measurementDate(current.current.start, true)} – {measurementDate(current.current.end, true)}. Alle Zeilen vergleichen diese beiden 14-Tage-Fenster; fehlende Werte werden nicht fortgeschrieben.</p>
         <p>Umfang: Median derselben Messstelle mit bestätigtem Messprotokoll. Gewicht: Mittel der Tagesmittel, mindestens drei Messtage je Fenster. Die Mindestmengen und Zeitfenster sind Darstellungsregeln, kein Signifikanznachweis.</p>

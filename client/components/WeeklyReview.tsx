@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { weeklyJournal, type JournalDay, type WeeklyJournal } from "@/lib/weekly-journal";
 import { de, de0, dm } from "@/lib/format";
 import styles from "./WeeklyReview.module.css";
@@ -90,7 +91,12 @@ export function WeeklyReview() {
     calendar.current?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
   }
   return <Card className={`mt-4 ${styles.card}`}>
-    <div className={styles.header}><div><h2>Deine Woche</h2><p>{data ? `${dm(data.from_date)}–${dm(data.to_date)} · sieben abgeschlossene Kalendertage` : "Training, Schlaf & Energie"}</p></div>
+    <div className={styles.header}><div><h2 className="flex items-center gap-1.5">Deine Woche{data && <Info>
+      <p>Sieben abgeschlossene Kalendertage · Tag antippen, um Training und Nacht anzusehen.</p>
+      {summary && <p>Schlaf: {summary.sleep_nights}/7 Nächte · {data.sources.join(" / ") || "noch ohne Messung"}</p>}
+      {summary && <p>Gewicht: Wochenmittel, {summary.weight_days}/7 Messtage, davor {summary.previous_weight_days}/7 · Schritte: {summary.steps_days}/7 Tage erfasst · {summary.checkin_days}/7 Check-ins</p>}
+      <p>{data.note}{data.sources.length > 1 ? " Diese Woche enthält einen Uhrenwechsel." : ""}</p>
+    </Info>}</h2><p>{data ? `${dm(data.from_date)}–${dm(data.to_date)}` : "Training, Schlaf & Energie"}</p></div>
       <div className={styles.navigation}><button type="button" aria-label="Sieben Tage früher" title="Sieben Tage früher" disabled={offset >= 52} onClick={() => setOffset(value => value + 1)}>←</button>
         <button type="button" aria-label="Letzte abgeschlossene Woche" disabled={offset === 0} onClick={() => setOffset(0)}>Aktuell</button>
         <button type="button" aria-label="Sieben Tage später" title="Sieben Tage später" disabled={offset === 0} onClick={() => setOffset(value => value - 1)}>→</button></div>
@@ -99,15 +105,14 @@ export function WeeklyReview() {
       <div className={styles.summary}>
         <div><span>Laufen · erfasst</span><strong>{de(summary!.running_km, 1)} <small>km</small></strong><p>{delta(summary!.running_delta_km, "km")}</p></div>
         <div><span>Gym · erfasst</span><strong>{summary!.strength_sessions} <small>{summary!.strength_sessions === 1 ? "Einheit" : "Einheiten"}</small></strong><p>{delta(summary!.strength_delta_sessions, "Einheiten", 0)}</p></div>
-        <div><span>Schlaf · Ø</span><strong>{sleepTime(summary!.sleep_hours)}</strong><p>{summary!.sleep_nights}/7 Nächte · {data.sources.join(" / ") || "noch ohne Messung"}</p></div>
+        <div><span>Schlaf · Ø</span><strong>{sleepTime(summary!.sleep_hours)}</strong></div>
       </div>
       {summary!.cycling_sessions > 0 || summary!.cycling_delta_sessions !== 0 ? <p className={styles.rideSummary}><strong>Rad · erfasst {summary!.cycling_sessions} {summary!.cycling_sessions === 1 ? "Fahrt" : "Fahrten"}</strong> · {delta(summary!.cycling_delta_sessions, "Fahrten", 0)}</p> : null}
       <div className={styles.calendar} ref={calendar} aria-label="Tagebuch · Tage antippen oder mit Pfeiltasten auswählen">{data.days.map((day, index) => <JournalCell key={day.date} day={day} selected={selected === day.date} fresh={freshDays.has(day.date)} onSelect={() => setSelected(previous => previous === day.date ? null : day.date)} onKeyDown={event => moveDay(event, index)} />)}</div>
-      {active ? <DayDetail key={active.date} day={active} onClose={() => { setSelected(null); calendar.current?.querySelector<HTMLButtonElement>("button[aria-pressed=true]")?.focus(); }} /> : <p className={styles.exploreHint}>Tag antippen · Training und Nacht ansehen</p>}
-      <div className={styles.footer}><p><strong>Gewicht {summary!.weight_delta_kg == null ? "—" : `${summary!.weight_delta_kg > 0 ? "+" : ""}${de(summary!.weight_delta_kg, 2)} kg`}</strong> · Wochenmittel, {summary!.weight_days}/7 Messtage, davor {summary!.previous_weight_days}/7</p>
-        <p><strong>{de0(summary!.steps_avg)} Schritte/Tag</strong> · {summary!.steps_days}/7 Tage erfasst · {summary!.checkin_days}/7 Check-ins</p></div>
+      {active ? <DayDetail key={active.date} day={active} onClose={() => { setSelected(null); calendar.current?.querySelector<HTMLButtonElement>("button[aria-pressed=true]")?.focus(); }} /> : null}
+      <div className={styles.footer}><p><strong>Gewicht {summary!.weight_delta_kg == null ? "—" : `${summary!.weight_delta_kg > 0 ? "+" : ""}${de(summary!.weight_delta_kg, 2)} kg`}</strong> · Wochenmittel</p>
+        <p><strong>{de0(summary!.steps_avg)} Schritte/Tag</strong></p></div>
       {offset === 0 && <EnduranceFitnessCompact />}
-      <p className={styles.note}>{data.note}{data.sources.length > 1 ? " Diese Woche enthält einen Uhrenwechsel." : ""}</p>
     </>}
   </Card>;
 }

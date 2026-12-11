@@ -114,12 +114,11 @@ export default function Coach() {
       <button type="button" onClick={() => setPanel("usage")} className="rounded border border-line px-3 py-2 text-sm">Details & Nutzung</button>
     </div>
     <Card className="mt-4">
-      <CardTitle title={current ? reportLabel(current.kind) : "Antwort"} />
+      <CardTitle title={current ? reportLabel(current.kind) : "Antwort"} sub={current && <>Gespeichert am {new Date(current.created_at).toLocaleString("de-DE")}{current.fallback_reason && <> · über OpenRouter (Rückfall: {current.fallback_reason})</>}</>} />
       {current ? <>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-muted">Gespeichert am {new Date(current.created_at).toLocaleString("de-DE")}{current.fallback_reason && <> · über OpenRouter (Rückfall: {current.fallback_reason})</>}</p>
-          {!!current.visuals?.length && <button type="button" onClick={() => setPanel("visuals")} className="rounded border border-line px-3 py-2 text-xs">Grafische Ansicht</button>}
-        </div>
+        {!!current.visuals?.length && <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={() => setPanel("visuals")} className="rounded border border-line px-3 py-2 text-xs">Grafische Ansicht</button>
+        </div>}
         <Markdown>{current.content}</Markdown>
         {!!current.visuals?.length && <div className="mt-5 border-t border-line pt-4"><CoachVisuals visuals={current.visuals} compact /></div>}
       </> : <p className="text-sm text-muted">Stelle eine Frage oder erstelle einen Report.</p>}

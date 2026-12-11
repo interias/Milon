@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { api } from "@/lib/api";
 import { Card } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { de } from "@/lib/format";
 import styles from "./RunZones.module.css";
 
@@ -155,7 +156,10 @@ export function RunZones() {
 
   return <Card className="max-w-[440px]">
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <h3 className="text-sm font-semibold">Pulszonen & dein Tempo</h3>
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold">Pulszonen & dein Tempo{data && <Info>
+        <p>{data.runs > 0 ? `${data.sensor.label} · ${data.runs} Läufe` : historical.length ? "Historische Laufdaten" : `${data.sensor.label} · keine aktuellen Läufe`} · vorläufig</p>
+        {historical.map((zone) => <p key={zone.zone} className="mt-1">† Z{zone.zone}: {zone.source_label} · {shortDate(zone.from_date)}–{shortDate(zone.to_date)}</p>)}
+      </Info>}</h3>
       {data && <button type="button" title="HFmax-Referenzwert ändern" aria-label="HFmax-Referenzwert ändern" aria-expanded={editing} aria-controls="run-zones-edit" onClick={() => { setMaxHr(data.hr_max ? String(data.hr_max) : ""); setEditing(!editing); setFeedback(null); }} className="flex items-center gap-1 py-0.5 text-[11px] font-medium text-accent hover:underline">
         HFmax {data.hr_max ? de(data.hr_max, 0) : "eintragen"}
         <svg aria-hidden="true" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m16 3 5 5L8 21H3v-5L16 3Z" /><path d="m14 5 5 5" /></svg>
@@ -172,9 +176,8 @@ export function RunZones() {
     </form>}
     {data && <>
       {!!data.zones.length && <ZoneField zones={data.zones} unit={unit} onUnitChange={setUnit} />}
-      {historical.map((zone) => <p key={zone.zone} className="mt-2 text-[10px] text-muted">† Z{zone.zone}: {zone.source_label} · {shortDate(zone.from_date)}–{shortDate(zone.to_date)}</p>)}
       {!data.zones.length && <p className="mt-3 text-xs text-muted">Bitte einen bekannten HFmax-Referenzwert eintragen. Die App leitet ihn nicht aus Pulsspitzen ab.</p>}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[10px] text-muted"><span>{data.runs > 0 ? `${data.sensor.label} · ${data.runs} Läufe` : historical.length ? "Historische Laufdaten" : `${data.sensor.label} · keine aktuellen Läufe`} · vorläufig</span>
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-2 text-[10px] text-muted">
         <button type="button" disabled={refreshing || busy} onClick={() => void refresh()} className="text-accent hover:underline disabled:opacity-50">{refreshing ? "lädt …" : "Aktualisieren"}</button></div>
       {data.pace_status === "insufficient" && <p className="mt-1 text-[11px] text-muted">{data.pace_reason}</p>}
       <details className="mt-2 text-[11px] text-muted"><summary className="cursor-pointer">Methode & Datenquellen</summary>

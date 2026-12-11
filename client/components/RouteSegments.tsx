@@ -5,6 +5,7 @@ import { de, de0 } from "@/lib/format";
 import { finite, paceLabel } from "@/lib/garmin";
 import { routeDate } from "@/lib/run-routes";
 import { routeSegments, type RouteSegmentsData } from "@/lib/route-segments";
+import { Info } from "./Info";
 import styles from "./RouteSegments.module.css";
 
 const path = (points: number[][]) => points.map(([x, y], index) => `${index ? "L" : "M"}${x},${y}`).join(" ");
@@ -35,7 +36,11 @@ export function RouteSegments({ activityId }: { activityId: string }) {
     <button className={styles.toggle} type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(value => !value)}><span>Streckenabschnitte vergleichen</span><span aria-hidden="true">{open ? "−" : "+"}</span></button>
     {open && <div id={id} className={styles.content}>
       {error ? <p className={styles.note} role="alert">{error} <button type="button" onClick={() => setRevision(value => value + 1)}>Erneut laden</button></p> : !current ? <p className={styles.note} role="status">Abschnitte werden räumlich zugeordnet …</p> : current.status !== "ready" || !section ? <p className={styles.note}>{current.reason}</p> : <>
-        <div className={styles.header}><strong>Wo verändert sich dein Lauf?</strong><span>Lauf vom {routeDate(current.selected.started_at).split(" · ")[0]} · GPS-Abschnitte</span></div>
+        <div className={styles.header}><strong className="flex items-center gap-1.5">Wo verändert sich dein Lauf?<Info>
+          <p>Lauf vom {routeDate(current.selected.started_at).split(" · ")[0]} · GPS-Abschnitte</p>
+          <p>{section.n === 0 ? "Noch keine geeignete Wiederholung für diesen Abschnitt." : section.n === 1 ? "Eine Wiederholung: noch keine Streuung ablesbar." : "Spanne = kleinster bis größter beobachteter Wert."} {section.omitted_runs > 0 ? `${section.omitted_runs} von ${current.cohort_runs} passenden Läufen wegen Startversatz, Mehrdeutigkeit, Lücken oder fehlenden Werten nicht zugeordnet.` : ""} Wetter und Trainingsziel wirken mit.</p>
+          <p>{current.method}</p>
+        </Info></strong></div>
         <div className={styles.body}>
           <svg viewBox="0 0 200 200" className={styles.map} aria-label={`Strecke mit ausgewähltem Abschnitt ${lengthLabel(section.start_m)} bis ${lengthLabel(section.end_m)} Kilometer`}>
             <path className={styles.route} d={path(current.contour)} />
@@ -57,9 +62,7 @@ export function RouteSegments({ activityId }: { activityId: string }) {
         </div>
         {!section.selected && <p className={styles.note}>Dieser Abschnitt enthält eine Pause, eine Lücke oder unzureichende Messwerte.</p>}
         {section.selected && section.selected.avg_hr == null && <p className={styles.note}>Für den Puls sind weniger als 90 % des Abschnitts zeitlich abgedeckt.</p>}
-        <p className={styles.note}>{section.n === 0 ? "Noch keine geeignete Wiederholung für diesen Abschnitt." : section.n === 1 ? "Eine Wiederholung: noch keine Streuung ablesbar." : "Spanne = kleinster bis größter beobachteter Wert."} {section.omitted_runs > 0 ? `${section.omitted_runs} von ${current.cohort_runs} passenden Läufen wegen Startversatz, Mehrdeutigkeit, Lücken oder fehlenden Werten nicht zugeordnet.` : ""} Wetter und Trainingsziel wirken mit.</p>
-        <details className={styles.method}><summary>Zuordnung und Datenbasis</summary><p>{current.method}</p></details>
-      </>}
+              </>}
     </div>}
   </div>;
 }

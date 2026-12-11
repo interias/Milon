@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type EnduranceFitness } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { MultiTrend, Sparkline } from "@/components/charts";
 import { de, de0, dm } from "@/lib/format";
 
@@ -41,7 +42,11 @@ export function EnduranceFitnessCard() {
   const unrated = data.unrated.runs + data.unrated.rides;
   return <Card className="mt-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
-      <CardTitle title="Fitness & Frische" sub="Lauf + Rad · pulsbasierte Last (TRIMP), Kraft zählt nicht" />
+      <CardTitle title="Fitness & Frische" sub={<>
+        <p>Lauf + Rad · pulsbasierte Last (TRIMP), Kraft zählt nicht</p>
+        <p className="mt-1">Reine Last-Kennzahlen, kein Urteil. HFmax {data.hr_max}, Ruhepuls {data.hr_rest}. Die ersten ~6 Wochen der Historie sind unterschätzt.</p>
+        {unrated > 0 && <p className="mt-1">{unrated} {unrated === 1 ? "Einheit" : "Einheiten"} ohne gültigen Puls ({data.unrated.runs} Lauf, {data.unrated.rides} Rad) im Zeitraum: keine Last berechnet.</p>}
+      </>} />
       <div className="flex gap-1" role="group" aria-label="Zeitraum">
         {RANGES.map((r) => <button key={r} type="button" aria-pressed={range === r} onClick={() => setRange(r)}
           className={`rounded-md border px-2.5 py-1 text-xs ${range === r ? "border-accent bg-accent text-surface" : "border-line text-muted"}`}>{r === 365 ? "1 J" : `${r} T`}</button>)}
@@ -49,8 +54,8 @@ export function EnduranceFitnessCard() {
     </div>
     {!today ? <p className="text-xs text-muted">Noch keine Einheit mit gültigem Puls. Läufe und Fahrten mit Pulsmessung erzeugen die Last.</p> : <>
       <div className="grid grid-cols-3 gap-3">
-        <Stat label="Fitness (CTL)" value={de0(today.ctl)} hint={`${data.ctl_days}-Tage-Last`} />
-        <Stat label="Ermüdung (ATL)" value={de0(today.atl)} hint={`${data.atl_days}-Tage-Last`} />
+        <Stat label="Fitness (CTL)" value={de0(today.ctl)} />
+        <Stat label="Ermüdung (ATL)" value={de0(today.atl)} />
         <Stat label="Form (TSB)" value={signed(today.tsb)} hint={today.form ?? undefined} />
       </div>
       <div className="mt-4">
@@ -59,7 +64,7 @@ export function EnduranceFitnessCard() {
                    { values: series.map((d) => d.ctl), label: "Fitness (42 T)", color: "var(--color-accent)", width: 2.4, smooth: true }]} />
       </div>
       <div className="mt-4 border-t border-line pt-3">
-        <p className="mb-1 text-xs font-semibold">Form · Fitness minus Ermüdung vom Vorabend</p>
+        <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold">Form<Info>Fitness minus Ermüdung vom Vorabend</Info></p>
         <MultiTrend height={110} labels={labels} format={(n) => signed(n)} zeroLine
           series={[{ values: series.map((d) => d.tsb), label: "Form (über 0 = ausgeruht)", color: "var(--color-accent-2)", width: 2 }]} />
       </div>
@@ -85,8 +90,6 @@ export function EnduranceFitnessCard() {
         </p>
       </div>}
     </>}
-    {unrated > 0 && <p className="mt-3 text-xs text-muted">{unrated} {unrated === 1 ? "Einheit" : "Einheiten"} ohne gültigen Puls ({data.unrated.runs} Lauf, {data.unrated.rides} Rad) im Zeitraum: keine Last berechnet.</p>}
-    <p className="mt-2 text-[11px] text-muted">Reine Last-Kennzahlen, kein Urteil. HFmax {data.hr_max}, Ruhepuls {data.hr_rest}. Die ersten ~6 Wochen der Historie sind unterschätzt.</p>
   </Card>;
 }
 

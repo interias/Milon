@@ -6,6 +6,7 @@ import { api, type LogRecent, type LogSession, type TemplateExercise, type Train
 import { Card, PageTitle } from "@/components/ui";
 import { Logger, TemplateEditor } from "@/components/StrengthLogger";
 import { de, de0, dur } from "@/lib/format";
+import { Info } from "@/components/Info";
 
 const when = (iso: string) => new Date(iso).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -93,8 +94,7 @@ export default function Training() {
     <button type="button" disabled={busy} onClick={() => start(null)} className="mb-4 w-full rounded bg-accent px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">Leeres Training starten</button>
 
     <Card>
-      <h2 className="text-sm font-semibold">Milon-Programme</h2>
-      <p className="mt-1 text-xs text-muted">Mit den Gewichten aus „Nächstes Training“. Dieselben Programme stehen als Routinen in Hevy.</p>
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold">Milon-Programme<Info>Mit den Gewichten aus „Nächstes Training“. Dieselben Programme stehen als Routinen in Hevy.</Info></h2>
       <div className="mt-2 divide-y divide-line">
         {(templates?.plans ?? []).map((plan) => <div key={plan.key} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
           <button type="button" onClick={() => toggle(`plan:${plan.key}`)} title={plan.exercises.map((ex) => ex.name).join("\n")} aria-expanded={open.has(`plan:${plan.key}`)} className="min-w-0 text-left">

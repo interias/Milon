@@ -6,6 +6,7 @@ import { RouteAtlas } from "@/components/RouteAtlas";
 import { loadRouteAtlas, type RouteAtlasData } from "@/lib/route-atlas";
 import { routeDate, runRoutesApi } from "@/lib/run-routes";
 import { captureSyncInventory, finishManualSync } from "@/lib/sync-feedback";
+import { Info } from "@/components/Info";
 import styles from "./RunRoutes.module.css";
 
 const message = (error: unknown) => error instanceof Error ? error.message : "Die Anfrage ist fehlgeschlagen. Bitte erneut versuchen.";
@@ -62,12 +63,12 @@ export function RunRoutes() {
     } finally { if (!controller.signal.aborted) { setSyncing(false); syncController.current = null; } }
   }
   return <section id="strecken" className={styles.section}><Card className={styles.card}>
-    <div className={styles.header}><div><h3>Dein Streckenatlas</h3><p>Deine Runden · lokal aus Garmin-GPS</p></div><button type="button" className={styles.refreshButton} disabled={loading || syncing} onClick={() => void synchronize()}>{syncing ? "Garmin wird aktualisiert …" : "Garmin aktualisieren"}</button></div>
+    <div className={styles.header}><h3 className="flex items-center gap-1.5">Dein Streckenatlas<Info><p>Deine Runden · lokal aus Garmin-GPS</p>{data?.sync?.last_sync && data.sync.status !== "error" && <p>Letzter Import · {routeDate(data.sync.last_sync)}</p>}</Info></h3><button type="button" className={styles.refreshButton} disabled={loading || syncing} onClick={() => void synchronize()}>{syncing ? "Garmin wird aktualisiert …" : "Garmin aktualisieren"}</button></div>
     {syncError && <p className={styles.error} role="alert">{syncError}</p>}
     {feedback && <p className={styles.feedback} role="status">{feedback}</p>}
     {error && <div className={styles.errorRow} role="alert"><span>{error}</span><button type="button" disabled={loading || syncing} onClick={() => void load()}>Erneut laden</button></div>}
     {!data && loading ? <p className={styles.loading} role="status">Deine Strecken werden gruppiert …</p> : data && !data.groups.length ? <p className={styles.loading}>{data.configured === false ? "Verbinde Garmin Connect, um deine Strecken zu importieren." : "Noch keine GPS-Strecken importiert. Aktualisiere Garmin, um deine Läufe zu übernehmen."}</p> : data && <RouteAtlas data={data} selectedId={selectedId} onSelect={setSelectedId} />}
     <RunWeeklyZones />
-    {data?.sync?.last_sync && <p className={styles.syncNote}>{data.sync.status === "error" ? "Letzter Import fehlgeschlagen · bitte erneut aktualisieren" : "Letzter Import"} · {routeDate(data.sync.last_sync)}</p>}
+    {data?.sync?.last_sync && data.sync.status === "error" && <p className={styles.syncNote}>{data.sync.status === "error" ? "Letzter Import fehlgeschlagen · bitte erneut aktualisieren" : "Letzter Import"} · {routeDate(data.sync.last_sync)}</p>}
   </Card></section>;
 }

@@ -8,12 +8,13 @@ import { Card, CardTitle, Loading, ApiError } from "@/components/ui";
 import { AreaTrend } from "@/components/charts";
 import { Empty, LogCurve, RideZoneBar, fmtWhen, hasPower, rideTitle } from "@/components/Cycling";
 import { ZwiftMap } from "@/components/ZwiftMap";
+import { Info } from "@/components/Info";
 import { de, de0 } from "@/lib/format";
 
-function Stat({ label, value, unit, sub }: { label: string; value: string; unit?: string; sub?: string }) {
+function Stat({ label, value, unit, sub, note }: { label: string; value: string; unit?: string; sub?: string; note?: string }) {
   return (
     <div className="min-w-0 rounded-card border border-line bg-surface p-3">
-      <p className="text-[11px] text-muted">{label}</p>
+      <p className="flex items-center gap-1 text-[11px] text-muted">{label}{note && <Info>{note}</Info>}</p>
       <p className="mt-1 font-display text-xl font-extrabold tabular-nums">{value}{unit && <span className="ml-1 text-xs font-semibold text-muted">{unit}</span>}</p>
       {sub && <p className="mt-0.5 text-[10px] text-muted">{sub}</p>}
     </div>
@@ -69,14 +70,14 @@ export default function RideDetailPage() {
       {power && <>
         <Stat label="Ø-Leistung" value={de0(ride.avg_power)} unit="W" sub={ride.max_power != null ? `max ${de0(ride.max_power)} W` : undefined} />
         <Stat label="Normalized Power" value={de0(ride.np)} unit="W" />
-        <Stat label="Intensität (IF)" value={de(ride.if, 2)} sub={ride.eftp != null ? `bei eFTP ${de0(ride.eftp)} W` : "eFTP fehlt"} />
+        <Stat label="Intensität (IF)" value={de(ride.if, 2)} note={ride.eftp != null ? `bei eFTP ${de0(ride.eftp)} W` : "eFTP fehlt"} />
         <Stat label="TSS" value={de0(ride.tss)} />
         <Stat label="Arbeit" value={de0(ride.kj)} unit="kJ" />
-        <Stat label="Entkopplung" value={decoupling ? `${de(decoupling.decoupling_pct, 1)} %` : "–"} sub={decoupling ? (decoupling.decoupling_pct < 5 ? "stabile aerobe Basis" : "Puls driftet gegen Leistung") : "nur gleichmäßige Fahrten ≥ 20 min mit Puls"} />
+        <Stat label="Entkopplung" value={decoupling ? `${de(decoupling.decoupling_pct, 1)} %` : "–"} note={decoupling ? (decoupling.decoupling_pct < 5 ? "stabile aerobe Basis" : "Puls driftet gegen Leistung") : "nur gleichmäßige Fahrten ≥ 20 min mit Puls"} />
       </>}
       {ride.hr_valid && ride.avg_hr != null && <Stat label="Ø-Puls" value={de0(ride.avg_hr)} unit="bpm" sub={ride.max_hr != null ? `max ${de0(ride.max_hr)} bpm` : undefined} />}
       {ride.cadence != null && <Stat label="Trittfrequenz" value={de0(ride.cadence)} unit="rpm" />}
-      {ride.elevation_m != null && ride.elevation_m > 0 && <Stat label="Höhenmeter" value={de0(ride.elevation_m)} unit="m" sub="virtuell" />}
+      {ride.elevation_m != null && ride.elevation_m > 0 && <Stat label="Höhenmeter" value={de0(ride.elevation_m)} unit="m" note="virtuell" />}
       {ride.aerobic_te != null && <Stat label="Trainingseffekt" value={de(ride.aerobic_te, 1)} sub={`aerob${ride.anaerobic_te != null ? ` · anaerob ${de(ride.anaerobic_te, 1)}` : ""}`} />}
     </section>
 

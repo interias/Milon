@@ -69,7 +69,11 @@ export default function CoachGoals() {
 
   return (
     <Card className="mb-4">
-      <CardTitle title="Coach · Ziele & Rahmenbedingungen" sub="Wettkämpfe, persönliche Ziele und verfügbare Trainingszeit" />
+      <CardTitle title="Coach · Ziele & Rahmenbedingungen" sub={<>
+        <p>Wettkämpfe, persönliche Ziele und verfügbare Trainingszeit</p>
+        <p>Nach dem Termin bleibt ein Ziel erhalten und wird als „Termin vergangen“ behandelt. „Erreicht“ setzt du selbst. Ziele ohne Datum bleiben aktiv.</p>
+        <p>Gespeicherte Ziele kannst du über den Status archivieren. Vergangene und archivierte Ziele bleiben zur Einordnung erhalten.</p>
+      </>} />
       {loadError ? (
         <div role="alert" className="text-sm text-bad">
           <p>Ziele konnten nicht geladen werden: {loadError}</p>
@@ -78,7 +82,6 @@ export default function CoachGoals() {
       ) : !profile ? <Loading /> : (
         <form onSubmit={save}>
           <fieldset disabled={busy} className="min-w-0 space-y-4 disabled:opacity-60">
-            <p className="text-sm text-muted">Nach dem Termin bleibt ein Ziel erhalten und wird als „Termin vergangen“ behandelt. „Erreicht“ setzt du selbst. Ziele ohne Datum bleiben aktiv.</p>
             {profile.goals.length === 0 && <p className="text-sm text-muted">Noch keine Ziele eingetragen.</p>}
             {profile.goals.map((goal, index) => (
               <fieldset key={goal.id} className="min-w-0 rounded-lg border border-line p-3 sm:p-4">
@@ -124,7 +127,6 @@ export default function CoachGoals() {
               <span className="mb-1 block text-sm font-semibold">Rahmenbedingungen (optional)</span>
               <textarea rows={4} maxLength={8000} value={profile.context} onChange={(event) => { setMessage(null); setProfile({ ...profile, context: event.target.value }); }} className={INPUT} placeholder="z. B. drei Trainingstage pro Woche, Krafttraining beibehalten, verfügbare Ausrüstung" />
             </label>
-            <p className="text-xs text-muted">Gespeicherte Ziele kannst du über den Status archivieren. Vergangene und archivierte Ziele bleiben zur Einordnung erhalten.</p>
             <button type="submit" className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 sm:w-auto">{busy ? "speichert …" : "Ziele & Rahmenbedingungen speichern"}</button>
           </fieldset>
           {message && <p role={saveError ? "alert" : "status"} className={`mt-3 text-sm ${saveError ? "text-bad" : "text-good"}`}>{message}</p>}

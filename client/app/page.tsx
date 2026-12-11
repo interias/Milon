@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link";
 import { api, type BodySummary, type StandardizedHr, type RunningFitnessData, type StrengthIndex, type Consistency, type ActiveKcal, type ActiveKcalDay } from "@/lib/api";
 import { Card, CardTitle, PageTitle } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { Heatmap } from "@/components/Heatmap";
 import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
 import { CheckIn, CHECKINS_CHANGED } from "@/components/CheckIn";
@@ -67,26 +68,21 @@ function SickDaysForm({ onDone }: { onDone: () => void }) {
     {error && <p role="alert" className="mt-2 text-xs text-bad">{error}</p>}
   </div>;
 }
-// Kompakte Kennzahl-Kachel: Hauptwert + Veränderung sichtbar, Nebeninfos unter „Details“.
+// Kompakte Kennzahl-Kachel: Hauptwert + Veränderung sichtbar; Untertitel, Stand und Details im ⓘ.
 function KpiTile({ title, subtitle, href, value, unit, change, meta, details = [], empty }: {
   title: string; subtitle: string; href: string; value: string | null; unit: string; change: ReactNode; meta: ReactNode;
   details?: ReactNode[]; empty: ReactNode;
 }) {
   const shown = details.filter(Boolean);
   return <section className="flex min-w-0 flex-1 flex-col rounded-card border border-line bg-surface px-4 py-3 shadow-[0_1px_2px_rgba(20,32,31,0.04)]">
-    <Link href={href} className="w-fit whitespace-nowrap text-sm font-semibold hover:text-accent">{title} <span className="text-accent">→</span></Link>
-    <span className="truncate text-[11px] text-muted">{subtitle}</span>
-    {value != null ? <>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
-        <p className="font-display text-2xl font-extrabold">{value} <span className="text-sm font-normal text-muted">{unit}</span></p>
-        <p className="text-xs">{change}</p>
-      </div>
-      <p className="mt-0.5 text-[11px] text-muted">{meta}</p>
-      {shown.length > 0 && <details className="mt-1 text-[11px] text-muted">
-        <summary className="w-fit cursor-pointer select-none py-0.5 hover:text-accent">Details</summary>
-        <div className="mt-1 space-y-0.5">{shown.map((item, i) => <p key={i}>{item}</p>)}</div>
-      </details>}
-    </> : empty}
+    <div className="flex items-center gap-1.5">
+      <Link href={href} className="w-fit whitespace-nowrap text-sm font-semibold hover:text-accent">{title} <span className="text-accent">→</span></Link>
+      <Info><p className="font-semibold text-ink">{subtitle}</p>{value != null && <p>{meta}</p>}{value != null && shown.map((item, i) => <p key={i}>{item}</p>)}</Info>
+    </div>
+    {value != null ? <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
+      <p className="font-display text-2xl font-extrabold">{value} <span className="text-sm font-normal text-muted">{unit}</span></p>
+      <p className="text-xs text-muted">{change}</p>
+    </div> : empty}
   </section>;
 }
 function ConsistencyHistory({ data, fit = false }: { data: Consistency; fit?: boolean }) {
@@ -105,7 +101,7 @@ function ConsistencyHistory({ data, fit = false }: { data: Consistency; fit?: bo
   const days = fit ? (capacity ? data.days.slice(-capacity) : []) : data.days;
   return <div ref={container} className="min-w-0">
     <Heatmap days={days} />
-    {days.length > 0 && <p className="mt-3 text-xs text-muted">{dm(days[0].date)}–{dm(days.at(-1)!.date)} · {days.filter((d) => d.trained).length} Trainingstage · {days.filter((d) => d.level >= 1).length} aktive Tage{days.some((d) => d.sick) ? ` · ${days.filter((d) => d.sick).length} Krankheitstage` : ""} · aktiv ab Training oder {de0(data.step_goal / 2)} Schritten</p>}
+    {days.length > 0 && <p className="mt-3 flex items-center gap-1.5 text-xs text-muted"><span>{days.filter((d) => d.trained).length} Trainingstage</span><Info>{dm(days[0].date)}–{dm(days.at(-1)!.date)} · {days.filter((d) => d.trained).length} Trainingstage · {days.filter((d) => d.level >= 1).length} aktive Tage{days.some((d) => d.sick) ? ` · ${days.filter((d) => d.sick).length} Krankheitstage` : ""} · aktiv ab Training oder {de0(data.step_goal / 2)} Schritten</Info></p>}
   </div>;
 }
 

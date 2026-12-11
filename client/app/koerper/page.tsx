@@ -13,6 +13,7 @@ import { BodyComposition } from "@/components/BodyComposition";
 import { WeightRate } from "@/components/WeightRate";
 import { WeightTube } from "@/components/WeightTube";
 import { ScaleWeigh } from "@/components/ScaleWeigh";
+import { Info } from "@/components/Info";
 import { de, dm } from "@/lib/format";
 
 // Weight chart ranges in days; "Gesamt" asks for far more days than there is history.
@@ -46,21 +47,23 @@ export default function Koerper() {
     <PageTitle title="Körper" sub="Körpermaße, Gewicht & Zusammensetzung" />
     <Card className="mb-5 min-w-0"><ScaleWeigh onSaved={() => setPhaseRevision((value) => value + 1)} /></Card>
     <Card className="mb-5 min-w-0">
-      <h2 className="text-sm font-semibold">Gewicht</h2>
-      <p className="mt-1 text-xs text-muted">7-Tage-Mittel · neutral bewertet</p>
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold">Gewicht<Info>
+        <p>7-Tage-Mittel · neutral bewertet</p>
+        {summary?.weight_date && <p className="mt-1">Letzte Messung: {de(summary.weight_kg, 1)} kg · {dm(summary.weight_date)}</p>}
+        {summary?.weight_date && <p className="mt-1">{summary.weight_days7}/7 Messtage · Vergleichsfenster {summary.previous_weight_days7}/7</p>}
+        <p className="mt-1">Farbe = Änderungsrate der Wiegungen ±14 Tage · blass = noch unsicher · Lücken bleiben offen</p>
+      </Info></h2>
       {summary ? <>
         <p className="mt-3 font-display text-3xl font-extrabold">{de(summary.weight_avg7, 1)} <span className="text-sm font-normal text-muted">kg</span></p>
         <p className="mt-2 text-sm">{delta == null ? "Kein Vergleich verfügbar" : `${delta > 0 ? "+" : ""}${de(delta, 2)} kg gegenüber 7 Tagen zuvor`}</p>
-        <p className="mt-2 text-xs text-muted">{summary.weight_date ? `Letzte Messung: ${de(summary.weight_kg, 1)} kg · ${dm(summary.weight_date)}` : "Noch keine Gewichtsmessung"}</p>
-        {summary.weight_date && <p className="mt-1 text-xs text-muted">{summary.weight_days7}/7 Messtage · Vergleichsfenster {summary.previous_weight_days7}/7</p>}
+        {!summary.weight_date && <p className="mt-2 text-xs text-muted">Noch keine Gewichtsmessung</p>}
       </> : <p role="status" className="mt-3 text-xs text-muted">{state("summary")}</p>}
       <WeightRate onChange={() => setPhaseRevision((value) => value + 1)} />
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Zeitraum">
         {RANGES.map(([days, label]) => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)} className={`rounded border px-3 py-1.5 text-xs font-semibold ${range === days ? "border-accent bg-accent text-white" : "border-line text-muted"}`}>{label}</button>)}
       </div>
       {weight ? <WeightTube points={weight} raw={rawWeight} corridor={showCorridor} /> : <p role="status" className="mt-4 text-xs text-muted">{state("weight")}</p>}
-      <div className="mt-2 flex flex-wrap justify-between gap-3 text-xs text-muted">
-        <span>Farbe = Änderungsrate der Wiegungen ±14 Tage · blass = noch unsicher · Lücken bleiben offen</span>
+      <div className="mt-2 flex flex-wrap justify-end gap-3 text-xs text-muted">
         <span className="flex gap-4">
           {weight?.some((p) => p.band_low != null) && <label className="flex items-center gap-2"><input type="checkbox" checked={showCorridor} onChange={(e) => setShowCorridor(e.target.checked)} />Zielkorridor</label>}
           <label className="flex items-center gap-2"><input type="checkbox" checked={rawWeight} onChange={(e) => setRawWeight(e.target.checked)} />Rohwerte</label>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, type WalkpadOverview, type WalkpadSessionRow } from "@/lib/api";
 import { Card, StatRow } from "@/components/ui";
 import { Bars } from "@/components/charts";
+import { Info } from "@/components/Info";
 import { de, de0, dm } from "@/lib/format";
 
 const GARMIN: Record<string, string> = { uploaded: "in Garmin Connect", duplicate: "in Garmin Connect", error: "Upload fehlgeschlagen", off: "" };
@@ -17,7 +18,7 @@ function SessionRow({ s, onIncline, onDelete }: { s: WalkpadSessionRow; onInclin
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <span className="min-w-0">
         <span className="font-medium">{dm(s.date)} · {time}</span>
-        <span className="text-muted"> · {de0(s.minutes)} min · {de(s.distance_km, 2)} km · {de(s.avg_speed_kmh, 1)} km/h</span>
+        <span className="text-muted"> · {de0(s.minutes)} min · {de(s.distance_km, 2)} km · {de(s.avg_speed_kmh, 1)} km/h{s.kcal !== null ? ` · ≈ ${de0(s.kcal)} kcal` : ""}</span>
         {s.source === "manual" && <span className="ml-2 rounded bg-line px-1.5 py-0.5 text-[11px] text-muted">manuell</span>}
       </span>
       <span className="flex items-center gap-2 text-xs text-muted">
@@ -27,16 +28,16 @@ function SessionRow({ s, onIncline, onDelete }: { s: WalkpadSessionRow; onInclin
         <button type="button" className="rounded border border-line px-1.5 py-0.5" title="Steigung: Klappe oben (6 %) oder weggeklappt (0 %)"
           onClick={() => onIncline(s.incline_pct > 0 ? 0 : 6)}>{de0(s.incline_pct)} %</button>
         {garmin && <span>{garmin}</span>}
+        <Info>
+          {s.kcal !== null ? <>≈ {de0(s.kcal)} kcal{s.kcal_incline ? <> · davon Steigung +{de0(s.kcal_incline)} kcal (+{de0(100 * s.kcal_incline / (s.kcal_flat || 1))} % ggü. Ebene)</> : null}</> : "kcal: kein Gewicht erfasst"}
+          {s.elevation_m ? ` · ${de0(s.elevation_m)} Hm` : ""}
+          {s.kcal_pad !== null ? ` · Pad: ${de0(s.kcal_pad)} kcal` : ""}
+        </Info>
         {s.source === "manual" && (confirm
           ? <button type="button" className="text-bad underline underline-offset-4" onClick={onDelete}>Sicher löschen?</button>
           : <button type="button" aria-label="Walk löschen" className="px-1 hover:text-bad" onClick={() => setConfirm(true)}>✕</button>)}
       </span>
     </div>
-    <p className="mt-0.5 text-xs text-muted">
-      {s.kcal !== null ? <>≈ {de0(s.kcal)} kcal{s.kcal_incline ? <> · davon Steigung +{de0(s.kcal_incline)} kcal (+{de0(100 * s.kcal_incline / (s.kcal_flat || 1))} % ggü. Ebene)</> : null}</> : "kcal: kein Gewicht erfasst"}
-      {s.elevation_m ? ` · ${de0(s.elevation_m)} Hm` : ""}
-      {s.kcal_pad !== null ? ` · Pad: ${de0(s.kcal_pad)} kcal` : ""}
-    </p>
   </li>;
 }
 
@@ -89,7 +90,11 @@ export function WalkpadCard() {
   const remove = (id: string) => api.walkpadDelete(id).then(load).catch(() => setError(true));
   const w = data.week;
   return <Card className="mt-4">
-    <h2 className="text-sm font-semibold">Laufband · diese Woche</h2>
+    <h2 className="flex items-center gap-1.5 text-sm font-semibold">Laufband · diese Woche<Info>
+      <p>Schritte geschätzt aus Distanz ÷ {de(data.stride_m, 2)} m Schrittlänge. Zu den Tagesschritten zählt nur, was die Uhr im selben Zeitfenster nicht schon gezählt hat.</p>
+      <p>kcal = Aktivkalorien ohne Grundumsatz, nach der ACSM-Gehformel mit deinem 7-Tage-Gewicht (inkl. Steigung); der Pad-Wert rechnet ohne Steigung.</p>
+      {data.garmin_upload && <p>Jeder Walk geht als „Gehen (Indoor)“ zu Garmin Connect – Garmins Tagesschritte ändert das nicht.</p>}
+    </Info></h2>
     <p className="mt-3 font-display text-2xl font-extrabold">{de0(w.minutes)} <span className="text-sm font-normal text-muted">min</span> {de(w.km, 1)} <span className="text-sm font-normal text-muted">km</span></p>
     <StatRow items={[
       ["Heute", `${de0(data.today.minutes)} min · ${de0(data.today.steps)} Schritte`],
@@ -102,10 +107,5 @@ export function WalkpadCard() {
     </div>
     <ul className="mt-3">{data.recent.map((s) => <SessionRow key={s.id} s={s} onIncline={(pct) => incline(s.id, pct)} onDelete={() => remove(s.id)} />)}</ul>
     <ManualForm incline={data.incline_pct} onSaved={load} />
-    <p className="mt-3 text-xs text-muted">
-      Schritte geschätzt aus Distanz ÷ {de(data.stride_m, 2)} m Schrittlänge. Zu den Tagesschritten zählt nur, was die Uhr im selben Zeitfenster nicht schon gezählt hat.
-      {" "}kcal = Aktivkalorien ohne Grundumsatz, nach der ACSM-Gehformel mit deinem 7-Tage-Gewicht (inkl. Steigung); der Pad-Wert rechnet ohne Steigung.
-      {data.garmin_upload ? " Jeder Walk geht als „Gehen (Indoor)“ zu Garmin Connect – Garmins Tagesschritte ändert das nicht." : ""}
-    </p>
   </Card>;
 }

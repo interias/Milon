@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, type WalkpadControlState, type WalkpadDaily } from "@/lib/api";
 import { Card, PageTitle } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { WalkpadDailyStats, WalkpadLiveStats } from "@/components/WalkpadStats";
 import { de } from "@/lib/format";
 
@@ -56,9 +57,15 @@ export default function Laufband() {
         <p className="font-display text-5xl font-extrabold">{de(st?.speed_kmh ?? null, 1)} <span className="text-base font-normal text-muted">km/h</span></p>
         <p className="text-sm">Pad: <b>{ready ? status : "nicht verbunden"}</b>{st?.target_kmh != null && ready ? <span className="text-muted"> · Ziel {de(st.target_kmh, 1)} km/h</span> : null}</p>
       </div>
-      <p className="mt-1 text-xs text-muted">
-        {st === null ? "Server nicht erreichbar." : !st.recorder_online ? "Recorder auf dem PC läuft nicht." : !st.connected ? "Recorder läuft, Pad nicht verbunden (aus, oder die Sportstech-App ist verbunden)." : `Verbunden mit ${st.device ?? "Pad"} · Höchsttempo ${de(st.max_kmh, 1)} km/h`}
-      </p>
+      <div className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+        {st === null ? "Server nicht erreichbar." : !st.recorder_online ? "Recorder auf dem PC läuft nicht." : !st.connected ? "Recorder läuft, Pad nicht verbunden (aus, oder die Sportstech-App ist verbunden)." : null}
+        <Info>
+          {st?.connected && <p>Verbunden mit {st.device ?? "Pad"} · Höchsttempo {de(st.max_kmh, 1)} km/h</p>}
+          <p>Das Pad startet nach ~3 s Countdown mit 1,0 km/h; das Wunschtempo (Feld oben) setzt der Recorder, sobald das Band läuft.</p>
+          <p>Befehle älter als 3 s verwirft der Recorder. Bricht die Verbindung ab, läuft das Band im zuletzt gesetzten Tempo weiter – es wird nie automatisch schneller.</p>
+          <p>Sessions und Schritte stehen auf <Link href="/gesundheit" className="underline underline-offset-4">Gesundheit</Link>.</p>
+        </Info>
+      </div>
 
       <div className="mt-4 grid grid-cols-4 gap-2">
         {([["slower", 0.5, "−0,5"], ["slower", 0.1, "−0,1"], ["faster", 0.1, "+0,1"], ["faster", 0.5, "+0,5"]] as const).map(([action, step, label]) =>
@@ -77,7 +84,6 @@ export default function Laufband() {
         <button type="button" disabled={!ready} className={BTN} onClick={() => { setConfirmStart(false); send({ action: "pause" }); }}>Pause</button>
       </div>
       {confirmStart && <button type="button" className="mt-2 text-xs text-muted underline underline-offset-4" onClick={() => setConfirmStart(false)}>Abbrechen</button>}
-      <p className="mt-2 text-[11px] text-muted">Das Pad startet nach ~3 s Countdown mit 1,0 km/h; das Wunschtempo (Feld oben) setzt der Recorder, sobald das Band läuft.</p>
 
       {ready && <WalkpadLiveStats live={st?.live ?? null} speed={st?.speed_kmh ?? null} today={todayRow} />}
 
@@ -85,10 +91,6 @@ export default function Laufband() {
       {result && <p className={`mt-3 text-xs ${result.ok ? "text-muted" : "text-bad"}`}>Letzter Befehl: {result.ok ? "ausgeführt" : result.message}</p>}
     </Card>
     <WalkpadDailyStats days={37} revision={revision} onLoaded={setDaily} />
-    <p className="mt-4 text-xs text-muted">
-      Befehle älter als 3 s verwirft der Recorder. Bricht die Verbindung ab, läuft das Band im zuletzt gesetzten Tempo weiter – es wird nie automatisch schneller.
-      Sessions und Schritte stehen auf <Link href="/gesundheit" className="underline underline-offset-4">Gesundheit</Link>.
-    </p>
 
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 p-3 backdrop-blur md:left-60">
       <button type="button" onClick={() => { setConfirmStart(false); send({ action: "stop" }); }}

@@ -11,6 +11,7 @@ import { RunReferenceControl } from "@/components/RunReference";
 import { RunPoster } from "@/components/RunPoster";
 import { RunReplay } from "@/components/RunReplay";
 import { RunMechanics } from "@/components/RunMechanics";
+import { Info } from "@/components/Info";
 import { activitySegments, finite, garminApi, nearestActivityPoint, paceLabel, paceSeconds, type GarminActivity, type GarminActivityPoint } from "@/lib/garmin";
 import { routeDate, runRoutesApi, type RunRouteDetail } from "@/lib/run-routes";
 import { runInsightsApi, type RunInsights } from "@/lib/run-insights";
@@ -106,9 +107,9 @@ function ActivityChart({ points, route, startedAtUtc }: { points: GarminActivity
       <div className={styles.readout} role="status" aria-live="polite">{active ? <>
         <strong>{dur(active.elapsed_seconds)}</strong><span className={styles.hrText}>{de0(active.hr_bpm)} bpm</span><span className={styles.paceText}>{active.speed_m_s === 0 ? "Stillstand" : `${paceLabel(paceSeconds(active.speed_m_s))} /km`}</span>
         {finite(active.distance_m) && <span>{de(active.distance_m / 1000, 2)} km</span>}{withHeight && <span>{de0(active.altitude_m)} m Höhe</span>}
-      </> : <span>Berühren oder mit ← → erkunden · beide Werte am selben Zeitpunkt</span>}</div>
+      </> : <span>Berühren oder mit ← → erkunden <Info>Beide Werte am selben Zeitpunkt. Zwei getrennte Werteskalen. Lücken und Stillstand unterbrechen die Tempokurve.</Info></span>}</div>
       </div>{route && showRoute && <RunRouteCursor route={route} startedAtUtc={startedAtUtc} elapsed={active?.elapsed_seconds ?? null} />}</div>
-      <p className={styles.note}>Zwei getrennte Werteskalen. Lücken und Stillstand unterbrechen die Tempokurve.{clippedPace ? " Pace über 15:00 /km liegt am unteren Rand; die Auswahl zeigt den genauen Wert." : ""}</p>
+      {clippedPace && <p className={styles.note}>Pace über 15:00 /km liegt am unteren Rand; die Auswahl zeigt den genauen Wert.</p>}
     </>}
   </div>;
 }
@@ -141,22 +142,21 @@ function ActivityContent({ data, route, insights, insightsError }: { data: Garmi
     <div id="intensitaet" className={styles.intensityGrid}>
     {insightsError ? <p className={`${styles.panel} ${styles.note}`} role="alert">{insightsError}</p> : !insights ? <p className={`${styles.panel} ${styles.note}`} role="status">Weitere Laufanalysen werden geladen …</p> : insights.available && <>
       <section className={styles.panel} aria-labelledby="zones-title"><h2 id="zones-title">Intensität · Pulszonen</h2><RunIntensityZones data={insights.zones} /></section>
-      <section className={styles.panel} aria-labelledby="drift-title"><h2 id="drift-title">Pulsdrift</h2><p className={styles.subtitle}>Bei ähnlichem Tempo & Gefälle</p>
-        {insights.drift.status === "observed" && <div className={styles.driftValue}><strong>{finite(insights.drift.value_pct) ? `${insights.drift.value_pct > 0 ? "+" : ""}${de(insights.drift.value_pct, 1)}` : "–"}<small> %</small></strong><span>{de0(insights.drift.early_hr)} → {de0(insights.drift.late_hr)} bpm<br />{insights.drift.matched_pairs} passende Minutenpaare</span></div>}
-        <p className={styles.note}>{insights.drift.reason}</p><details className={styles.method}><summary>So wird gerechnet</summary><p className={styles.note}>{insights.drift.method}</p></details>
+      <section className={styles.panel} aria-labelledby="drift-title"><h2 id="drift-title" className="flex items-center gap-1.5">Pulsdrift<Info><p>Bei ähnlichem Tempo & Gefälle{insights.drift.status === "observed" ? ` · ${insights.drift.matched_pairs} passende Minutenpaare` : ""}</p><p>{insights.drift.method}</p></Info></h2>
+        {insights.drift.status === "observed" && <div className={styles.driftValue}><strong>{finite(insights.drift.value_pct) ? `${insights.drift.value_pct > 0 ? "+" : ""}${de(insights.drift.value_pct, 1)}` : "–"}<small> %</small></strong><span>{de0(insights.drift.early_hr)} → {de0(insights.drift.late_hr)} bpm</span></div>}
+        <p className={styles.note}>{insights.drift.reason}</p>
       </section>
     </>}
     </div>
     <div id="runden" className={styles.roundsGrid}>
-    <section className={styles.panel} aria-labelledby="laps-title"><div className={styles.sectionHeader}><h2 id="laps-title">Runden</h2><span>{data.laps.length} · Distanz, Tempo & Puls</span></div>
+    <section className={styles.panel} aria-labelledby="laps-title"><div className={styles.sectionHeader}><h2 id="laps-title" className="flex items-center gap-1.5">Runden<Info>{data.laps.length} · Distanz, Tempo & Puls. Originalrunden der Uhr; je nach Aufzeichnung auch andere Distanzen als 1 km.</Info></h2></div>
     {data.laps.length > 0 ? <>
       <div className={styles.tableWrap}><table><caption className="sr-only">Von Garmin aufgezeichnete Runden</caption><thead><tr><th>Runde</th><th>km</th><th>Dauer</th><th>Pace /km</th><th>Ø bpm</th></tr></thead><tbody>
         {data.laps.map((lap, index) => <tr key={`${lap.index}-${index}`}><th>{lap.index}</th><td>{finite(lap.distance_m) ? de(lap.distance_m / 1000, 2) : "–"}</td><td>{dur(lap.duration_seconds)}</td><td>{paceLabel(finite(lap.distance_m) && lap.distance_m > 0 && finite(lap.duration_seconds) ? lap.duration_seconds * 1000 / lap.distance_m : null)}</td><td>{de0(lap.avg_hr)}</td></tr>)}
       </tbody></table></div>
-      <p className={styles.note}>Originalrunden der Uhr; je nach Aufzeichnung auch andere Distanzen als 1 km.</p>
     </> : <p className={styles.note}>Für diesen Lauf wurden keine Runden aufgezeichnet.</p>}
     </section>
-    <section className={styles.panel} aria-labelledby="dynamics-title"><h2 id="dynamics-title">Laufdynamik</h2><p className={styles.subtitle}>Durchschnittswerte des Laufs</p>
+    <section className={styles.panel} aria-labelledby="dynamics-title"><h2 id="dynamics-title" className="flex items-center gap-1.5">Laufdynamik<Info>Durchschnittswerte des Laufs</Info></h2>
     {visibleDynamics.length > 0 ? <dl className={styles.dynamics}>{visibleDynamics.map(([label, value, unit, decimals]) => <div key={label}><dt>{label}</dt><dd>{de(value, decimals)} <span>{unit}</span></dd></div>)}</dl> : <p className={styles.note}>Für diesen Lauf sind keine Laufdynamik-Werte verfügbar.</p>}
     </section>
     </div>

@@ -24,7 +24,11 @@ export function TodayKcal() {
   const activeAvg = data!.active_avg ?? 0;
   return (
     <Card className="mt-4">
-      <CardTitle title="Kalorien heute" sub="Prognose aus deinem Verbrauchsmodell · gegessen laut Ernährungstagebuch" />
+      <CardTitle title="Kalorien heute" sub={<>
+        <p>Prognose aus deinem Verbrauchsmodell · gegessen laut Ernährungstagebuch</p>
+        <p>Grundverbrauch + Verdauung {de0(data!.tdee_base)} + Bewegung {de0(Math.max(activeNow, activeAvg))}{activeNow >= activeAvg ? ` (bisher heute)` : ` (typisch; bisher ${de0(activeNow)})`}</p>
+        <p>{isToday && data!.intake_today_last ? `letzter Eintrag ${data!.intake_today_last} Uhr` : "heute noch nichts eingetragen"}</p>
+      </>} />
       <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
         <p><span className="text-xs text-muted">Verbrauch heute ca. </span><strong className="text-2xl">{de0(Math.round(forecast / 10) * 10)}</strong> <span className="text-xs text-muted">kcal{data!.tdee_sd != null ? ` ± ${de0(data!.tdee_sd)}` : ""}</span></p>
         <p><span className="text-xs text-muted">Gegessen </span><strong className="text-2xl">{de0(eaten)}</strong> <span className="text-xs text-muted">kcal</span></p>
@@ -33,11 +37,8 @@ export function TodayKcal() {
       <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-line" role="img" aria-label={`${de0(eaten)} von ${de0(forecast)} kcal gegessen`}>
         <div className={`h-full rounded-full ${left < 0 ? "bg-bad" : "bg-accent"}`} style={{ width: `${share * 100}%` }} />
       </div>
-      <p className="mt-2 text-xs text-muted">
-        Grundverbrauch + Verdauung {de0(data!.tdee_base)} + Bewegung {de0(Math.max(activeNow, activeAvg))}
-        {activeNow >= activeAvg ? ` (bisher heute)` : ` (typisch; bisher ${de0(activeNow)})`}
-        {" · "}{isToday && data!.intake_today_last ? `letzter Eintrag ${data!.intake_today_last} Uhr` : "heute noch nichts eingetragen"}
-        {" · "}<Link href="/ernaehrung#energiebilanz" className="font-semibold text-accent">Energiebilanz →</Link>
+      <p className="mt-2 text-xs">
+        <Link href="/ernaehrung#energiebilanz" className="font-semibold text-accent">Energiebilanz →</Link>
       </p>
     </Card>
   );
