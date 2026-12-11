@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { api, type BodySummary, type StandardizedHr, type RunningFitnessData, type StrengthIndex, type Report, type Consistency, type ActiveKcal, type ActiveKcalDay } from "@/lib/api";
+import { api, type BodySummary, type StandardizedHr, type RunningFitnessData, type StrengthIndex, type Consistency, type ActiveKcal, type ActiveKcalDay } from "@/lib/api";
 import { Card, CardTitle, PageTitle } from "@/components/ui";
 import { Heatmap } from "@/components/Heatmap";
 import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
@@ -14,8 +14,6 @@ import { WeekLine } from "@/components/WeekPlan";
 import { DayBadgeCard } from "@/components/DayBadge";
 import { DailyWeighCard } from "@/components/ScaleWeigh";
 import type { WeekPlan, WeekToday } from "@/lib/api";
-import { OverviewHistory, HistoryCards } from "@/components/OverviewHistory";
-import type { HistoryPoint } from "@/lib/overview-history";
 import { de, de0, dm } from "@/lib/format";
 
 type Resource<T> = { data: T | null; loading: boolean; error: boolean };
@@ -30,7 +28,6 @@ function useResource<T>(load: () => Promise<T>): Resource<T> {
   return state;
 }
 const loadStrength = () => api.strengthIndex("3m");
-const loadReport = () => api.coachReports(1);
 const loadActiveKcal = () => api.activeKcal(14);
 const kcalSplit = (d: ActiveKcalDay) => ([["Alltag", d.everyday], ["Laufen", d.run], ["Rad", d.ride], ["Laufband", d.walkpad], ["Gym", d.gym]] as const)
   .filter(([, kcal]) => kcal > 0).map(([label, kcal]) => `${label} ${de0(kcal)}`).join(" · ") || "keine Aktivität";
@@ -129,9 +126,7 @@ export default function Overview() {
     window.addEventListener(CHECKINS_CHANGED, bump);
     return () => window.removeEventListener(CHECKINS_CHANGED, bump);
   }, []);
-  const reports = useResource<Report[]>(loadReport);
   const [yearOpen, setYearOpen] = useState(false);
-  const [historyPoint, setHistoryPoint] = useState<HistoryPoint | null>(null);
 
   const b = body.data;
   const runPoints = running.data?.pace_series?.find((s) => s.pace_seconds === 360)?.points ?? [];
@@ -146,8 +141,6 @@ export default function Overview() {
   const kcal = activeKcal.data;
   const kcalDay = kcal?.today ?? kcal?.latest;
   const kcalPrev = kcal?.series.filter((p) => !p.provisional).at(-1);
-  const report = reports.data?.[0];
-  const excerpt = report?.content.replace(/[#*`>|]/g, "").replace(/\s+/g, " ").trim() ?? "";
 
   return <>
     <PageTitle title="Übersicht" sub="Deine Entwicklung auf einen Blick" />
@@ -207,18 +200,9 @@ export default function Overview() {
         {sickOpen && <SickDaysForm onDone={() => setSickOpen(false)} />}</> : <StateNote resource={consistency} />}
     </Card>
 
-    <OverviewHistory onSelect={setHistoryPoint} />
-    {historyPoint && <div className="mt-4"><HistoryCards point={historyPoint} /></div>}
     <WeekCard />
     <DayBadgeCard />
 
-    <div className="mt-4">
-      <Card className="flex flex-col">
-        <CardTitle title="Coach" sub={report ? `Letzter gespeicherter Beitrag · ${dm(report.created_at)}` : "Deine Daten gemeinsam einordnen"} />
-        {report ? <p className="text-sm leading-relaxed text-muted">{excerpt.slice(0, 240)}{excerpt.length > 240 ? " …" : ""}</p> : <StateNote resource={reports} empty="Noch kein Coach-Beitrag vorhanden." />}
-        <Link href="/coach" className="mt-4 w-fit rounded border border-line px-3 py-2 text-sm font-semibold text-accent">Coach öffnen →</Link>
-      </Card>
-    </div>
     {yearOpen && c && <RunAnalysisDialog title="Konsistenz · gesamter Zeitraum" onClose={() => setYearOpen(false)}><ConsistencyHistory data={c} /></RunAnalysisDialog>}
   </>;
 }
