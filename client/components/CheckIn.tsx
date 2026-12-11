@@ -41,7 +41,8 @@ function Battery({ bars }: { bars: number }) {
   </svg>;
 }
 
-export function CheckIn() {
+// hideWhenDone: Tagesaufgabe auf der Übersicht — verschwindet sofort nach dem Klick.
+export function CheckIn({ hideWhenDone = false, className = "mt-4" }: { hideWhenDone?: boolean; className?: string }) {
   const [data, setData] = useState<CheckIns | null>(null);
   const [confirmedDay, setConfirmedDay] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,7 +99,7 @@ export function CheckIn() {
         if (current === revision.current) { setData({ ...fresh, entries: others }); setConfirmedDay(null); }
       } else {
         const updated = await request<Entry>(`/${fresh.today}`, "PUT", body);
-        if (current === revision.current) { setData({ ...fresh, entries: [updated, ...others] }); setConfirmedDay(energy === null && !sick ? null : updated.day); }
+        if (current === revision.current) { setData({ ...fresh, entries: [updated, ...others] }); setConfirmedDay(energy === null && !sick || hideWhenDone ? null : updated.day); }
       }
       window.dispatchEvent(new Event(CHECKINS_CHANGED));
     } catch (err) { if (current === revision.current) setError(err instanceof Error ? err.message : String(err)); }
@@ -108,7 +109,7 @@ export function CheckIn() {
   if (!data && !error) return null;
   if (entry) {
     if (confirmedDay !== data?.today && !busy && !error) return null;
-    if (confirmedDay === data?.today || error) return <section aria-label="Check-in gespeichert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-accent/15 bg-accent/5 px-4 py-3 text-sm text-accent">
+    if (confirmedDay === data?.today || error) return <section aria-label="Check-in gespeichert" className={`${className} flex flex-wrap items-center justify-between gap-3 rounded-card border border-accent/15 bg-accent/5 px-4 py-3 text-sm text-accent`}>
       <span role="status">{busy ? "Wird gespeichert …" : entry.sick ? "Als krank eingetragen ✓ · Gute Besserung" : "Für heute gespeichert ✓"}</span>
       <div className="flex gap-3">
         <button type="button" disabled={busy} onClick={() => void choose({ energy: null, sick: false })} className="text-xs underline underline-offset-4">Zurücknehmen</button>
@@ -118,7 +119,7 @@ export function CheckIn() {
     </section>;
   }
 
-  return <section aria-label="Freiwilliger Energie-Check-in" className="mt-4 rounded-card border border-accent/15 bg-accent/5 p-4 sm:p-5">
+  return <section aria-label="Freiwilliger Energie-Check-in" className={`${className} rounded-card border border-accent/15 bg-accent/5 p-4 sm:p-5`}>
     <div className="flex flex-wrap items-center justify-between gap-4">
       <div>
         <h2 className="font-display text-lg font-semibold">{sickYesterday ? "Gestern krank – wie geht’s heute?" : "Wie ist dein Akku heute?"}</h2>

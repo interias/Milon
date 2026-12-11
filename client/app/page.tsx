@@ -9,9 +9,7 @@ import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
 import { CheckIn, CHECKINS_CHANGED } from "@/components/CheckIn";
 import { HeroWidget } from "@/components/HeroWidget";
 import { WeatherCard } from "@/components/WeatherCard";
-import { BriefingCard } from "@/components/BriefingCard";
 import { TodayKcal } from "@/components/TodayKcal";
-import { WeeklyReportCard } from "@/components/WeeklyReportCard";
 import { WeekLine } from "@/components/WeekPlan";
 import { DayBadgeCard } from "@/components/DayBadge";
 import { DailyWeighCard } from "@/components/ScaleWeigh";
@@ -153,9 +151,13 @@ export default function Overview() {
 
   return <>
     <PageTitle title="Übersicht" sub="Deine Entwicklung auf einen Blick" />
-    <DailyWeighCard onSaved={() => setWeightRevision((value) => value + 1)} />
+    {/* Tagesaufgaben: Wiegen + Check-in nebeneinander; jede verschwindet sofort, wenn erledigt. */}
+    <div className="flex flex-wrap gap-4 [&>*]:mb-4 [&>*]:min-w-[min(100%,20rem)] [&>*]:flex-1">
+      <DailyWeighCard onSaved={() => setWeightRevision((value) => value + 1)} />
+      <CheckIn hideWhenDone className="" />
+    </div>
     <div className="grid gap-4 xl:grid-cols-3">
-      <div className="min-w-0 xl:col-span-2"><WeatherCard /><TodayKcal /><WeeklyReportCard /><BriefingCard /></div>
+      <div className="min-w-0 xl:col-span-2"><WeatherCard /><TodayKcal /></div>
       <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:flex xl:flex-col">
         <KpiTile title="Aktivität" subtitle={kcal?.today ? "Aktive Kalorien heute" : "Aktive Kalorien"} href="/gesundheit"
           value={kcalDay ? de0(kcalDay.total) : null} unit="kcal"
@@ -190,7 +192,6 @@ export default function Overview() {
           empty={<StateNote resource={strength} empty="Noch nicht genügend vergleichbare Kraftdaten." />} />
       </div>
     </div>
-    <CheckIn />
     <div className="mt-4"><HeroWidget /></div>
 
     <Card className="mt-4">
