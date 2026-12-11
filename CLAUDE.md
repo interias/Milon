@@ -742,6 +742,7 @@ Schlankes Zwei-Container-Setup für **Docker Desktop** (verifiziert lauffähig, 
 
 ## Ruhige Oberfläche (2026-12-11)
 - Randinfos (Untertitel, Stand, Messtage, Methode, Vorbehalte, Quellen) stehen nicht mehr als graue Zeilen, sondern im **ⓘ-Toggletip** `components/Info.tsx` (Maus = Drüberfahren, Handy = Tippen; Portal, an den Rand geklemmt). `CardTitle`/`Kpi`/`PageTitle` legen ihr `sub` automatisch dort ab. Regeln + Quellen: `docs/ux-ruhig.md`. Rund 210 Zeilen auf allen Seiten außer Heldenreise und „Mein Jahr“ (eigenes Design) verschoben. Bei 375 px ohne Überlauf geprüft.
+- **Handy-Navigation (2026-12-11):** feste Leiste unten (`Shell.tsx`, `TABS`): Übersicht · Woche · Laufen · Kraft · Mehr. „Mehr“ öffnet ein Raster der übrigen Seiten von unten (+ „Daten aktualisieren“) und trägt den Namen der aktuellen Seite, wenn sie dort liegt. Kopfzeile oben bleibt (Heldenreise/Training kleben bei `top-[61px]`), ☰ ist dort jetzt ↻. Ohne Leiste: `/laufband`, `/kraft/training`, `/heldenreise/expedition` (eigene Bedienleiste unten). `viewportFit: "cover"` + `env(safe-area-inset-bottom)`; Sync- und Umfänge-Meldung sitzen mobil über der Leiste.
 
 ## Übersicht: Kalorien heute + Briefing ausblendbar (2026-10-28)
 - **Karte „Kalorien heute“** (`components/TodayKcal.tsx`, unter der Wetterkarte): Prognose = Grundverbrauch + typische Verdauung + Bewegung (bisher heute, mindestens das 14-T-Mittel) → `adaptive_tdee().tdee_forecast` (+ `active_avg`, `intake_today_last` = Uhrzeit des letzten FDDB-Eintrags). Gegessen = FDDB heute, Rest = Prognose − gegessen.
