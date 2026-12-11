@@ -31,6 +31,18 @@ const NAV = [
   { href: "/einstellungen", label: "Einstellungen" },
 ];
 
+// Handy: feste Leiste unten mit den Zielen des Alltags, der Rest unter „Mehr“ (Raster von unten).
+const TABS = ["/", "/woche", "/laufen", "/kraft"];
+// Seiten mit eigener Bedienleiste unten (STOPP, Satz-Timer, Expedition): dort keine Leiste.
+const NO_TABBAR = ["/laufband", "/kraft/training", "/heldenreise/expedition"];
+const isActive = (href: string, path: string) => href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
+
+function NavIcon({ href, className = "h-[18px] w-[18px]" }: { href: string; className?: string }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`${className} shrink-0`} aria-hidden="true">
+    {ICON[href]}
+  </svg>;
+}
+
 // Inline-SVG-Icons (lucide-Pfade, erben die Textfarbe via currentColor — keine Icon-Lib nötig).
 const ICON: Record<string, React.ReactNode> = {
   "/": <><rect width="7" height="9" x="3" y="3" rx="1" /><rect width="7" height="5" x="14" y="3" rx="1" /><rect width="7" height="9" x="14" y="12" rx="1" /><rect width="7" height="5" x="3" y="16" rx="1" /></>,
@@ -60,6 +72,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     api.ingestStatus().then((st) => setLast(latestSync(st.state))).catch(() => {});
   }, []);
+
+  const tabbar = !NO_TABBAR.some((p) => path === p || path.startsWith(p + "/"));
+  const moreActive = !TABS.some((href) => isActive(href, path));
 
   // Drawer bei Routenwechsel schließen
   useEffect(() => { setOpen(false); }, [path]);
@@ -98,7 +113,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const navList = (
     <nav className="flex flex-col gap-1">
       {NAV.map((n) => {
-        const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
+        const active = isActive(n.href, path);
         return (
           <Link
             key={n.href}
@@ -109,9 +124,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               (active ? "bg-accent text-white" : "text-muted hover:bg-surface-alt hover:text-ink")
             }
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-[18px] w-[18px] shrink-0" aria-hidden="true">
-              {ICON[n.href]}
-            </svg>
+            <NavIcon href={n.href} />
             {n.label}
           </Link>
         );
@@ -145,33 +158,38 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {brand}
         <button
           type="button"
-          aria-label="Menü öffnen"
-          onClick={() => setOpen(true)}
-          className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface text-ink"
+          aria-label="Daten aktualisieren"
+          onClick={refresh}
+          disabled={busy}
+          className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-surface text-ink disabled:opacity-60"
         >
-          <span className="text-lg leading-none">☰</span>
+          <span className={`text-lg leading-none ${busy ? "animate-spin" : ""}`}>↻</span>
         </button>
       </header>
+      {refreshMessage && !open && <p role={refreshFailed ? "alert" : "status"} className={`border-b border-line bg-surface px-4 py-2 text-xs md:hidden ${refreshFailed ? "text-bad" : "text-muted"}`}>{refreshMessage}</p>}
 
-      {/* Mobile-Drawer */}
+      {/* Mobile: „Mehr“ als Raster von unten */}
       {open && (
         <div className="fixed inset-0 z-40 md:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} aria-hidden />
-          <aside className="absolute left-0 top-0 flex h-full w-72 max-w-[85%] flex-col border-r border-line bg-surface px-5 py-5 shadow-2xl">
-            <div className="mb-6 flex items-center justify-between">
-              {brand}
-              <button
-                type="button"
-                aria-label="Menü schließen"
-                onClick={() => setOpen(false)}
-                className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-alt"
-              >
-                ✕
-              </button>
-            </div>
-            {navList}
-            {foot(false)}
-          </aside>
+          <div role="dialog" aria-label="Alle Bereiche" className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t border-line bg-surface px-4 pt-3 shadow-2xl"
+               style={{ paddingBottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}>
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" aria-hidden />
+            <nav className="grid grid-cols-3 gap-2">
+              {NAV.filter((n) => !TABS.includes(n.href)).map((n) => {
+                const active = isActive(n.href, path);
+                return <Link key={n.href} href={n.href} onClick={() => setOpen(false)}
+                  className={`flex flex-col items-center gap-1.5 rounded-xl border px-1 py-3 text-xs font-medium ${active ? "border-accent bg-accent text-white" : "border-line bg-surface-alt text-ink"}`}>
+                  <NavIcon href={n.href} className="h-6 w-6" />{n.label}
+                </Link>;
+              })}
+            </nav>
+            <button type="button" onClick={refresh} disabled={busy}
+              className="mt-3 w-full rounded-lg border border-line bg-surface-alt px-3 py-2.5 text-sm font-medium text-ink disabled:opacity-60">
+              {busy ? "synchronisiert …" : "↻ Daten aktualisieren"}{last && !busy && <span className="ml-2 text-xs font-normal text-muted">zuletzt {last}</span>}
+            </button>
+            {refreshMessage && <p role={refreshFailed ? "alert" : "status"} className={`mt-2 px-1 text-xs ${refreshFailed ? "text-bad" : "text-muted"}`}>{refreshMessage}</p>}
+          </div>
         </div>
       )}
 
@@ -182,9 +200,31 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {foot(true)}
       </aside>
 
-      <main className="flex-1 px-4 py-6 md:px-10 md:py-8">
+      <main className={`flex-1 px-4 py-6 md:px-10 md:py-8 ${tabbar ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8" : ""}`}>
         <div className="mx-auto max-w-[1200px]">{children}</div>
       </main>
+
+      {/* Mobile: feste Leiste unten */}
+      {tabbar && (
+        <nav aria-label="Hauptnavigation" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-line bg-surface/95 backdrop-blur md:hidden"
+             style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+          {TABS.map((href) => {
+            const n = NAV.find((x) => x.href === href)!;
+            const active = !open && isActive(href, path);
+            return <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined}
+              className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active ? "text-accent" : "text-muted"}`}>
+              <NavIcon href={href} className="h-6 w-6" />{n.label}
+            </Link>;
+          })}
+          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="Alle Bereiche"
+            className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${open || moreActive ? "text-accent" : "text-muted"}`}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-6 w-6" aria-hidden="true">
+              <rect width="7" height="7" x="3" y="3" rx="1.5" /><rect width="7" height="7" x="14" y="3" rx="1.5" /><rect width="7" height="7" x="3" y="14" rx="1.5" /><rect width="7" height="7" x="14" y="14" rx="1.5" />
+            </svg>
+            <span className="max-w-full truncate px-0.5">{moreActive ? NAV.find((x) => isActive(x.href, path))?.label ?? "Mehr" : "Mehr"}</span>
+          </button>
+        </nav>
+      )}
       <SyncFeedbackNotice />
     </div>
   );

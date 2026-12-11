@@ -253,3 +253,6 @@
   .protocolDetails { margin-top:13px; }
   .protocolDetails select,.guideSelect select { font-size:16px; }
 }
+
+/* Handy: über der unteren Navigationsleiste */
+@media (max-width: 767px) { .notice { bottom: calc(76px + env(safe-area-inset-bottom)); } }
