@@ -738,6 +738,7 @@ Schlankes Zwei-Container-Setup für **Docker Desktop** (verifiziert lauffähig, 
 
 ## Übersicht: Tagesaufgaben ganz oben (2026-12-11)
 - Wiegen (`DailyWeighCard`) und Check-in (`CheckIn hideWhenDone`) stehen nebeneinander als erste Karten (flex-wrap, schmal untereinander). Jede verschwindet **sofort**, wenn erledigt (Check-in ohne 2,5-s-Bestätigung; Wiegen nach erneutem Abruf „heute gewogen?“, weil nachgetragene Speicher-Wiegungen dasselbe `onSaved` auslösen). Erneut wiegen nur noch auf der Körper-Seite/`/wiegen`.
+- **Entfernt (User-Entscheid):** Coach-Karte unten und die Zeitreise (`OverviewHistory`, `MonthlyRecap`, `lib/overview-history.ts`, `lib/monthly-recap.ts` samt Test). Server-Seite `overview_history`/`GET /metrics/overview/history` bleibt.
 
 ## Übersicht: Kalorien heute + Briefing ausblendbar (2026-10-28)
 - **Karte „Kalorien heute“** (`components/TodayKcal.tsx`, unter der Wetterkarte): Prognose = Grundverbrauch + typische Verdauung + Bewegung (bisher heute, mindestens das 14-T-Mittel) → `adaptive_tdee().tdee_forecast` (+ `active_avg`, `intake_today_last` = Uhrzeit des letzten FDDB-Eintrags). Gegessen = FDDB heute, Rest = Prognose − gegessen.
