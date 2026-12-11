@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, type Egym } from "@/lib/api";
 import { Card } from "@/components/ui";
 import { dm } from "@/lib/format";
+import { Info } from "@/components/Info";
 
 // eGym als Pauschale: ein Knopf für heute, vergessene Tage lassen sich nachtragen.
 export function EgymCard() {
@@ -25,8 +26,8 @@ export function EgymCard() {
   return <Card>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h2 className="text-sm font-semibold">eGym</h2>
-        <p className="mt-1 text-xs text-muted">{data ? `Pauschal je Training: ${data.minutes} min · ${data.kcal} kcal · bisher ${data.total}` : "Wird geladen …"}</p>
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">eGym{data && <Info>Pauschal je Training: {data.minutes} min · {data.kcal} kcal · bisher {data.total}</Info>}</h2>
+        {!data && !error && <p className="mt-1 text-xs text-muted">Wird geladen …</p>}
       </div>
       {data && (data.done_today
         ? <div className="flex items-center gap-3 text-sm"><span className="font-semibold text-good">✓ Heute eingetragen</span><button type="button" disabled={busy} className="text-xs text-muted underline" onClick={() => run(api.egymRemove(data.today))}>Rückgängig</button></div>

@@ -10,6 +10,7 @@ import {
 } from "@/lib/api";
 import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
 import { de, de0, dur } from "@/lib/format";
+import { Info } from "@/components/Info";
 
 const REST_KEY = "milon.training.rest";
 const RPE_VALUES = [6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
@@ -141,8 +142,8 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (items: CatalogExe
       </>}
     </div>
     <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-      <p className="text-xs text-muted">{meta.hevy ? `${meta.count} Übungen aus Hevy` : "Ohne Hevy-Key: Übungen aus Plan und Historie"}{meta.error && data ? ` · ${meta.error}` : ""}
-        {meta.hevy && <button type="button" onClick={() => load(true)} disabled={loading} className="ml-2 text-accent underline disabled:opacity-60">{loading ? "lädt …" : "aktualisieren"}</button>}</p>
+      <p className="flex items-center gap-1.5 text-xs text-muted"><Info>{meta.hevy ? `${meta.count} Übungen aus Hevy` : "Ohne Hevy-Key: Übungen aus Plan und Historie"}</Info>{meta.error && data ? meta.error : ""}
+        {meta.hevy && <button type="button" onClick={() => load(true)} disabled={loading} className="text-accent underline disabled:opacity-60">{loading ? "lädt …" : "aktualisieren"}</button>}</p>
       <button type="button" disabled={!chosen.length} onClick={() => onPick(chosen)} className="rounded bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
         Hinzufügen{chosen.length ? ` (${chosen.length})` : ""}</button>
     </div>
@@ -375,7 +376,7 @@ function FinishDialog({ session, state, onClose, onSaved }: { session: LogSessio
     <label className="mt-3 block text-xs text-muted">Titel<input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded border border-line bg-surface-alt px-3 py-2 text-base text-ink sm:text-sm" /></label>
     <label className="mt-2 block text-xs text-muted">Notiz<textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className="mt-1 w-full rounded border border-line bg-surface-alt px-3 py-2 text-base text-ink sm:text-sm" /></label>
     <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" checked={toHevy} onChange={(e) => setToHevy(e.target.checked)} className="mt-1" />
-      <span>Auch in Hevy speichern<span className="block text-xs text-muted">{noTemplate.length ? `Geht nicht: ${noTemplate.join(", ")} hat keine Hevy-Vorlage — das Training bleibt in Milon.` : "Ohne Hevy-Key bleibt es nur in Milon. Der Hevy-Sync legt es nicht doppelt an."}</span></span></label>
+      <span>Auch in Hevy speichern{noTemplate.length ? <span className="block text-xs text-muted">Geht nicht: {noTemplate.join(", ")} hat keine Hevy-Vorlage — das Training bleibt in Milon.</span> : <> <Info>Ohne Hevy-Key bleibt es nur in Milon. Der Hevy-Sync legt es nicht doppelt an.</Info></>}</span></label>
     <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={asTemplate} onChange={(e) => setAsTemplate(e.target.checked)} />Als neue Vorlage speichern</label>
     {asTemplate && <input aria-label="Name der Vorlage" value={templateName} onChange={(e) => setTemplateName(e.target.value)} className="mt-1 w-full rounded border border-line bg-surface-alt px-3 py-2 text-base sm:text-sm" />}
     {error && <p className="mt-3 text-sm text-bad" role="alert">{error}</p>}

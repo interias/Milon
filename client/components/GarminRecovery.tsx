@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Card } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { finite, garminApi, type GarminRecovery as RecoveryData, type GarminRecoveryMetric, type GarminRecoveryPoint } from "@/lib/garmin";
 import { de, de0 } from "@/lib/format";
 import styles from "./GarminRecovery.module.css";
@@ -95,7 +96,11 @@ export function GarminRecovery() {
   }, [revision]);
   const latest = data?.latest;
   return <Card className={`mt-4 ${styles.card}`}>
-    <div className={styles.header}><div><h2>Erholung · Garmin</h2><p>Messwerte und Einschätzungen deiner Uhr</p></div><span className={styles.direct}>Garmin direkt</span></div>
+    <div className={styles.header}><div><h2 className="flex items-center gap-1.5">Erholung · Garmin<Info>
+      <p>Messwerte und Einschätzungen deiner Uhr</p>
+      {data && <p>{kind === "hrv_ms" ? latest!.hrv_ms?.baseline_ready ? "Der graue Bereich ist dein persönlicher Garmin-Basisbereich." : "Dein persönlicher HRV-Basisbereich ist noch nicht verfügbar. Wir zeigen den Verlauf ohne Bewertung." : "Garmins eigener Tages-Ruhepuls. Separat vom bisherigen Health-Connect-Wert; die Berechnungen können abweichen."}</p>}
+      {data?.updated_at && !data.stale && <p>Letzter Abruf · {dateTime(data.updated_at)}</p>}
+    </Info></h2></div><span className={styles.direct}>Garmin direkt</span></div>
     {error && <div className={styles.error} role="alert"><span>{error}</span><button type="button" onClick={() => setRevision(value => value + 1)}>Erneut laden</button></div>}
     {!data ? !error && <p className={styles.empty} role="status">Erholungsdaten werden geladen …</p> : <>
       <div className={styles.metrics}>
@@ -105,7 +110,6 @@ export function GarminRecovery() {
         <div><span>Body Battery</span><strong>{de0(latest!.body_battery?.value)} <small>/ 100</small></strong><small>{metricDate(latest!.body_battery, true)}</small></div>
       </div>
       <RecoveryTrend key={kind} series={data.series} kind={kind} />
-      <p className={styles.note}>{kind === "hrv_ms" ? latest!.hrv_ms?.baseline_ready ? "Der graue Bereich ist dein persönlicher Garmin-Basisbereich." : "Dein persönlicher HRV-Basisbereich ist noch nicht verfügbar. Wir zeigen den Verlauf ohne Bewertung." : "Garmins eigener Tages-Ruhepuls. Separat vom bisherigen Health-Connect-Wert; die Berechnungen können abweichen."}</p>
       <details className={styles.details}><summary>Einordnung & weitere Werte</summary><div className={styles.secondary}>
         {latest!.recovery_hours && <p>Erholungszeit <strong>{de(latest!.recovery_hours.value, 1)} h</strong><span>{metricDate(latest!.recovery_hours, true)}</span></p>}
         {latest!.stress && <p>Stress · Tagesmittel <strong>{de0(latest!.stress.value)} / 100</strong><span>{metricDate(latest!.stress)}</span></p>}
@@ -114,7 +118,7 @@ export function GarminRecovery() {
         <p className={styles.note}>{data.coverage.hrv_nights} HRV-Nächte · {data.coverage.resting_hr_days} Tage mit Garmin-Ruhepuls. Fehlende Werte bleiben unbekannt.</p>
         {data.notes.map((note, index) => <p key={index} className={styles.note}>{note}</p>)}
       </details>
-      {data.updated_at && <p className={`${styles.synced} ${data.stale ? styles.stale : ""}`}>{data.stale ? "Älterer Datenstand" : "Letzter Abruf"} · {dateTime(data.updated_at)}</p>}
+      {data.updated_at && data.stale && <p className={`${styles.synced} ${styles.stale}`}>Älterer Datenstand · {dateTime(data.updated_at)}</p>}
     </>}
   </Card>;
 }

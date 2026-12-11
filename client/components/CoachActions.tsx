@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Card } from "./ui";
+import { Info } from "./Info";
 import { coachActionsApi, type CoachAction, type CoachActionMetric, type CoachActionsData, type CoachActionStatus } from "@/lib/coach-actions";
 
 const dateLabel = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
@@ -39,28 +40,28 @@ function ActionEntry({ entry, onChange, onRemove, onMutation }: {
 
   return <article className="min-w-0">
     <div className="flex flex-wrap items-start justify-between gap-2">
-      <p className="min-w-0 flex-1 break-words text-sm font-semibold">{entry.action}</p>
+      <p className="min-w-0 flex-1 break-words text-sm font-semibold">{entry.action} <Info>{dateLabel(entry.starts_on)}–{dateLabel(entry.ends_on)} · 7 Tage{entry.source_report_id != null ? " · aus dem Coach-Bericht übernommen" : ""}</Info></p>
       <span className="rounded bg-accent/8 px-2 py-1 text-[11px] text-accent">{entry.phase === "running" ? "Läuft" : "Rückblick"}</span>
     </div>
-    <p className="mt-1 text-xs text-muted">{dateLabel(entry.starts_on)}–{dateLabel(entry.ends_on)} · 7 Tage{entry.source_report_id != null ? " · aus dem Coach-Bericht übernommen" : ""}</p>
     {comparison && <div className="mt-3 rounded border border-line bg-surface-alt p-3">
-      <p className="text-xs font-semibold">{comparison.label} <span className="font-normal text-muted">· Tagesmittel {comparison.unit === "/Tag" ? "pro Tag" : comparison.unit}</span></p>
+      <p className="flex items-center gap-1.5 text-xs font-semibold"><span>{comparison.label} <span className="font-normal text-muted">· Tagesmittel {comparison.unit === "/Tag" ? "pro Tag" : comparison.unit}</span></span><Info>
+        {([["Davor", comparison.before], ["Im Zeitraum", comparison.during]] as const).map(([label, window]) => <p key={label}>{label}: {window.days ? `${window.recorded_days}/${window.days} Tage` : "0 Messtage"}{window.end ? ` · ${dateLabel(window.start)}–${dateLabel(window.end)}` : ""}</p>)}
+        <p>{entry.phase === "running" ? "Zwischenstand" : "Zeitraum beendet"}</p>
+        {comparison.reason && <p>{comparison.reason}</p>}
+        <p>Berechnung & Datenbasis: {comparison.method} {comparison.note}</p>
+      </Info></p>
       <div className="mt-2 grid grid-cols-3 gap-3 tabular-nums">
         {([["Davor", comparison.before], ["Im Zeitraum", comparison.during]] as const).map(([label, window]) => <div key={label}>
           <p className="text-[11px] text-muted">{label}</p>
           <p className="mt-0.5 font-display text-lg font-bold">{numberLabel(window.mean, comparison.metric)}</p>
-          <p className="text-[10px] text-muted">{window.days ? `${window.recorded_days}/${window.days} Tage` : "0 Messtage"}</p>
-          <p className="mt-0.5 text-[10px] text-muted">{window.end ? `${dateLabel(window.start)}–${dateLabel(window.end)}` : "Ab morgen sichtbar"}</p>
+          {!window.end && <p className="mt-0.5 text-[10px] text-muted">Ab morgen sichtbar</p>}
         </div>)}
         <div>
           <p className="text-[11px] text-muted">Unterschied</p>
           <p className="mt-0.5 font-display text-lg font-bold">{comparison.delta != null && comparison.delta > 0 ? "+" : ""}{numberLabel(comparison.delta, comparison.metric)}</p>
           {comparison.metric === "energy" && <p className="text-[10px] text-muted">Punkte</p>}
-          <p className="text-[10px] text-muted">{entry.phase === "running" ? "Zwischenstand" : "Zeitraum beendet"}</p>
         </div>
       </div>
-      <p className="mt-2 text-[11px] text-muted">{comparison.reason}</p>
-      <details className="mt-1 text-[11px] text-muted"><summary className="cursor-pointer">Berechnung & Datenbasis</summary><p className="mt-1">{comparison.method} {comparison.note}</p></details>
     </div>}
     <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Rückmeldung zur Wochenmaßnahme">
       {feedbackLabels.map(([status, label]) => <button key={status} type="button" disabled={busy}
@@ -169,8 +170,7 @@ export function CoachActions({ reportId }: { reportId: number | null }) {
         </select>
       </label>
       {reportId != null && <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={sourceReport != null} onChange={(event) => setSourceReport(event.target.checked ? reportId : null)} />Mit dem angezeigten Coach-Bericht verknüpfen</label>}
-      <p className="text-[11px] text-muted">Start heute · sieben Tage · du entscheidest, welche Empfehlung du übernimmst.</p>
-      <div className="flex gap-2"><button type="submit" disabled={busy || !action.trim()} className="rounded bg-accent px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Speichert …" : "Maßnahme übernehmen"}</button><button type="button" disabled={busy} onClick={() => setEditing(false)} className={button}>Abbrechen</button></div>
+      <div className="flex items-center gap-2"><button type="submit" disabled={busy || !action.trim()} className="rounded bg-accent px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Speichert …" : "Maßnahme übernehmen"}</button><button type="button" disabled={busy} onClick={() => setEditing(false)} className={button}>Abbrechen</button><Info>Start heute · sieben Tage · du entscheidest, welche Empfehlung du übernimmst.</Info></div>
     </form>}
     {latest ? <ActionEntry key={latest.id} entry={latest} onChange={replace} onRemove={remove} onMutation={mutation} /> : data && !editing && <p className="text-xs text-muted">Eine Sache ausprobieren, später kurz zurückblicken. Freiwillig und ohne neuen Score.</p>}
     {!!history.length && <details className="mt-4 border-t border-line pt-3"><summary className="cursor-pointer text-xs text-muted">Frühere Maßnahmen ({history.length})</summary><div className="mt-3 space-y-5">{history.map((entry) => <ActionEntry key={entry.id} entry={entry} onChange={replace} onRemove={remove} onMutation={mutation} />)}</div></details>}

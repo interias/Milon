@@ -9,6 +9,7 @@ import { RunTrendChart } from "@/components/RunTrendChart";
 import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
 import { de, dm } from "@/lib/format";
 import { RuleEditor } from "@/components/StrengthRule";
+import { Info } from "@/components/Info";
 
 const PERIODS = [["1m", "1 Monat"], ["3m", "3 Monate"], ["12m", "12 Monate"], ["all", "Gesamt"]];
 const METRICS = {
@@ -57,8 +58,7 @@ export default function ExerciseDetailPage() {
   return <>
     <header className="mb-5">
       <Link href="/kraft" className="text-xs font-semibold text-accent hover:underline">← Kraft</Link>
-      <h1 className="mt-1 break-words font-display text-2xl font-extrabold tracking-tight">{name}</h1>
-      <p className="mt-1 text-sm text-muted">{data?.muscle ? `${data.muscle} · ` : ""}Entwicklung je Trainingstag</p>
+      <h1 className="mt-1 break-words font-display text-2xl font-extrabold tracking-tight">{name} <Info className="align-middle">{data?.muscle ? `${data.muscle} · ` : ""}Entwicklung je Trainingstag</Info></h1>
     </header>
     <div className="mb-4 flex flex-wrap gap-1" aria-label="Zeitraum">
       {PERIODS.map(([key, label]) => <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)} className={`rounded border px-3 py-2 text-xs font-semibold ${period === key ? "border-accent bg-accent text-white" : "border-line text-muted"}`}>{label}</button>)}
@@ -68,22 +68,24 @@ export default function ExerciseDetailPage() {
         {Object.entries(METRICS).map(([key, value]) => <button key={key} type="button" aria-pressed={metric === key} onClick={() => setMetric(key as Metric)} className={`rounded border px-3 py-2 text-xs ${metric === key ? "border-accent bg-accent/5 text-accent" : "border-line text-muted"}`}>{value.label}</button>)}
       </div>
       {loading ? <p className="py-6 text-sm text-muted" role="status">Wird geladen …</p> : error ? <p className="py-6 text-sm text-muted" role="status">Daten konnten nicht geladen werden. Wähle einen Zeitraum, um es erneut zu versuchen.</p> : !last || !stats ? <p className="py-6 text-sm text-muted">Keine Arbeitssätze in diesem Zeitraum. Über „Gesamt“ ist die ältere Historie erreichbar.</p> : <>
-        <h2 className="text-sm font-semibold">{selected.label}</h2>
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">{selected.label}<Info>
+          <p>Letzter Trainingstag: {new Date(`${last.date}T12:00:00`).toLocaleDateString("de-DE")}</p>
+          {delta != null && <p className="mt-1">Veränderung: erster → letzter Trainingstag ({dm(series[0].date)}–{dm(last.date)})</p>}
+          <p className="mt-1">{selected.note}</p>
+        </Info></h2>
         <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums"><strong className="font-display text-3xl">{de(last[metric], metric === "tonnage" ? 0 : 1)}</strong><span className="text-sm text-muted">{selected.unit}</span></div>
-        <p className="mt-1 text-xs text-muted">Letzter Trainingstag: {new Date(`${last.date}T12:00:00`).toLocaleDateString("de-DE")}{last[metric] == null ? " · keine Angabe" : ""}</p>
-        <p className={`mt-2 text-xs ${changeColor}`}>{delta == null ? (series.length < 2 ? "Noch kein Vergleich: erst ein Trainingstag im Zeitraum." : "Kein Vergleich: am ersten oder letzten Trainingstag fehlt eine Angabe.") : `${delta > 0 ? "+" : ""}${de(delta, metric === "tonnage" ? 0 : 1)} ${selected.unit} · erster → letzter Trainingstag (${dm(series[0].date)}–${dm(last.date)})`}</p>
+        {last[metric] == null && <p className="mt-1 text-xs text-muted">Letzter Trainingstag: keine Angabe</p>}
+        <p className={`mt-2 text-xs ${changeColor}`}>{delta == null ? (series.length < 2 ? "Noch kein Vergleich: erst ein Trainingstag im Zeitraum." : "Kein Vergleich: am ersten oder letzten Trainingstag fehlt eine Angabe.") : `${delta > 0 ? "+" : ""}${de(delta, metric === "tonnage" ? 0 : 1)} ${selected.unit} seit ${dm(series[0].date)}`}</p>
         {metric === "e1rm"
           ? <RunTrendChart key={`${metric}-${period}`} label={selected.label} unit={selected.unit} showPoints={false} maxGapDays={120}
             points={series.map((point) => ({ date: point.date, value: point.e1rm_trend, detail: "Trend" }))}
             observations={series.map((point) => ({ date: point.date, value: point.e1rm, detail: `${point.sets} Arbeitssätze · ${point.reps} Wiederholungen` }))} />
           : <RunTrendChart key={`${metric}-${period}`} label={selected.label} unit={selected.unit} points={series.map((point) => ({ date: point.date, value: point[metric], detail: `${point.sets} Arbeitssätze · ${point.reps} Wiederholungen` }))} />}
-        <p className="mt-2 text-xs text-muted">{selected.note}</p>
         <button type="button" className="mt-4 rounded border border-line px-3 py-2 text-sm" onClick={() => setDetails(true)}>Bestleistungen & Details</button>
       </>}
     </Card>
     {rule && <Card className="mt-4">
-      <h2 className="text-sm font-semibold">Progressionsregel{rule.custom ? " · eigene" : ""}</h2>
-      <p className="mt-1 mb-3 text-xs text-muted">Gilt für „Nächstes Training“ und die Hevy-Routine. Gezählt werden nur die geschafften Wiederholungen der Arbeitssätze mit dem Hauptgewicht; die RIR-Vorgabe ist nur Leitplanke.</p>
+      <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold">Progressionsregel{rule.custom ? " · eigene" : ""}<Info>Gilt für „Nächstes Training“ und die Hevy-Routine. Gezählt werden nur die geschafften Wiederholungen der Arbeitssätze mit dem Hauptgewicht; die RIR-Vorgabe ist nur Leitplanke.</Info></h2>
       <RuleEditor key={`${rule.min_reps}-${rule.target_reps}-${rule.custom}`} rule={rule} sets={null} onSaved={setRule} />
     </Card>}
     {details && stats && <RunAnalysisDialog title="Bestleistungen & Details" onClose={() => setDetails(false)}>

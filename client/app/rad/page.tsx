@@ -8,6 +8,7 @@ import { AreaTrend, MultiTrend } from "@/components/charts";
 import { TrendBadge } from "@/components/RunningMoreAnalyses";
 import { CurveTable, EFTP_SOURCE, Empty, LogCurve, RideRow, WeeklyZones, WkgHrChart, hasPower } from "@/components/Cycling";
 import { PlanTodayCard } from "@/components/BikePlan";
+import { Info } from "@/components/Info";
 import { ZwiftAtlas } from "@/components/ZwiftMap";
 import { de, de0, dm } from "@/lib/format";
 
@@ -106,23 +107,26 @@ export default function Rad() {
       </Card>
 
       <Card>
-        <CardTitle title="eFTP-Verlauf" sub="Wochenwerte der automatischen eFTP (90-Tage-Fenster) in Watt" />
+        <CardTitle title="eFTP-Verlauf" sub={<>
+          <p>Wochenwerte der automatischen eFTP (90-Tage-Fenster) in Watt</p>
+          {eftp?.setting ? <p className="mt-1">Eingestellte FTP {de0(eftp.setting)} W übersteuert die aktuelle eFTP; der Verlauf zeigt die automatische Schätzung.</p> : null}
+          {eftp?.caveat && <p className="mt-1">{eftp.caveat}</p>}
+        </>} />
         {eftp ? <>
           {eftpSeries.filter((p) => p.eftp != null).length >= 2
             ? <AreaTrend values={eftpSeries.map((p) => p.eftp)} labels={eftpSeries.map((p) => dm(p.week))} unit="W" format={(n) => de0(n)} height={170} smooth />
             : <Empty height={120}>zu wenig Wochen für einen Verlauf</Empty>}
-          {eftp.setting ? <p className="mt-2 text-[11px] text-muted">Eingestellte FTP {de0(eftp.setting)} W übersteuert die aktuelle eFTP; der Verlauf zeigt die automatische Schätzung.</p> : null}
-          {eftp.caveat && <p className="mt-2 text-[11px] text-muted">{eftp.caveat}</p>}
         </> : <Loading />}
       </Card>
 
       <div className="grid items-start gap-4 [&>*]:min-w-0 lg:grid-cols-2">
         <Card>
           <div className="mb-3 flex items-start justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold">Puls bei Referenzleistung</h3>
-              <p className="text-[11px] text-muted">{hrp?.ref_power ? `Puls bei ca. ${de0(hrp.ref_power)} W je Fahrt — niedriger = fitter` : "Puls bei gleicher Leistung — niedriger = fitter"}</p>
-            </div>
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold">Puls bei Referenzleistung<Info>
+              <p>{hrp?.ref_power ? `Puls bei ca. ${de0(hrp.ref_power)} W je Fahrt — niedriger = fitter` : "Puls bei gleicher Leistung — niedriger = fitter"}</p>
+              {hrp?.trend?.delta_bpm != null && hrp.trend.verdict !== "wenig_daten" && <p className="mt-1">Δ über {hrp.trend.days} Tage · {hrp.trend.n} Fahrten</p>}
+              {hrp?.caveat && <p className="mt-1">{hrp.caveat}</p>}
+            </Info></h3>
             <TrendBadge t={hrp?.trend} />
           </div>
           {hrp ? <>
@@ -131,17 +135,18 @@ export default function Rad() {
                 { values: hrSeries.map((p) => p.hr), label: "je Fahrt", color: "var(--color-accent-2)" },
                 { values: hrSeries.map((p) => p.smooth), label: "geglättet (EWMA)", color: "var(--color-accent)", smooth: true },
               ]} /> : <Empty height={130}>noch zu wenige Fahrten mit mind. 5 gleichmäßigen Minuten zwischen Minute 10 und 45 (ab 6)</Empty>}
-            {hrp.trend?.delta_bpm != null && hrp.trend.verdict !== "wenig_daten" && <p className="mt-2 text-[11px] text-muted">Δ {de(hrp.trend.delta_bpm, 1)} bpm über {hrp.trend.days} Tage · {hrp.trend.n} Fahrten</p>}
-            {hrp.caveat && <p className="mt-1 text-[11px] text-muted">{hrp.caveat}</p>}
+            {hrp.trend?.delta_bpm != null && hrp.trend.verdict !== "wenig_daten" && <p className="mt-2 text-xs font-semibold tabular-nums">Δ {de(hrp.trend.delta_bpm, 1)} bpm</p>}
           </> : <Loading />}
         </Card>
 
         <Card>
           <div className="mb-3 flex items-start justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold">Effizienz Leistung / Puls</h3>
-              <p className="text-[11px] text-muted">Watt je Herzschlag-Minute in gleichmäßigen Abschnitten je Fahrt + EWMA — höher = fitter</p>
-            </div>
+            <h3 className="flex items-center gap-1.5 text-sm font-semibold">Effizienz Leistung / Puls<Info>
+              <p>Watt je Herzschlag-Minute in gleichmäßigen Abschnitten je Fahrt + EWMA — höher = fitter</p>
+              {eff?.trend?.delta != null && eff.trend.verdict !== "wenig_daten" && <p className="mt-1">Δ über {eff.trend.days} Tage · {eff.rides} Fahrten</p>}
+              <p className="mt-1">Entkopplung (Pw:HR): letzte 8 gleichmäßige Fahrten</p>
+              {eff?.caveat && <p className="mt-1">{eff.caveat}</p>}
+            </Info></h3>
             <TrendBadge t={eff?.trend} />
           </div>
           {eff ? <>
@@ -150,9 +155,9 @@ export default function Rad() {
                 { values: effSeries.map((p) => p.ef), label: "je Fahrt", color: "var(--color-accent-2)", width: 1 },
                 { values: effSeries.map((p) => p.smooth), label: "geglättet (EWMA)", color: "var(--color-accent)", smooth: true, width: 2.4 },
               ]} /> : <Empty height={130}>erst ab zwei Fahrten mit gültigem Puls</Empty>}
-            {eff.trend?.delta != null && eff.trend.verdict !== "wenig_daten" && <p className="mt-2 text-[11px] text-muted">Δ {de(eff.trend.delta, 2)} W/bpm über {eff.trend.days} Tage · {eff.rides} Fahrten</p>}
+            {eff.trend?.delta != null && eff.trend.verdict !== "wenig_daten" && <p className="mt-2 text-xs font-semibold tabular-nums">Δ {de(eff.trend.delta, 2)} W/bpm</p>}
             <div className="mt-3 border-t border-line pt-3">
-              <h4 className="text-xs font-semibold">Entkopplung (Pw:HR) <span className="font-normal text-muted">· letzte 8 gleichmäßige Fahrten</span></h4>
+              <h4 className="text-xs font-semibold">Entkopplung (Pw:HR)</h4>
               {(eff.decoupling ?? []).length ? <ul className="mt-1 divide-y divide-line text-xs tabular-nums">
                 {eff.decoupling!.slice(-8).reverse().map((d) => (
                   <li key={d.activity_id} className="flex items-baseline justify-between gap-3 py-1.5">
@@ -162,25 +167,24 @@ export default function Rad() {
                 ))}
               </ul> : <p className="mt-1 text-[11px] text-muted">Noch keine gleichmäßige Fahrt ≥ 20 min mit gültigem Puls.</p>}
             </div>
-            {eff.caveat && <p className="mt-2 text-[11px] text-muted">{eff.caveat}</p>}
           </> : <Loading />}
         </Card>
       </div>
 
       <Card>
-        <CardTitle title="Puls je W/kg" sub="Welcher Puls bei welcher Leistung pro kg? Hintergrund = Leistungszonen (aktuelle eFTP), gestrichelt = Puls-Zonen — tiefer bzw. weiter rechts = fitter" />
-        {wkgHr ? <>
-          <WkgHrChart data={wkgHr} />
-          {wkgHr.caveat && <p className="mt-2 text-[11px] text-muted">{wkgHr.caveat}</p>}
-        </> : <Loading />}
+        <CardTitle title="Puls je W/kg" sub={<>
+          <p>Welcher Puls bei welcher Leistung pro kg? Hintergrund = Leistungszonen (aktuelle eFTP), gestrichelt = Puls-Zonen — tiefer bzw. weiter rechts = fitter</p>
+          {wkgHr?.caveat && <p className="mt-1">{wkgHr.caveat}</p>}
+        </>} />
+        {wkgHr ? <WkgHrChart data={wkgHr} /> : <Loading />}
       </Card>
 
       <Card>
-        <CardTitle title="Zeit in Leistungszonen" sub="Minuten je Woche, letzte 12 Wochen — Zonen nach Coggan, bezogen auf die eFTP am Fahrttag" />
-        {zones ? <>
-          <WeeklyZones data={zones} />
-          {zones.unzoned_rides > 0 && <p className="mt-2 text-[11px] text-muted">{zones.unzoned_rides} {zones.unzoned_rides === 1 ? "Fahrt" : "Fahrten"} ohne Leistungsdaten oder eFTP sind hier nicht enthalten.</p>}
-        </> : <Loading />}
+        <CardTitle title="Zeit in Leistungszonen" sub={<>
+          <p>Minuten je Woche, letzte 12 Wochen — Zonen nach Coggan, bezogen auf die eFTP am Fahrttag</p>
+          {zones && zones.unzoned_rides > 0 && <p className="mt-1">{zones.unzoned_rides} {zones.unzoned_rides === 1 ? "Fahrt" : "Fahrten"} ohne Leistungsdaten oder eFTP sind hier nicht enthalten.</p>}
+        </>} />
+        {zones ? <WeeklyZones data={zones} /> : <Loading />}
       </Card>
 
       <Card>
@@ -192,7 +196,10 @@ export default function Rad() {
       </Card>
 
       <Card>
-        <CardTitle title="Zwift-Welten & Routen" sub="Deine Fahrten auf der Zwift-Karte, darunter Welten und Routen mit Zählern" />
+        <CardTitle title="Zwift-Welten & Routen" sub={<>
+          <p>Deine Fahrten auf der Zwift-Karte, darunter Welten und Routen mit Zählern</p>
+          {worlds && worlds.other_rides > 0 && <p className="mt-1">+ {worlds.other_rides} {worlds.other_rides === 1 ? "Fahrt" : "Fahrten"} ohne Welt (z. B. Workouts)</p>}
+        </>} />
         {worlds && <ZwiftAtlas worlds={worlds.worlds} />}
         {worlds ? (worlds.worlds.length ? <div className="divide-y divide-line">
           {worlds.worlds.map((w) => (
@@ -206,7 +213,6 @@ export default function Rad() {
               </ul>
             </details>
           ))}
-          {worlds.other_rides > 0 && <p className="pt-2 text-xs text-muted">+ {worlds.other_rides} {worlds.other_rides === 1 ? "Fahrt" : "Fahrten"} ohne Welt (z. B. Workouts)</p>}
         </div> : <Empty height={80}>Noch keine Fahrt in einer Zwift-Welt.</Empty>) : <Loading />}
       </Card>
     </div>

@@ -13,6 +13,7 @@ import { SourceStatus } from "@/components/SourceStatus";
 import { WalkpadCard } from "@/components/WalkpadCard";
 import { GymCardioCard } from "@/components/GymCardioCard";
 import { ActiveKcalChart } from "@/components/ActiveKcalChart";
+import { Info } from "@/components/Info";
 import { de, de0, dm } from "@/lib/format";
 
 export default function Gesundheit() {
@@ -41,29 +42,33 @@ export default function Gesundheit() {
   return <>
     <PageTitle title="Gesundheit" sub="Schritte, Alltagsbewegung, Schlaf & Erholung" />
     <Card>
-      <h2 className="text-sm font-semibold">Schritte · 7-Tage-Mittel</h2>
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold">Schritte · 7-Tage-Mittel{summary && <Info>
+        {summary.last_day && <>
+          <p>{dm(summary.window_start ?? summary.last_day)}–{dm(summary.last_day)} · {summary.days7} erfasste Tage im 7-Tage-Fenster</p>
+          <p>Letzter erfasster Wert: {de0(summary.last)} Schritte · {new Date(`${summary.last_day}T12:00:00`).toLocaleDateString("de-DE")}</p>
+          {summary.provisional_day && <p>Heute · noch unvollständig</p>}
+        </>}
+        <p>Bis zu 30 Tage · fehlende Tage bleiben unbekannt</p>
+        <p>{summary.source_label}</p>
+      </Info>}</h2>
       {summary ? <>
         <p className="mt-3 font-display text-3xl font-extrabold">{de0(summary.avg7)} <span className="text-sm font-normal text-muted">Schritte/Tag</span></p>
-        {summary.last_day ? <>
-          <p className="mt-2 text-xs text-muted">{dm(summary.window_start ?? summary.last_day)}–{dm(summary.last_day)} · {summary.days7} erfasste Tage im 7-Tage-Fenster</p>
-          <p className="mt-1 text-xs text-muted">Letzter erfasster Wert: {de0(summary.last)} Schritte · {new Date(`${summary.last_day}T12:00:00`).toLocaleDateString("de-DE")}</p>
-          {summary.provisional_day && <p className="mt-1 text-xs text-muted">Heute · noch unvollständig</p>}
-        </> : <p className="mt-2 text-xs text-muted">Noch keine Schritte erfasst.</p>}
+        {!summary.last_day && <p className="mt-2 text-xs text-muted">Noch keine Schritte erfasst.</p>}
       </> : <p className="mt-3 text-xs text-muted" role="status">{state("overview")}</p>}
       {steps ? <RunTrendChart label="Schritte · 7-Tage-Mittel" unit="Schritte" showPoints={false} points={steps.map((point) => ({ date: point.date, value: point.avg7, detail: `${point.days7} erfasste Tage im 7-Tage-Fenster` }))} observations={raw ? steps.map((point) => ({ date: point.date, value: point.steps, detail: "Erfasster Tageswert" })) : []} /> : <p className="mt-4 text-xs text-muted" role="status">{state("steps")}</p>}
-      <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted"><span>Bis zu 30 Tage · fehlende Tage bleiben unbekannt</span><label className="flex items-center gap-2"><input type="checkbox" checked={raw} onChange={(event) => setRaw(event.target.checked)} />Tageswerte</label></div>
-      {summary && <p className="mt-3 text-xs text-muted">{summary.source_label}</p>}
+      <div className="mt-2 flex flex-wrap justify-end gap-2 text-xs text-muted"><label className="flex items-center gap-2"><input type="checkbox" checked={raw} onChange={(event) => setRaw(event.target.checked)} />Tageswerte</label></div>
     </Card>
     <ActiveKcalChart revision={revision} />
     <Card className="mt-4">
-      <h2 className="text-sm font-semibold">Radfahren · letzte 30 Tage</h2>
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold">Radfahren · letzte 30 Tage{cycling && <Info>
+        <p>{dm(cycling.window_start)}–{dm(cycling.to_date)} · aufgezeichnete Fahrten (Health Connect, Garmin)</p>
+        {cycling.detected && cycling.detected.rides > 0 && <p>Von der Uhr erkannt: ohne Strecke (Move IQ, ab ~10 min) – zählen bei den aktiven Kalorien mit{cycling.detected.last ? `, zuletzt ${new Date(cycling.detected.last.date).toLocaleDateString("de-DE")} (${cycling.detected.last.dur_min} min)` : ""}</p>}
+      </Info>}</h2>
       {cycling ? <>
         <p className="mt-3 font-display text-2xl font-extrabold">{de(cycling.km_30d, 1)} <span className="text-sm font-normal text-muted">km erfasst</span></p>
-        <p className="mt-1 text-xs text-muted">{dm(cycling.window_start)}–{dm(cycling.to_date)} · aufgezeichnete Fahrten (Health Connect, Garmin)</p>
         {cycling.last_ride ? <p className="mt-3 text-sm">Letzte Fahrt: {de(cycling.last_ride.km, 1)} km · {cycling.last_ride.dur_min} min · {new Date(cycling.last_ride.date).toLocaleDateString("de-DE")}</p> : <p className="mt-3 text-xs text-muted">Noch keine geeignete Fahrt erfasst.</p>}
         {cycling.detected && cycling.detected.rides > 0 && <p className="mt-2 text-sm">
           Von der Uhr erkannt: {cycling.detected.rides} {cycling.detected.rides === 1 ? "Fahrt" : "Fahrten"} · {cycling.detected.minutes} min
-          <span className="block text-xs text-muted">ohne Strecke (Move IQ, ab ~10 min) – zählen bei den aktiven Kalorien mit{cycling.detected.last ? `, zuletzt ${new Date(cycling.detected.last.date).toLocaleDateString("de-DE")} (${cycling.detected.last.dur_min} min)` : ""}</span>
         </p>}
       </> : <p className="mt-3 text-xs text-muted" role="status">{state("overview")}</p>}
     </Card>

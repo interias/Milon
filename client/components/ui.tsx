@@ -1,10 +1,12 @@
 import React from "react";
+import { Info } from "./Info";
+
+// Randinfos (Untertitel, Stand, Methode) stehen nicht sichtbar unter dem Titel, sondern im ⓘ daneben.
 
 export function PageTitle({ title, sub }: { title: string; sub?: string }) {
   return (
     <header className="mb-6">
-      <h1 className="font-display text-2xl font-extrabold tracking-tight">{title}</h1>
-      {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
+      <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold tracking-tight">{title}{sub && <Info>{sub}</Info>}</h1>
     </header>
   );
 }
@@ -17,11 +19,10 @@ export function Card({ className = "", children }: { className?: string; childre
   );
 }
 
-export function CardTitle({ title, sub }: { title: string; sub?: string }) {
+export function CardTitle({ title, sub }: { title: React.ReactNode; sub?: React.ReactNode }) {
   return (
     <div className="mb-3">
-      <h3 className="text-sm font-semibold">{title}</h3>
-      {sub && <p className="text-[11px] text-muted">{sub}</p>}
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold">{title}{sub && <Info>{sub}</Info>}</h3>
     </div>
   );
 }
@@ -45,8 +46,7 @@ export function Kpi(props: {
         <img src={watermark} alt="" className="pointer-events-none absolute -bottom-5 -right-4 w-28 opacity-[0.06]" />
       )}
       <div className="relative">
-        <div className="text-sm font-semibold">{label}</div>
-        {sub && <div className="text-[11px] text-muted">{sub}</div>}
+        <div className="flex items-center gap-1.5 text-sm font-semibold">{label}{sub && <Info>{sub}</Info>}</div>
         <div className="mt-2 flex items-baseline gap-1.5">
           <span className="font-display text-3xl font-extrabold tracking-tight">{value}</span>
           {unit && <span className="text-sm font-semibold text-muted">{unit}</span>}

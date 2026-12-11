@@ -8,6 +8,7 @@ import { FoodInsights, MacroTrend, MacrosToday, MealSplit } from "@/components/N
 import { RunTrendChart } from "@/components/RunTrendChart";
 import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
 import { de, de0, dm } from "@/lib/format";
+import { Info } from "@/components/Info";
 
 export default function Ernaehrung() {
   const [summary, setSummary] = useState<NutritionSummary | null>(null);
@@ -32,12 +33,14 @@ export default function Ernaehrung() {
     <MacrosToday />
     <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
       <Card>
-        <h2 className="text-sm font-semibold">Protein · 7-Tage-Mittel</h2>
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">Protein · 7-Tage-Mittel<Info>
+          {summary?.last_day && <p>{dm(summary.window_start ?? summary.last_day)}–{dm(summary.last_day)} · {summary.protein_days_7} erfasste Proteintage im 7-Tage-Fenster</p>}
+          <p className={summary?.last_day ? "mt-1" : ""}>Erfasste Tage können unvollständig sein.</p>
+        </Info></h2>
         {summary ? <>
           <p className="mt-3 font-display text-3xl font-extrabold">{de0(summary.protein_avg7)} <span className="text-sm font-normal text-muted">g/Tag</span></p>
           <p className="mt-2 text-sm">{target != null ? `Referenzziel ${de0(target)} g/Tag · ${de(summary.protein_per_kg, 1)} g/kg` : "Kein Referenzziel ohne Gewicht verfügbar"}</p>
-          {summary.last_day ? <p className="mt-2 text-xs text-muted">{dm(summary.window_start ?? summary.last_day)}–{dm(summary.last_day)} · {summary.protein_days_7} erfasste Proteintage im 7-Tage-Fenster</p> : <p className="mt-2 text-xs text-muted">Noch keine Ernährungsdaten.</p>}
-          <p className="mt-2 text-xs text-muted">Erfasste Tage können unvollständig sein.</p>
+          {!summary.last_day && <p className="mt-2 text-xs text-muted">Noch keine Ernährungsdaten.</p>}
         </> : <p className="mt-3 text-xs text-muted" role="status">{state("summary")}</p>}
         <button type="button" onClick={() => setDetails(true)} className="mt-4 rounded border border-line px-3 py-2 text-sm">Makros & Erfassungsdetails</button>
       </Card>
@@ -45,15 +48,18 @@ export default function Ernaehrung() {
     </div>
     <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
       <Card className="min-w-0">
-        <h2 className="text-sm font-semibold">Protein · Verlauf</h2>
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">Protein · Verlauf<Info>Bis zu 60 Tage · 7-Tage-Mittel</Info></h2>
         {protein ? <RunTrendChart label="Protein · 7-Tage-Mittel" unit="g" showPoints={false} points={protein.map((point) => ({ date: point.date, value: point.avg7, detail: `${point.days7} erfasste Tage im 7-Tage-Fenster` }))} observations={rawProtein ? protein.map((point) => ({ date: point.date, value: point.protein, detail: "Erfasste Tagesmenge" })) : []} /> : <p className="mt-4 text-xs text-muted" role="status">{state("protein")}</p>}
-        <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted"><span>Bis zu 60 Tage · 7-Tage-Mittel</span><label className="flex items-center gap-2"><input type="checkbox" checked={rawProtein} onChange={(event) => setRawProtein(event.target.checked)} />Tageswerte</label></div>
+        <div className="mt-2 flex flex-wrap justify-end gap-2 text-xs text-muted"><label className="flex items-center gap-2"><input type="checkbox" checked={rawProtein} onChange={(event) => setRawProtein(event.target.checked)} />Tageswerte</label></div>
       </Card>
       <Card className="min-w-0">
-        <h2 className="text-sm font-semibold">Kalorien · Verlauf</h2>
-        {summary && <p className="mt-2 text-xs text-muted">Ø {de0(summary.kcal_avg7)} kcal/Tag · {summary.kcal_days_7} erfasste Kalorientage im 7-Tage-Fenster{summary.last_day ? ` · Stand ${dm(summary.last_day)}` : ""}</p>}
+        <h2 className="flex items-center gap-1.5 text-sm font-semibold">Kalorien · Verlauf<Info>
+          {summary && <p>{summary.kcal_days_7} erfasste Kalorientage im 7-Tage-Fenster{summary.last_day ? ` · Stand ${dm(summary.last_day)}` : ""}</p>}
+          <p className={summary ? "mt-1" : ""}>Bis zu 60 Tage · 7-Tage-Mittel</p>
+        </Info></h2>
+        {summary && <p className="mt-2 text-sm">Ø {de0(summary.kcal_avg7)} kcal/Tag</p>}
         {kcal ? <RunTrendChart label="Kalorien · 7-Tage-Mittel" unit="kcal" showPoints={false} points={kcal.map((point) => ({ date: point.date, value: point.avg7, detail: `${point.days7} erfasste Tage im 7-Tage-Fenster` }))} observations={rawKcal ? kcal.map((point) => ({ date: point.date, value: point.kcal, detail: "Erfasste Tagesmenge" })) : []} /> : <p className="mt-4 text-xs text-muted" role="status">{state("kcal")}</p>}
-        <div className="mt-2 flex flex-wrap justify-between gap-2 text-xs text-muted"><span>Bis zu 60 Tage · 7-Tage-Mittel</span><label className="flex items-center gap-2"><input type="checkbox" checked={rawKcal} onChange={(event) => setRawKcal(event.target.checked)} />Tageswerte</label></div>
+        <div className="mt-2 flex flex-wrap justify-end gap-2 text-xs text-muted"><label className="flex items-center gap-2"><input type="checkbox" checked={rawKcal} onChange={(event) => setRawKcal(event.target.checked)} />Tageswerte</label></div>
       </Card>
     </div>
     <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">

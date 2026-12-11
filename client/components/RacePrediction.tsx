@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type RacePrediction as Prediction } from "@/lib/api";
 import { dur } from "@/lib/format";
+import { Info } from "@/components/Info";
 
 /** Wettkampf-Prognose unter den Bestzeiten: Untergrenze aus Bestzeiten + Puls-Hochrechnung
  *  je HFmax-Annahme (Zeit ± Unsicherheit und nötiger Ø-Puls). */
@@ -16,8 +17,7 @@ export function RacePrediction() {
   const scenarios = data.scenarios ?? [];
   return (
     <div className="mt-4 border-t border-line pt-3">
-      <h3 className="text-sm font-semibold">Prognose Wettkampf</h3>
-      <p className="mt-0.5 text-[11px] text-muted">Geschätzt aus deinem Training, nicht aus Rennen · Zeit ± Unsicherheit · Ø-Puls, den du halten müsstest</p>
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold">Prognose Wettkampf<Info>Geschätzt aus deinem Training, nicht aus Rennen · Zeit ± Unsicherheit · Ø-Puls, den du halten müsstest</Info></h3>
       <table className="mt-2 w-full text-sm tabular-nums">
         <thead>
           <tr className="border-b border-line text-xs text-muted">

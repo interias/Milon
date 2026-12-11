@@ -7,6 +7,7 @@ import { routeDate } from "@/lib/run-routes";
 import type { RouteAtlasData, RouteFamily } from "@/lib/route-atlas";
 import { RouteSegments } from "./RouteSegments";
 import { useSyncFeedback } from "./SyncFeedback";
+import { Info } from "./Info";
 import styles from "./RunRoutes.module.css";
 
 function Contour({ family }: { family: RouteFamily }) {
@@ -24,7 +25,7 @@ export function RouteAtlas({ data, selectedId, onSelect }: { data: RouteAtlasDat
   if (selected && !groups.includes(selected)) groups.push(selected);
   const members = selected?.members || [];
   return <>
-    <div className={styles.atlasSummary}><span>{data.groups.length} {data.groups.length === 1 ? "Strecke" : "Strecken"} · {data.total_runs} {data.total_runs === 1 ? "Lauf" : "Läufe"}</span><span>Ab {data.threshold_pct} % Überdeckung</span></div>
+    <div className={styles.atlasSummary}><span>{data.groups.length} {data.groups.length === 1 ? "Strecke" : "Strecken"} · {data.total_runs} {data.total_runs === 1 ? "Lauf" : "Läufe"}</span><Info><p>Ab {data.threshold_pct} % Überdeckung</p><p>{data.method}</p></Info></div>
     <div className={styles.atlasBody}><div>
     <div className={styles.atlasGrid}>{groups.map((group, index) => <button key={group.anchor_id} type="button" className={`${styles.routeTile} ${selected?.anchor_id === group.anchor_id ? styles.selectedTile : ""}`} aria-pressed={selected?.anchor_id === group.anchor_id} onClick={() => { onSelect(group.latest.activity_id); setExpanded(false); }}>
       <div className={styles.tileTop}><span>{de(group.latest.distance_km, 1)} km</span><span>{group.count}×</span></div>
@@ -34,7 +35,7 @@ export function RouteAtlas({ data, selectedId, onSelect }: { data: RouteAtlasDat
     {visibleGroups < data.groups.length && <button type="button" className={styles.moreButton} onClick={() => setVisibleGroups(count => count + 8)}>Weitere Strecken ({data.groups.length - visibleGroups})</button>}
     </div>
     {selected && <div className={styles.family}>
-      <div className={styles.familyHeader}><h4>Deine Wiederholungen</h4><span>{selected.count} {selected.count === 1 ? "Aufzeichnung" : "Aufzeichnungen"}</span></div>
+      <div className={styles.familyHeader}><h4 className="flex items-center gap-1.5">Deine Wiederholungen{selected.count > 1 && <Info>Beschreibender Verlauf · Wetter und Trainingsziel können die Werte verändern.</Info>}</h4><span>{selected.count} {selected.count === 1 ? "Aufzeichnung" : "Aufzeichnungen"}</span></div>
       {(selected.changes.pace_seconds || selected.changes.avg_hr) && <div className={styles.changes}>{(["pace_seconds", "avg_hr"] as const).map(key => {
         const change = selected.changes[key];
         if (!change) return null;
@@ -46,10 +47,8 @@ export function RouteAtlas({ data, selectedId, onSelect }: { data: RouteAtlasDat
         <span>{routeDate(member.started_at).split(" · ")[0]}{feedback?.runs.some(run => run.href === `/laufen/${member.activity_id}`) && <small className={styles.newLabel}>Neu</small>}</span><span>{de(member.distance_km, 2)} <small>km</small></span><span>{paceLabel(member.pace_seconds)} <small>/km</small></span><span>{de0(member.avg_hr)} <small>bpm</small></span><span aria-hidden="true">↗</span>
       </Link>)}</div>
       {members.length > 4 && <button className={styles.moreButton} type="button" onClick={() => setExpanded(value => !value)}>{expanded ? "Weniger anzeigen" : `Alle ${members.length} Läufe anzeigen`}</button>}
-      {selected.count > 1 && <p className={styles.note}>Beschreibender Verlauf · Wetter und Trainingsziel können die Werte verändern.</p>}
       <RouteSegments activityId={members.some(member => member.activity_id === selectedId) ? selectedId : selected.latest.activity_id} />
     </div>}
     </div>
-    <details className={styles.method}><summary>Wie werden Strecken gruppiert?</summary><p>{data.method}</p></details>
   </>;
 }

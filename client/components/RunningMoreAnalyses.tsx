@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type Vo2Point, type EfTrend, type PaceDetail, type EasyHr, type PaceByZone, type FitTrend } from "@/lib/api";
 import { Card, CardTitle, Loading, ApiError } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { AreaTrend, MultiTrend } from "@/components/charts";
 import { de, pace, dm } from "@/lib/format";
 
@@ -57,19 +58,17 @@ export function RunningMoreAnalyses() {
       {hasHr && (
         <>
           <div className="mt-6 mb-3">
-            <h2 className="font-display text-lg font-extrabold tracking-tight">Fitness-Trends</h2>
-            <p className="text-xs text-muted">
+            <h2 className="flex items-center gap-2 font-display text-lg font-extrabold tracking-tight">Fitness-Trends<Info>
               Entwicklung seit Laufbeginn — Urteil nur bei statistischer Signifikanz (95 %-CI, Lauf-Level-Regression)
-            </p>
+            </Info></h2>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Card>
               <div className="mb-3 flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-semibold">Puls im Locker-Korridor</h3>
-                  <p className="text-[11px] text-muted">
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold">Puls im Locker-Korridor<Info>
                     nur Läufe mit Pace {pace(easy?.pace_lo)}–{pace(easy?.pace_hi)} /km — niedriger = fitter
-                  </p>
+                  </Info></h3>
                 </div>
                 <TrendBadge t={easy?.trend} />
               </div>
@@ -131,18 +130,19 @@ export function RunningMoreAnalyses() {
       )}
 
       <div className="mt-6 mb-3">
-        <h2 className="font-display text-lg font-extrabold tracking-tight">Verlauf</h2>
-        <p className="text-xs text-muted">Tempo, aerobe Fitness & Volumen über die Zeit</p>
+        <h2 className="flex items-center gap-2 font-display text-lg font-extrabold tracking-tight">Verlauf<Info>
+          <p>Tempo, aerobe Fitness & Volumen über die Zeit</p>
+          <p className="mt-1">Höhenmeter sind in den Quelldaten nicht verfügbar.</p>
+        </Info></h2>
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {hasHr && (
           <Card>
             <div className="mb-3 flex items-start justify-between gap-2">
               <div>
-                <h3 className="text-sm font-semibold">Aerobe Effizienz</h3>
-                <p className="text-[11px] text-muted">
+                <h3 className="flex items-center gap-1.5 text-sm font-semibold">Aerobe Effizienz<Info>
                   Meter pro Herzschlag je Lauf + EWMA-Glättung — höher = fitter (gleiche Pace bei weniger Puls)
-                </p>
+                </Info></h3>
               </div>
               <TrendBadge t={eft?.trend} />
             </div>
@@ -164,7 +164,10 @@ export function RunningMoreAnalyses() {
         )}
 
         <Card>
-          <CardTitle title="Pace-Trend" sub="je Lauf + EWMA-Glättung · niedriger = schneller" />
+          <CardTitle title="Pace-Trend" sub={<>
+            <p>je Lauf + EWMA-Glättung · niedriger = schneller</p>
+            {pdet?.runs != null && <p className="mt-1">{pdet.runs} Läufe · rohe Pace mischt Intervall-/Locker-Läufe — belastbares Urteil: Karte „Puls im Locker-Korridor"</p>}
+          </>} />
           <MultiTrend
             height={170}
             format={pace}
@@ -174,11 +177,6 @@ export function RunningMoreAnalyses() {
               { values: (pdet?.series ?? []).map((p) => p.smooth), label: "geglättet (EWMA)", color: "var(--color-accent)", smooth: true },
             ]}
           />
-          {pdet?.runs != null && (
-            <p className="mt-2 text-[11px] text-muted">
-              {pdet.runs} Läufe · rohe Pace mischt Intervall-/Locker-Läufe — belastbares Urteil: Karte „Puls im Locker-Korridor"
-            </p>
-          )}
         </Card>
 
         <Card>
@@ -187,6 +185,5 @@ export function RunningMoreAnalyses() {
         </Card>
       </div>
 
-    <p className="mt-4 text-xs text-muted">Höhenmeter sind in den Quelldaten nicht verfügbar.</p>
   </>;
 }

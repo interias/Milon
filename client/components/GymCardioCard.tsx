@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type GymCardio, type GymCardioEntry } from "@/lib/api";
 import { Card } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { de, de0, dm } from "@/lib/format";
 
 const SOURCE: Record<string, string> = { custom: "geändert", note: "aus Notiz", default: "Standard" };
@@ -52,11 +53,12 @@ export function GymCardioCard({ onChange }: { onChange?: () => void }) {
     .catch((err: Error) => setError(err.message));
   const shown = all ? data.entries : data.entries.slice(0, 6);
   return <Card className="mt-4">
-    <h2 className="text-sm font-semibold">Laufband im Gym · aus Hevy</h2>
-    <p className="mt-1 text-xs text-muted">Cardio-Sätze aus deinen Workouts, letzte 12 Monate. Hevy kennt keine Steigung: Milon nimmt eine Zahl mit % aus der Übungsnotiz, sonst {de(data.default_incline_pct, 1)} % (Einstellungen). Hier kannst du sie je Eintrag ändern.</p>
+    <h2 className="flex items-center gap-1.5 text-sm font-semibold">Laufband im Gym · aus Hevy<Info>
+      <p>Cardio-Sätze aus deinen Workouts, letzte 12 Monate. Hevy kennt keine Steigung: Milon nimmt eine Zahl mit % aus der Übungsnotiz, sonst {de(data.default_incline_pct, 1)} % (Einstellungen). Hier kannst du sie je Eintrag ändern.</p>
+      <p>kcal = Aktivkalorien ohne Grundumsatz nach ACSM (Gehen bzw. ab 8 km/h Laufen, inkl. Steigung) mit deinem 7-Tage-Gewicht. Diese Minuten fallen aus der Krafttraining-Pauschale, die Schritte (Strecke ÷ Schrittlänge) aus der Alltagsbewegung – die Uhr hat sie schon gezählt.</p>
+    </Info></h2>
     {error && <p className="mt-2 text-xs text-bad" role="alert">{error}</p>}
     <ul className="mt-3">{shown.map((e) => <Row key={e.key} e={e} max={data.incline_max} onSave={save(e.key)} />)}</ul>
     {data.entries.length > 6 && <button type="button" onClick={() => setAll(!all)} className="mt-2 text-xs text-accent">{all ? "Weniger anzeigen" : `Alle ${data.entries.length} anzeigen`}</button>}
-    <p className="mt-3 text-[11px] text-muted">kcal = Aktivkalorien ohne Grundumsatz nach ACSM (Gehen bzw. ab 8 km/h Laufen, inkl. Steigung) mit deinem 7-Tage-Gewicht. Diese Minuten fallen aus der Krafttraining-Pauschale, die Schritte (Strecke ÷ Schrittlänge) aus der Alltagsbewegung – die Uhr hat sie schon gezählt.</p>
   </Card>;
 }

@@ -8,6 +8,7 @@ import {
   type CircumferenceInput, type CircumferencePreferences, type CircumferencePeriod,
   type MeasureKey, type MeasurementBounds, type MeasurementStats,
 } from "@/lib/circumferences";
+import { Info } from "@/components/Info";
 import styles from "./BodyCircumferences.module.css";
 
 const PERIODS: [CircumferencePeriod, string][] = [["1m", "1 M"], ["3m", "3 M"], ["6m", "6 M"], ["12m", "1 J"], ["all", "Alles"]];
@@ -271,7 +272,7 @@ export function BodyCircumferences({ onChange }: { onChange?: () => void }) {
   const figure = <div className={styles.figurePanel}><BodyDiagram definitions={visible} active={current.key} onSelect={setSelected} /><div className={styles.figureCaption}><strong style={{ color: current.color }}>{current.name}</strong><span>{current.site}</span><button type="button" className={styles.textButton} onClick={() => { setSelected(current.key); setGuideOpen(true); }}>So misst du ↗</button></div></div>;
 
   return <section className={styles.root} aria-label="Körpermaße">
-    <header className={styles.header}><div><h2>Körpermaße</h2><p>Dein Verlauf. Einmal pro Woche.</p></div><button type="button" className={styles.primary} disabled={busy} onClick={() => setEntry({})}>＋ Messung</button></header>
+    <header className={styles.header}><div><h2 className="flex items-center gap-1.5">Körpermaße<Info>Dein Verlauf. Einmal pro Woche.</Info></h2></div><button type="button" className={styles.primary} disabled={busy} onClick={() => setEntry({})}>＋ Messung</button></header>
     {error && <div className={styles.errorBar} role="alert"><span>{error}</span><button type="button" className={styles.textButton} disabled={loading} onClick={() => void load()}>Erneut laden</button></div>}
     <div className={styles.card} aria-busy={busy}>
       <div className={styles.toolbar}><div className={styles.segmented} aria-label="Zeitraum">{PERIODS.map(([period, label]) => <button key={period} type="button" aria-pressed={data.preferences.period === period} disabled={busy} onClick={() => changePreferences({ period })}>{label}</button>)}</div><span className={styles.periodRange}>{measurementDate(bounds.start, true)} – {measurementDate(bounds.end, true)}</span><button type="button" className={styles.textButton} disabled={busy} onClick={() => setConfigOpen(true)}>Anzeige ändern ⚙</button></div>

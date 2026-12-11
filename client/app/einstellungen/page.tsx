@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, type AppSettings, type SettingsUpdate } from "@/lib/api";
 import { Card, CardTitle, PageTitle, Loading, ApiError } from "@/components/ui";
 import CoachGoals from "@/components/CoachGoals";
+import { Info } from "@/components/Info";
 
 type SecretKey = "anthropic_api_key" | "openrouter_api_key" | "hevy_api_key" | "fddb_pw" | "fddb_cookie" | "fddb_phpsessid";
 const ANTHROPIC_MODELS = [
@@ -171,17 +172,15 @@ export default function Einstellungen() {
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-3">
               <div>
-                <span className="mb-1 block text-[11px] text-muted">Anbieter</span>
+                <span className="mb-1 flex items-center gap-1.5 text-[11px] text-muted">Anbieter · aktiv: {s.llm_provider_resolved === "anthropic" ? "Anthropic" : "OpenRouter"}<Info>
+                  Automatisch = Anthropic, sobald ein Key gesetzt ist, sonst OpenRouter. Bei Ausfall oder ausgeschöpftem Budget springt der Coach selbst auf OpenRouter.
+                </Info></span>
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Anbieter">
                   {([["", "Automatisch"], ["anthropic", "Anthropic"], ["openrouter", "OpenRouter"]] as const).map(([v, l]) => (
                     <button key={v} type="button" role="radio" aria-checked={provider === v} onClick={() => setProvider(v)}
                       className={`rounded-lg border px-3 py-2 text-sm font-semibold ${provider === v ? "border-accent bg-accent text-white" : "border-line bg-surface-alt text-ink"}`}>{l}</button>
                   ))}
                 </div>
-                <p className="mt-1 text-[11px] text-muted">
-                  Automatisch = Anthropic, sobald ein Key gesetzt ist, sonst OpenRouter. Aktiv: <strong>{s.llm_provider_resolved === "anthropic" ? "Anthropic" : "OpenRouter"}</strong>.
-                  Bei Ausfall oder ausgeschöpftem Budget springt der Coach selbst auf OpenRouter.
-                </p>
               </div>
               <label className="block">
                 <span className="mb-1 block text-[11px] text-muted">Anthropic-Modell</span>
@@ -216,21 +215,21 @@ export default function Einstellungen() {
         </Card>
 
         <Card>
-          <CardTitle title="Automatik" sub="Geplante Syncs (Hevy / Ernährung / Health Connect)" />
+          <CardTitle title="Automatik" sub={<>
+            <p>Geplante Syncs (Hevy / Ernährung / Health Connect)</p>
+            <p>Hevy alle 6 h · BISS jede Minute bzw. FDDB alle 30 min · HC-Ordner-Scan alle 10 min. Manuell über „↻ Daten aktualisieren".</p>
+            <p>Ernährungstagebuch: Nur die gewählte Quelle wird abgerufen. Der FDDB-Zugang bleibt gespeichert, die alten FDDB-Tage bleiben erhalten.</p>
+          </>} />
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" checked={scheduler} onChange={(e) => setScheduler(e.target.checked)} className="h-5 w-5" style={{ accentColor: "var(--color-accent)" }} />
             Scheduler aktiv
           </label>
-          <p className="mt-2 text-[11px] text-muted">
-            Hevy alle 6 h · BISS jede Minute bzw. FDDB alle 30 min · HC-Ordner-Scan alle 10 min. Manuell über „↻ Daten aktualisieren".
-          </p>
           <label className="mt-4 block text-sm">Ernährungstagebuch
             <select value={food} onChange={(e) => setFood(e.target.value as "biss" | "fddb")} className={INPUT}>
               <option value="biss">BISS (eigene App, ab {new Date(s.biss_since).toLocaleDateString("de-DE")})</option>
               <option value="fddb">FDDB (Rückfall)</option>
             </select>
           </label>
-          <p className="mt-2 text-[11px] text-muted">Nur die gewählte Quelle wird abgerufen. Der FDDB-Zugang bleibt gespeichert, die alten FDDB-Tage bleiben erhalten.</p>
         </Card>
 
         <Card className="md:col-span-2">
@@ -249,7 +248,12 @@ export default function Einstellungen() {
         </Card>
 
         <Card className="md:col-span-2">
-          <CardTitle title="Laufen · Puls-Zonen" sub="Basis für die Karte „Pace je Puls-Zone“ auf der Laufen-Seite" />
+          <CardTitle title="Laufen · Puls-Zonen" sub={<>
+            <p>Basis für die Karte „Pace je Puls-Zone“ auf der Laufen-Seite</p>
+            <p>Zonen-Grenzen: Z1 &lt;70 % · Z2 70–80 % · Z3 80–90 % · Z4 ≥90 % von HFmax.
+            <strong> 0</strong> = automatisch aus den Daten ableiten (robustes 95.-Perzentil, Boden 180) —
+            fest eingetragen ist robuster gegen Sensor-Ausreißer.</p>
+          </>} />
           <label className="block max-w-xs">
             <span className="mb-1 block text-[11px] text-muted">Maximalpuls (HFmax) in bpm</span>
             <input
@@ -258,15 +262,14 @@ export default function Einstellungen() {
               placeholder="z. B. 180" className={INPUT}
             />
           </label>
-          <p className="mt-2 text-[11px] text-muted">
-            Zonen-Grenzen: Z1 &lt;70 % · Z2 70–80 % · Z3 80–90 % · Z4 ≥90 % von HFmax.
-            <strong> 0</strong> = automatisch aus den Daten ableiten (robustes 95.-Perzentil, Boden 180) —
-            fest eingetragen ist robuster gegen Sensor-Ausreißer.
-          </p>
         </Card>
 
         <Card className="md:col-span-2">
-          <CardTitle title="Rad · FTP" sub="Basis für Leistungszonen, IF und TSS der Indoor-Fahrten (Zwift/Rolle)" />
+          <CardTitle title="Rad · FTP" sub={<>
+            <p>Basis für Leistungszonen, IF und TSS der Indoor-Fahrten (Zwift/Rolle)</p>
+            <p><strong>0</strong> = automatisch: eFTP aus deinen Fahrten (95 % der besten 20 min der letzten 90 Tage),
+            ohne brauchbare Fahrt Garmins FTP. Solange nur lockere Fahrten vorliegen (Wert unter 85 % der Garmin-FTP), gilt Garmins FTP als Untergrenze. Ein fester Wert übersteuert die Schätzung.</p>
+          </>} />
           <label className="block max-w-xs">
             <span className="mb-1 block text-[11px] text-muted">FTP in Watt</span>
             <input
@@ -275,14 +278,14 @@ export default function Einstellungen() {
               placeholder="0 = automatisch" className={INPUT}
             />
           </label>
-          <p className="mt-2 text-[11px] text-muted">
-            <strong>0</strong> = automatisch: eFTP aus deinen Fahrten (95 % der besten 20 min der letzten 90 Tage),
-            ohne brauchbare Fahrt Garmins FTP. Solange nur lockere Fahrten vorliegen (Wert unter 85 % der Garmin-FTP), gilt Garmins FTP als Untergrenze. Ein fester Wert übersteuert die Schätzung.
-          </p>
         </Card>
 
         <Card className="md:col-span-2">
-          <CardTitle title="Laufband" sub="Walking-Pad unterm Schreibtisch · Sessions kommen vom Recorder auf dem PC (tools/walkpad)" />
+          <CardTitle title="Laufband" sub={<>
+            <p>Walking-Pad unterm Schreibtisch · Sessions kommen vom Recorder auf dem PC (tools/walkpad)</p>
+            <p>Das Pad meldet keine Schritte: Schritte = Distanz ÷ Schrittlänge (gilt auch rückwirkend). Kalibrieren: 100 Schritte zählen und
+            die Distanz-Anzeige des Pads durch 100 teilen. Die Steigung stellst du am Pad von Hand ein; sie wird nicht übertragen.</p>
+          </>} />
           <div className="flex flex-wrap gap-4">
             <label className="block w-40">
               <span className="mb-1 block text-[11px] text-muted">Schrittlänge in m</span>
@@ -304,10 +307,6 @@ export default function Einstellungen() {
               <input type="checkbox" checked={padUpload} onChange={(e) => setPadUpload(e.target.checked)} />Walks zu Garmin Connect hochladen
             </label>
           </div>
-          <p className="mt-2 text-[11px] text-muted">
-            Das Pad meldet keine Schritte: Schritte = Distanz ÷ Schrittlänge (gilt auch rückwirkend). Kalibrieren: 100 Schritte zählen und
-            die Distanz-Anzeige des Pads durch 100 teilen. Die Steigung stellst du am Pad von Hand ein; sie wird nicht übertragen.
-          </p>
         </Card>
 
         <Card className="md:col-span-2">

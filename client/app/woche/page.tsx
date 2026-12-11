@@ -7,6 +7,7 @@ import { Kpi, Loading, ApiError, PageTitle } from "@/components/ui";
 import { Warnings } from "@/components/BikePlan";
 import { TodayHero, WeekDays, WeekLegend } from "@/components/WeekPlan";
 import { WeeklyReview } from "@/components/WeeklyReview";
+import { Info } from "@/components/Info";
 import { de, de0, dm } from "@/lib/format";
 
 const SEGMENTS: [number, string, string][] = [[-1, "Vorwoche", "Vorwoche"], [0, "Diese Woche", "Diese"], [1, "Nächste Woche", "Nächste"]];
@@ -70,10 +71,10 @@ export default function Woche() {
         <span className="flex items-center gap-3 text-xs">
           {offset >= 0 && <button type="button" aria-pressed={planning} onClick={() => setPlanning(!planning)}
             className={`rounded-md border px-3 py-1 font-semibold ${planning ? "border-accent bg-accent text-white" : "border-accent text-accent"}`}>{planning ? "Fertig" : "Planen"}</button>}
+          {planning && offset >= 0 && <Info>Offene Einheiten auf einen anderen Tag ziehen oder per „verschieben auf“ umlegen (belegter Tag = tauschen); Kraft je Tag festlegen. Hinweise zu den Regeln aktualisieren sich sofort.</Info>}
           <Link href="/rad/plan" className="text-accent">Rad-Plan →</Link><Link href="/kraft" className="text-accent">Kraft →</Link>
         </span>
       </div>
-      {planning && offset >= 0 && <p className="mb-2 text-[11px] text-muted">Offene Einheiten auf einen anderen Tag ziehen oder per „verschieben auf“ umlegen (belegter Tag = tauschen); Kraft je Tag festlegen. Hinweise zu den Regeln aktualisieren sich sofort.</p>}
       <WeekDays data={data} planning={planning && offset >= 0} onChanged={() => setRevision((r) => r + 1)} />
     </>}
 

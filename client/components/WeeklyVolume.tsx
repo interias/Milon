@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, type WeeklyVolume as Data } from "@/lib/api";
 import { Card } from "@/components/ui";
 import { de, dm } from "@/lib/format";
+import { Info } from "@/components/Info";
 
 // Harte Sätze je Muskel und Woche: Balken = diese Woche, Strich = Ø der 4 Wochen davor,
 // Raute = Soll laut Plan, Band = belegter Bereich 10–20.
@@ -22,8 +23,7 @@ export function WeeklyVolume() {
   const pct = (value: number) => `${(Math.min(value, max) / max) * 100}%`;
 
   return <Card>
-    <h2 className="text-sm font-semibold">Wochenvolumen</h2>
-    <p className="mt-1 text-xs text-muted">Harte Sätze je Muskel (≤ 3 Wdh. Reserve), Woche ab {dm(data.week_start)} · mitbeteiligte Muskeln zählen halb</p>
+    <h2 className="flex items-center gap-1.5 text-sm font-semibold">Wochenvolumen<Info>Harte Sätze je Muskel (≤ 3 Wdh. Reserve), Woche ab {dm(data.week_start)} · mitbeteiligte Muskeln zählen halb</Info></h2>
     <div className="mt-3 space-y-2">
       {data.muscles.map((m) => <div key={m.muscle} className="grid grid-cols-[7.5rem_1fr] items-center gap-2 sm:grid-cols-[9rem_1fr_9rem] sm:gap-3">
         <span className="truncate text-xs">{m.muscle}</span>

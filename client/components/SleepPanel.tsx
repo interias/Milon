@@ -5,6 +5,7 @@ import { api, type SleepOverview } from "@/lib/api";
 import { recoveryPerformance, type RecoveryMetric, type RecoveryPerformance, type RecoveryPoint } from "@/lib/recovery-analysis";
 import { RunTrendChart } from "@/components/RunTrendChart";
 import { Card } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { de } from "@/lib/format";
 
 const dateLabel = (value: string) => new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString("de-DE");
@@ -134,20 +135,21 @@ export function SleepPanel() {
   const summary = overview?.summary;
   const unknown = overview?.series.filter((point) => point.main_sleep && point.asleep_hours == null) ?? [];
   return <Card className="mt-4">
-    <h2 className="text-sm font-semibold">Schlaf & Erholung</h2>
+    <h2 className="flex items-center gap-1.5 text-sm font-semibold">Schlaf & Erholung{summary && <Info>
+      <p>Letzte Nacht: {summary.latest_date ? dateLabel(summary.latest_date) : "Noch keine Nacht erfasst"}{summary.latest_date ? ` · Schlaffenster ${de(summary.latest_window_hours, 2)} h` : ""}</p>
+      <p>7-Tage-Mittel: {summary.known_asleep_nights_7d} bekannte / {summary.nights_7d} erfasste Nächte · 7 Kalendertage</p>
+      <p>Nickerchen: kein Teil des Nachtmittels</p>
+      <p>Lücken bleiben unbekannt.{overview?.switch_date ? ` Gerätewechsel am ${dateLabel(overview.switch_date)}; die Kurve wird getrennt.` : ""}</p>
+    </Info>}</h2>
     {summary ? <>
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div><p className="text-xs text-muted">Letzte erfasste Nacht</p><p className="mt-1 font-display text-2xl font-extrabold">{de(summary.latest_asleep_hours, 2)} <span className="text-sm font-normal text-muted">h Schlaf</span></p>
-          <p className="mt-1 text-xs text-muted">{summary.latest_date ? dateLabel(summary.latest_date) : "Noch keine Nacht erfasst"}{summary.latest_date && summary.latest_asleep_hours == null ? " · Schlafphasen nicht ausreichend erfasst" : ""}</p>
-          {summary.latest_date && <p className="mt-1 text-xs text-muted">Schlaffenster {de(summary.latest_window_hours, 2)} h</p>}</div>
-        <div><p className="text-xs text-muted">Aktuelle Uhr · letzte 7 Tage</p><p className="mt-1 font-display text-2xl font-extrabold">{de(summary.avg_asleep_hours_7d, 2)} <span className="text-sm font-normal text-muted">h im Mittel</span></p>
-          <p className="mt-1 text-xs text-muted">{summary.known_asleep_nights_7d} bekannte / {summary.nights_7d} erfasste Nächte · 7 Kalendertage</p></div>
-        <div><p className="text-xs text-muted">Separat erfasst · letzte 7 Tage</p><p className="mt-1 font-display text-2xl font-extrabold">{summary.naps_7d} <span className="text-sm font-normal text-muted">Nickerchen</span></p>
-          <p className="mt-1 text-xs text-muted">Kein Teil des Nachtmittels</p></div>
+          {!summary.latest_date ? <p className="mt-1 text-xs text-muted">Noch keine Nacht erfasst</p> : summary.latest_asleep_hours == null && <p className="mt-1 text-xs text-muted">Schlafphasen nicht ausreichend erfasst</p>}</div>
+        <div><p className="text-xs text-muted">Aktuelle Uhr · letzte 7 Tage</p><p className="mt-1 font-display text-2xl font-extrabold">{de(summary.avg_asleep_hours_7d, 2)} <span className="text-sm font-normal text-muted">h im Mittel</span></p></div>
+        <div><p className="text-xs text-muted">Separat erfasst · letzte 7 Tage</p><p className="mt-1 font-display text-2xl font-extrabold">{summary.naps_7d} <span className="text-sm font-normal text-muted">Nickerchen</span></p></div>
       </div>
       <div className="mt-5 border-t border-line pt-3"><h3 className="text-xs font-semibold">Erfasste Schlafdauer · bis zu 90 Tage</h3>
         <RunTrendChart label="Schlafdauer der Hauptnächte" unit="h" points={sleepTrend(overview!)} />
-        <p className="mt-2 text-xs text-muted">Lücken bleiben unbekannt.{overview?.switch_date ? ` Gerätewechsel am ${dateLabel(overview.switch_date)}; die Kurve wird getrennt.` : ""}</p>
       </div>
       {unknown.length > 0 && <details className="mt-3 text-xs text-muted"><summary className="cursor-pointer py-1">{unknown.length} Nächte nur mit Schlaffenster · Schlafdauer unbekannt</summary>
         <p className="mt-1">Diese Zeiten werden im Schlafdiagramm und bei Korrelationen ausgelassen.</p>
@@ -156,14 +158,17 @@ export function SleepPanel() {
     </> : <p className="mt-3 text-xs text-muted" role="status">{overviewError ? "Schlafdaten konnten nicht geladen werden." : "Schlafdaten werden geladen …"}</p>}
     <button type="button" aria-expanded={expanded} aria-controls="sleep-performance" onClick={() => setExpanded((value) => !value)} className="mt-4 rounded border border-line px-3 py-2 text-sm outline-accent">Erholung ↔ Leistung {expanded ? "schließen" : "erkunden"}</button>
     {expanded && <section id="sleep-performance" className="mt-4 border-t border-line pt-4">
-      <h3 className="text-sm font-semibold">Was hängt bei dir mit der Trainingsleistung zusammen?</h3>
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold">Was hängt bei dir mit der Trainingsleistung zusammen?{result && <Info>
+        <p>{result.timing === "same_day_self_report" ? "Subjektive Energie und Training am selben Tag · keine Vorhersage." : "Vorige Nacht → anschließendes Training am selben Tag."} {result.outcome_label} · letzte {result.days} Tage.</p>
+        <p>{result.caveat}</p>
+        <p>So berechnen wir die Paare: {result.method}</p>
+      </Info>}</h3>
       <div className="mt-3 flex flex-wrap gap-3">
         <label className="text-xs text-muted">Messwert<select value={metric} onChange={(event) => setMetric(event.target.value as RecoveryMetric)} className="mt-1 block rounded border border-line bg-surface px-3 py-2 text-base text-ink outline-accent sm:text-sm"><option value="sleep">Schlafdauer</option><option value="hrv">Nächtliche HRV</option><option value="energy">Energie-Check-in</option></select></label>
         <label className="text-xs text-muted">Training<select value={kind} onChange={(event) => setKind(event.target.value as "run" | "strength")} className="mt-1 block rounded border border-line bg-surface px-3 py-2 text-base text-ink outline-accent sm:text-sm"><option value="run">Laufen</option><option value="strength">Kraft</option></select></label>
         <label className="text-xs text-muted">Uhr<select value={source} onChange={(event) => setSource(event.target.value)} className="mt-1 block rounded border border-line bg-surface px-3 py-2 text-base text-ink outline-accent sm:text-sm"><option value="current">Aktuelle Uhr</option><option value="legacy">Vorherige Uhr</option><option value="all">Beide, getrennt</option></select></label>
       </div>
       {result ? <>
-        <p className="mt-3 text-xs text-muted">{result.timing === "same_day_self_report" ? "Subjektive Energie und Training am selben Tag · keine Vorhersage." : "Vorige Nacht → anschließendes Training am selben Tag."} {result.outcome_label} · letzte {result.days} Tage.</p>
         <div className="mt-4 space-y-5">{result.groups.map((group) => {
           const missing = Object.values(group.missing).reduce((total, count) => total + count, 0);
           return <div key={`${metric}-${kind}-${group.package}`} className="rounded border border-line p-3 sm:p-4">
@@ -179,8 +184,6 @@ export function SleepPanel() {
             </details>
           </div>;
         })}</div>
-        <p className="mt-4 text-xs leading-relaxed text-muted">{result.caveat}</p>
-        <details className="mt-3 text-xs text-muted"><summary className="cursor-pointer py-1">So berechnen wir die Paare</summary><p className="mt-2 leading-relaxed">{result.method}</p></details>
       </> : <p className="mt-4 text-xs text-muted" role="status">{performanceError ? "Die Auswertung konnte nicht geladen werden." : "Auswertung wird geladen …"}</p>}
     </section>}
     {overview && <details className="mt-3 text-xs text-muted"><summary className="cursor-pointer py-1">Wie wir Schlaf erfassen</summary><p className="mt-2 leading-relaxed">{overview.method}</p>{overview.notes.map((note) => <p key={note} className="mt-1">{note}</p>)}</details>}

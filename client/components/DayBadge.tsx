@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type BadgeShape, type DayBadge } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
+import { Info } from "@/components/Info";
 
 const W = 1080, H = 1920, PAD = 80, ROW_H = 108;
 const C = { bg: "#fbfcfc", surface: "#ffffff", alt: "#f4f6f7", ink: "#14201f", muted: "#4d5b5a", line: "#e2e7e8",
@@ -254,14 +255,15 @@ export function DayBadgeCard() {
                   <span className="min-w-0"><span className="font-semibold">{r.title}</span> <span className="text-muted">{r.detail}</span></span>
                 </li>)}
               </ul>}
-              <div className="mt-4 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap items-center gap-2">
                 <button onClick={exportPng} disabled={busy}
                   className="rounded bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Teilen / Speichern</button>
+                <Info>
+                  <p>Auf dem Handy öffnet sich das Teilen-Menü (nur über HTTPS bzw. localhost), sonst wird ein PNG gespeichert.</p>
+                  <p>Datenschutz: keine Karte, keine Orte, keine Koordinaten · Start und Ziel jeder Route um {data.privacy.trim_m} m gekürzt.</p>
+                </Info>
               </div>
-              <p className="mt-2 text-[11px] text-muted">
-                {note ?? "Auf dem Handy öffnet sich das Teilen-Menü (nur über HTTPS bzw. localhost), sonst wird ein PNG gespeichert."}
-              </p>
-              <p className="mt-1 text-[11px] text-muted">Datenschutz: keine Karte, keine Orte, keine Koordinaten · Start und Ziel jeder Route um {data.privacy.trim_m} m gekürzt.</p>
+              {note && <p className="mt-2 text-[11px] text-muted">{note}</p>}
             </>}
         </div>
       </div>

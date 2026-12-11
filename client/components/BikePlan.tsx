@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { api, bikeZwoUrl, type BikeCheckpoints, type BikeExecution, type BikePlanOverview, type BikeSession, type BikeSessionStatus, type BikeStep } from "@/lib/api";
 import { de, de0, dm, dur } from "@/lib/format";
 import { powerZoneColor } from "@/components/Cycling";
+import { Info } from "@/components/Info";
 
 // Farbe eines Schritts = Coggan-Zone seiner Mitte (wie Leistungskurve/Zonen auf /rad).
 const COGGAN = [55, 75, 90, 105, 120, 150];
@@ -88,7 +89,11 @@ export function SessionCard({ s, open = false, actions }: { s: BikeSession; open
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[11px] text-muted">{s.weekday} {dm(s.date)}{s.gym ? ` · ${s.gym}` : ""}</p>
-          <h4 className="truncate text-sm font-semibold">{s.title}</h4>
+          <h4 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold"><span className="truncate">{s.title}</span>
+            {((s.run_alternative && s.status !== "done" && s.status !== "run") || s.note) && <Info>
+              {s.run_alternative && s.status !== "done" && s.status !== "run" && <p>Lauf-Variante: {s.run_alternative}</p>}
+              {s.note && <p className="mt-1">{s.note}</p>}
+            </Info>}</h4>
           <p className="text-[11px] text-muted">{KIND[s.kind] ?? s.kind} · {de0(s.duration_min)} min · {target(s)}</p>
         </div>
         <StatusChip status={s.status} />
@@ -116,8 +121,6 @@ export function SessionCard({ s, open = false, actions }: { s: BikeSession; open
         </div>
       )}
       {s.status === "run" && s.run && <p className="border-t border-line pt-2 text-[11px] text-muted">Als Lauf: {de(s.run.km, 1)} km · {de0(s.run.minutes)} min{s.run.avg_hr ? ` · Ø ${de0(s.run.avg_hr)} bpm` : ""}</p>}
-      {s.run_alternative && s.status !== "done" && s.status !== "run" && <p className="text-[11px] text-muted">Lauf-Variante: {s.run_alternative}</p>}
-      {s.note && <p className="text-[11px] text-muted">{s.note}</p>}
       {s.zwo && <a href={bikeZwoUrl(s.id)} download className="justify-self-start text-[11px] font-semibold text-accent underline underline-offset-4">Zwift-Workout (.zwo)</a>}
       {actions}
     </div>
@@ -135,8 +138,9 @@ export function PlanTodayCard({ data }: { data: BikePlanOverview }) {
     <div className="grid gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold">{data.plan?.name}{week ? ` · Woche ${week.week}${week.phase ? ` · ${week.phase}` : ""}` : ""}</h3>
-          <p className="text-[11px] text-muted">{week?.goal ?? (all.length && today > all[all.length - 1].date ? (data.plan?.planned_end ? "Plan beendet · jetzt gilt die Zielwoche auf „Woche“" : "Plan abgeschlossen") : "Plan beginnt bald")} · FTP {de0(data.ftp?.watts)} W ({FTP_SOURCE[data.ftp?.source ?? "plan"]})</p>
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold">{data.plan?.name}{week ? ` · Woche ${week.week}${week.phase ? ` · ${week.phase}` : ""}` : ""}
+            <Info>{week?.goal ? <p>{week.goal}</p> : null}<p className={week?.goal ? "mt-1" : ""}>FTP {de0(data.ftp?.watts)} W ({FTP_SOURCE[data.ftp?.source ?? "plan"]})</p></Info></h3>
+          {!week && <p className="text-[11px] text-muted">{all.length && today > all[all.length - 1].date ? (data.plan?.planned_end ? "Plan beendet · jetzt gilt die Zielwoche auf „Woche“" : "Plan abgeschlossen") : "Plan beginnt bald"}</p>}
         </div>
         <Link href="/rad/plan" className="text-xs font-semibold text-accent">Ganzer Plan →</Link>
       </div>
@@ -234,9 +238,9 @@ export function CheckpointTable({ data, onChange }: { data: BikeCheckpoints; onC
         </table>
       </div>
       {err && <p role="alert" className="mt-2 text-xs text-bad">{err}</p>}
-      <p className="mt-2 text-[11px] text-muted">Werte kommen automatisch aus Milon, sobald der Messtag erreicht ist; grau = aus der Plan-Datei, ~ = Schätzung, gepunktet = von Hand. Antippen überschreibt. Δ = neuester Wert gegen Start, grün = besser (egal ob dafür steigend oder fallend).</p>
       <details className="mt-2 text-[11px] text-muted">
         <summary className="cursor-pointer py-1">So wird gemessen</summary>
+        <p className="mt-1">Werte kommen automatisch aus Milon, sobald der Messtag erreicht ist; grau = aus der Plan-Datei, ~ = Schätzung, gepunktet = von Hand. Antippen überschreibt. Δ = neuester Wert gegen Start, grün = besser (egal ob dafür steigend oder fallend).</p>
         <ul className="mt-1 space-y-1">{(data.metrics ?? []).map((m) => <li key={m.key}><b className="text-ink">{m.name}:</b> {m.how}{m.now?.note ? ` (Milon: ${m.now.note})` : ""}</li>)}</ul>
       </details>
     </div>

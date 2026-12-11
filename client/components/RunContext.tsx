@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { de } from "@/lib/format";
+import { Info } from "@/components/Info";
 import { intentReadout, runContextApi, type RunContextData, type RunIntent, type RunWeather } from "@/lib/run-context";
 
 const choices: [RunIntent, string][] = [["easy", "Locker"], ["long", "Lang"], ["tempo", "Tempo"]];
@@ -15,7 +16,8 @@ export function WeatherReadout({ weather }: { weather: RunWeather }) {
   return <span>
     <span className="font-medium text-ink">{weather.temperature_c != null ? `${de(weather.temperature_c, 1)} °C` : "Temperatur unbekannt"}</span>
     {weather.humidity_pct != null && ` · ${de(weather.humidity_pct, 0)} % Feuchte`}{direction && ` · Wind aus ${direction}`}
-    <span className="block text-muted">Garmin · Wetterstation{time ? ` · ${time}` : " · Messzeit unbekannt"}{!weather.time_aligned && time ? " · zeitlich nicht passend" : ""}{weather.status !== "available" ? " · letzter verfügbarer Stand" : ""}</span>
+    {" "}<Info>Garmin · Wetterstation{time ? ` · ${time}` : " · Messzeit unbekannt"}</Info>
+    {((!weather.time_aligned && time) || weather.status !== "available") && <span className="block text-muted">{[!weather.time_aligned && time ? "zeitlich nicht passend" : "", weather.status !== "available" ? "letzter verfügbarer Stand" : ""].filter(Boolean).join(" · ")}</span>}
   </span>;
 }
 
@@ -71,7 +73,6 @@ export function ComparisonWeather({ first, second }: { first: string; second: st
   if (failed) return <p className="mt-3 text-xs text-muted">Wettervergleich konnte nicht geladen werden.</p>;
   if (!data) return null;
   return <div className="mt-3 border-t border-line pt-3 text-[11px] leading-relaxed">
-    <div className="grid gap-3 sm:grid-cols-2"><div><p className="mb-1 font-semibold">Ausgewählter Lauf</p><WeatherReadout weather={data.first} /></div><div><p className="mb-1 font-semibold">Vergleichslauf</p><WeatherReadout weather={data.second} /></div></div>
-    <p className="mt-2 text-muted">Stationswetter als Kontext. Bedingungen entlang der Strecke können abweichen; Puls und Pace werden nicht wetterbereinigt.</p>
+    <div className="grid gap-3 sm:grid-cols-2"><div><p className="mb-1 flex items-center gap-1.5 font-semibold">Ausgewählter Lauf<Info>Stationswetter als Kontext. Bedingungen entlang der Strecke können abweichen; Puls und Pace werden nicht wetterbereinigt.</Info></p><WeatherReadout weather={data.first} /></div><div><p className="mb-1 font-semibold">Vergleichslauf</p><WeatherReadout weather={data.second} /></div></div>
   </div>;
 }

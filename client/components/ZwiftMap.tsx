@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, zwiftMapUrl, type CycSegments, type CycWorlds, type CycWorldTracks } from "@/lib/api";
 import { de, dm } from "@/lib/format";
+import { Info } from "@/components/Info";
 
 // Spuren liegen als Positionen 0..1 auf dem Kartenbild; das SVG rechnet in 1000 × 1000/aspect.
 export type MapTrack = { id: string; segments: CycSegments; highlight?: boolean };
@@ -58,7 +59,7 @@ export function ZwiftMap({ world, name, aspect, tracks }: { world: string; name:
           {whole ? "Gefahrene Gegend" : `Ganz ${name}`}
         </button>
       </div>
-      <p className="mt-1 text-[10px] text-muted">Kartenbild © Zwift · Weltgrenzen aus zwift-data (MIT)</p>
+      <div className="mt-1 flex justify-end"><Info label="Quellen">Kartenbild © Zwift · Weltgrenzen aus zwift-data (MIT)</Info></div>
     </div>
   );
 }

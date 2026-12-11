@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type ActiveKcal, type ActiveKcalDay } from "@/lib/api";
 import { Card } from "@/components/ui";
+import { Info } from "@/components/Info";
 import { de0, dm } from "@/lib/format";
 
 // Feste Reihenfolge, per dataviz-Validator geprüft (light: CVD-ΔE ≥ 10,3, Kontrast ≥ 3:1).
@@ -50,10 +51,13 @@ export function ActiveKcalChart({ days = 30, height = 230, revision = 0 }: { day
   const used = PARTS.filter((p) => data?.series.some((d) => d[p.key] > 0));
 
   return <Card className="mt-4">
-    <h2 className="text-sm font-semibold">Aktive Kalorien · letzte {days} Tage</h2>
+    <h2 className="flex items-center gap-1.5 text-sm font-semibold">Aktive Kalorien · letzte {days} Tage{data && <Info>
+      <p>{full.length} volle Tage im Schnitt{data.today ? " · heller Balken = heute, noch unvollständig" : ""}</p>
+      <p>Von Milon aus deinen Daten berechnet, nur Kalorien über dem Ruheumsatz · Garmins eigene Schätzung steht zum Vergleich im Tooltip und in der Tabelle.</p>
+    </Info>}</h2>
     {!data ? <p className="mt-3 text-xs text-muted" role="status">{failed ? "Daten konnten nicht geladen werden." : "Wird geladen …"}</p> : <>
       <p className="mt-3 font-display text-3xl font-extrabold">{avg != null ? de0(avg) : "–"} <span className="text-sm font-normal text-muted">kcal/Tag im Schnitt</span></p>
-      <p className="mt-1 text-xs text-muted">{full.length} volle Tage{data.today ? ` · heute bisher ${de0(data.today.total)} kcal` : ""} · Ø 7 Tage {data.avg7 != null ? `${de0(data.avg7)} kcal` : "–"}</p>
+      <p className="mt-1 text-xs text-muted">{data.today ? `heute bisher ${de0(data.today.total)} kcal · ` : ""}Ø 7 Tage {data.avg7 != null ? `${de0(data.avg7)} kcal` : "–"}</p>
       <div className="mt-4 flex" style={{ height }}>
         <div className="relative w-10 shrink-0 text-right text-[10px] leading-none text-muted sm:w-14">
           {ticks.map((t) => <span key={t} className="absolute right-2 -translate-y-1/2" style={{ top: height - labelH - 4 - (t / max) * plotH }}>{de0(t)}</span>)}
@@ -81,7 +85,6 @@ export function ActiveKcalChart({ days = 30, height = 230, revision = 0 }: { day
       </div>
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
         {used.map((p) => <span key={p.key} className="flex items-center gap-1.5"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: p.color }} />{p.label}</span>)}
-        {data.today && <span>heller Balken = heute, noch unvollständig</span>}
       </div>
       <details className="mt-3 text-xs text-muted">
         <summary className="cursor-pointer py-1">Werte als Tabelle (kcal)</summary>
@@ -100,7 +103,6 @@ export function ActiveKcalChart({ days = 30, height = 230, revision = 0 }: { day
           </table>
         </div>
       </details>
-      <p className="mt-3 text-xs text-muted">Von Milon aus deinen Daten berechnet, nur Kalorien über dem Ruheumsatz · Garmins eigene Schätzung steht zum Vergleich im Tooltip und in der Tabelle.</p>
     </>}
   </Card>;
 }

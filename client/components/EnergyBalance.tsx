@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api, type Tdee, type TdeePoint } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
 import { MultiTrend } from "@/components/charts";
+import { Info } from "@/components/Info";
 import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
 import { de0, dm } from "@/lib/format";
 
@@ -30,7 +31,11 @@ export function EnergyBalance({ compact = false, className = "mt-4" }: { compact
   const parts = data?.parts;
   return <Card className={className}>
     <div id={compact ? undefined : "energiebilanz"} className="scroll-mt-20">
-      <CardTitle title="Energiebilanz" sub={compact ? undefined : "Lernendes Modell aus Waage, protokollierter Ernährung und gemessener Bewegung"} />
+      <CardTitle title="Energiebilanz" sub={compact && data?.tdee == null ? undefined : <>
+        {!compact && <p>Lernendes Modell aus Waage, protokollierter Ernährung und gemessener Bewegung</p>}
+        {data?.tdee != null && <p className={compact ? "" : "mt-1"}>{data.from_date ? `Stand ${dm(data.from_date)} · ` : ""}{data.estimate_days != null ? `gelernt aus ${de0(data.estimate_days)} Wiegetagen${data.provisional ? " · vorläufig" : ""}` : "Modellschätzung, keine direkte Messung."}</p>}
+        {data?.tdee_today != null && <p className="mt-1">Verbrauch heute = Grundverbrauch + Verdauung {de0(data.tdee_base)} + Bewegung heute {de0(data.active_kcal_today)}</p>}
+      </>} />
       {data?.tdee != null ? <>
         <div className={`flex flex-wrap items-baseline ${compact ? "gap-x-5 gap-y-2 text-sm" : "gap-x-8 gap-y-3"}`}>
           <p><span className="text-xs text-muted">Verbrauch (typischer Tag) </span><strong>{de0(data.tdee)} kcal/Tag</strong>
@@ -41,10 +46,9 @@ export function EnergyBalance({ compact = false, className = "mt-4" }: { compact
         {!compact && parts && <Breakdown parts={parts} total={data.tdee} />}
         {data.tdee_today != null && <div className={`mt-3 border-t border-line pt-3 ${compact ? "text-sm" : ""}`}>
           <p><span className="text-xs text-muted">Verbrauch heute </span><strong>{de0(data.tdee_today)} kcal</strong>
-            <span className="text-xs text-muted"> = Grundverbrauch + Verdauung {de0(data.tdee_base)} + Bewegung heute {de0(data.active_kcal_today)}</span></p>
+</p>
           {!compact && data.intake_today != null && <p className="mt-1"><span className="text-xs text-muted">Bilanz heute bisher </span><strong>{de0(Math.abs(data.tdee_today - data.intake_today))} kcal {data.tdee_today >= data.intake_today ? "Defizit" : "Überschuss"}</strong><span className="text-xs text-muted"> (gegessen {de0(data.intake_today)} kcal)</span></p>}
         </div>}
-        <p className="mt-2 text-xs text-muted">{data.from_date ? `Stand ${dm(data.from_date)} · ` : ""}{data.estimate_days != null ? `gelernt aus ${de0(data.estimate_days)} Wiegetagen${data.provisional ? " · vorläufig" : ""}` : "Modellschätzung, keine direkte Messung."}</p>
       </> : <p className="text-xs text-muted" role="status">{error ? "Energiebilanz konnte nicht geladen werden." : data ? data.reason ?? "Noch keine Schätzung verfügbar." : "Energiebilanz wird geladen …"}</p>}
       {compact ? <Link className="mt-3 inline-block text-xs font-semibold text-accent" href="/ernaehrung#energiebilanz">Energiebilanz unter Ernährung ansehen →</Link> : <button type="button" onClick={() => setDetails(true)} className="mt-4 rounded border border-line px-3 py-2 text-sm">Energieverlauf & Details</button>}
       {details && <RunAnalysisDialog title="Energieverlauf & Details" onClose={() => setDetails(false)}>
@@ -83,8 +87,8 @@ function Breakdown({ parts, total }: { parts: NonNullable<Tdee["parts"]>; total:
     <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
       {rows.map((r) => <li key={r.key} className="flex items-baseline gap-2">
         <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: r.color }} />
-        <span className="min-w-0"><span>{r.label}</span> <strong>{de0(r.value)}</strong>
-          <span className="block text-xs text-muted">{r.note}</span></span>
+        <span className="flex min-w-0 items-center gap-1.5"><span>{r.label}</span> <strong>{de0(r.value)}</strong>
+          {r.note && <Info>{r.note}</Info>}</span>
       </li>)}
     </ul>
   </div>;

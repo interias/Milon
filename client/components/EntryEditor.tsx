@@ -7,6 +7,7 @@ import { useState } from "react";
 import { api, mediaUrl, type ProgressEntry } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
 import { PhotoPicker } from "@/components/PhotoPicker";
+import { Info } from "@/components/Info";
 
 const VIEWS = [
   ["front", "Vorne"],
@@ -106,7 +107,7 @@ export function EntryEditor({ initial, onSaved, onCancel }: { initial?: Progress
         </label>
       </div>
       <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span className="text-[11px] text-muted">Schablonen als Ausrichthilfe · Pose 1 &amp; 2 zufällig</span>
+        <Info>Schablonen als Ausrichthilfe · Pose 1 &amp; 2 zufällig</Info>
         <button type="button" onClick={() => setPoses(pick2(POSE_GUIDES))} className="text-[11px] font-medium text-accent hover:underline">
           🎲 andere Posen
         </button>

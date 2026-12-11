@@ -6,6 +6,7 @@ import { api, type StandardizedHr } from "@/lib/api";
 import { de, de0 } from "@/lib/format";
 import { finite, paceLabel, type GarminActivity } from "@/lib/garmin";
 import type { RunInsights } from "@/lib/run-insights";
+import { Info } from "./Info";
 import styles from "./RunQuickAssessment.module.css";
 
 const EFFECT_LABELS = ["Kein wesentlicher Reiz", "Gering", "Erhaltend", "Aufbauend", "Stark aufbauend", "Sehr hoch"];
@@ -53,14 +54,12 @@ function CurrentDevelopment() {
       {usable ? <>
         <p className={styles.value}>{comparison ? `${comparison.delta > 0 ? "+" : ""}${de(comparison.delta, 1)}` : de(latest.hr, 1)} <small>bpm</small></p>
         <p className={styles.verdict}>{comparison ? comparison.verdict === "lower" ? "Standardisierter Puls niedriger" : comparison.verdict === "higher" ? "Standardisierter Puls höher" : "Unterschied unklar" : "Standardisierter Puls · noch kein Vergleich"}</p>
-        {comparison && <p className={styles.note}>{dateLabel(comparison.from_month)} → {dateLabel(comparison.to_month)}</p>}
         {latest.status !== "ok" && <p className={styles.note}>{latest.status === "provisional" ? "Vorläufige Schätzung" : "Empfindlich gegenüber einzelnen Läufen"}</p>}
       </> : <>
         <p className={styles.emptyTitle}>Noch keine aktuelle Schätzung</p>
         <p className={styles.note}>{latest?.reasons.map(reason => reason === "Referenzpace in diesem Sensorabschnitt nicht ausreichend belegt." ? "Seit dem Sensorwechsel fehlen noch genügend vergleichbare Läufe bei dieser Pace." : reason).join(" · ") || trend?.empty_reason || "Noch nicht genügend vergleichbare Läufe."}</p>
       </>}
-      {series && <p className={styles.note}>Referenz {paceLabel(series.pace_seconds)} /km · Minute {trend?.reference_minute}{latest ? ` · ${latest.runs} Läufe` : ""}</p>}
-      <p className={styles.stamp}>Auswertung: {dateLabel(trend?.updated_at)}{latest ? ` · Fenster bis ${dateLabel(latest.month)}` : ""}</p>
+      <div className={styles.stamp}><Info>{series && <p>Referenz {paceLabel(series.pace_seconds)} /km · Minute {trend?.reference_minute}{latest ? ` · ${latest.runs} Läufe` : ""}</p>}<p>Auswertung: {dateLabel(trend?.updated_at)}{latest ? ` · Fenster bis ${dateLabel(latest.month)}` : ""}</p>{comparison && <p>{dateLabel(comparison.from_month)} → {dateLabel(comparison.to_month)}</p>}</Info></div>
     </>}
     <Link href="/laufen#running-fitness" scroll={false} className={styles.link}>Entwicklung ansehen <span aria-hidden="true">→</span></Link>
   </>;
@@ -73,18 +72,16 @@ export function RunQuickAssessment({ data, insights, insightsError }: { data: Ga
   const change = observed ? Math.round(drift.value_pct! * 10) / 10 : null;
   return <div className={styles.grid}>
     <section className={styles.card} aria-labelledby={`${id}-effect`}>
-      <div className={styles.heading}><h2 id={`${id}-effect`}>Trainingsreiz</h2><a href="https://www.garmin.com/en-AU/garmin-technology/running-science/physiological-measurements/training-effect/" target="_blank" rel="noreferrer" className={styles.scaleLink}>Skala <span aria-hidden="true">↗</span></a></div>
-      <p className={styles.subtitle}>Dieser Lauf · Garmin-Schätzung</p>
+      <div className={styles.heading}><h2 id={`${id}-effect`} className="flex items-center gap-1.5">Trainingsreiz<Info>Dieser Lauf · Garmin-Schätzung. Höher ist nicht automatisch besser; der Reiz sollte zum Trainingsziel passen.</Info></h2><a href="https://www.garmin.com/en-AU/garmin-technology/running-science/physiological-measurements/training-effect/" target="_blank" rel="noreferrer" className={styles.scaleLink}>Skala <span aria-hidden="true">↗</span></a></div>
       <div className={styles.effects}><EffectValue label="Aerob" value={data.summary.training_effect} /><EffectValue label="Anaerob" value={data.summary.anaerobic_training_effect} /></div>
-      <p className={styles.note}>Höher ist nicht automatisch besser; der Reiz sollte zum Trainingsziel passen.</p>
     </section>
     <section className={styles.card} aria-labelledby={`${id}-drift`}>
-      <h2 id={`${id}-drift`}>Pulsstabilität</h2><p className={styles.subtitle}>Dieser Lauf · bei ähnlichem Tempo & Gefälle</p>
-      {observed ? <><p className={styles.value}>{change! > 0 ? "+" : ""}{de(change, 1)} <small>%</small></p><p className={styles.verdict}>{change! > 0 ? "Pulsanstieg" : change! < 0 ? "Pulsrückgang" : "Kaum Veränderung"}</p><p className={styles.note}>{de0(drift.early_hr)} → {de0(drift.late_hr)} bpm · frühe → späte Abschnitte</p></> : <><p className={styles.emptyTitle}>{insightsError ? "Einordnung nicht verfügbar" : !insights ? "Einordnung wird geladen …" : drift?.status === "excluded" ? "Nicht vergleichbar" : "Noch nicht einzuordnen"}</p><p className={styles.note}>{insightsError || drift?.reason || (insights ? "Noch keine passende Aufzeichnung verfügbar." : "")}</p></>}
+      <h2 id={`${id}-drift`} className="flex items-center gap-1.5">Pulsstabilität<Info>Dieser Lauf · bei ähnlichem Tempo & Gefälle{observed ? ` · ${de0(drift.early_hr)} → ${de0(drift.late_hr)} bpm · frühe → späte Abschnitte` : ""}</Info></h2>
+      {observed ? <><p className={styles.value}>{change! > 0 ? "+" : ""}{de(change, 1)} <small>%</small></p><p className={styles.verdict}>{change! > 0 ? "Pulsanstieg" : change! < 0 ? "Pulsrückgang" : "Kaum Veränderung"}</p></> : <><p className={styles.emptyTitle}>{insightsError ? "Einordnung nicht verfügbar" : !insights ? "Einordnung wird geladen …" : drift?.status === "excluded" ? "Nicht vergleichbar" : "Noch nicht einzuordnen"}</p><p className={styles.note}>{insightsError || drift?.reason || (insights ? "Noch keine passende Aufzeichnung verfügbar." : "")}</p></>}
       <a href="#intensitaet" className={styles.link}>Pulsverlauf einordnen <span aria-hidden="true">↓</span></a>
     </section>
     <section className={styles.card} aria-labelledby={`${id}-development`}>
-      <h2 id={`${id}-development`}>Aktuelle Entwicklung</h2><p className={styles.subtitle}>Trend über mehrere Läufe · aktueller Stand</p><CurrentDevelopment />
+      <h2 id={`${id}-development`} className="flex items-center gap-1.5">Aktuelle Entwicklung<Info>Trend über mehrere Läufe · aktueller Stand</Info></h2><CurrentDevelopment />
     </section>
   </div>;
 }
