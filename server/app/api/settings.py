@@ -65,6 +65,7 @@ def _current() -> dict:
         "run_hr_max": settings.run_hr_max,
         "body_height_cm": settings.body_height_cm,
         "birth_date": settings.birth_date.isoformat() if settings.birth_date else None,
+        "protein_target_g": settings.protein_target_g,
         "bike_ftp": settings.bike_ftp,
         "walkpad_stride_m": settings.walkpad_stride_m,
         "walkpad_incline_pct": settings.walkpad_incline_pct,
@@ -104,6 +105,7 @@ class SettingsIn(BaseModel):
     run_hr_max: float | None = None
     body_height_cm: float | None = None
     birth_date: date | None = None
+    protein_target_g: float | None = None  # 0 = 1,8 g/kg
     bike_ftp: float | None = None  # 0 = automatisch (eFTP)
     walkpad_stride_m: float | None = None
     walkpad_incline_pct: float | None = None
@@ -135,6 +137,8 @@ def _validate_llm(body: SettingsIn) -> None:
         raise HTTPException(status_code=422, detail="FTP muss zwischen 0 und 1000 W liegen (0 = automatisch).")
     if body.body_height_cm is not None and not 100 < body.body_height_cm < 250:
         raise HTTPException(status_code=422, detail="Größe muss zwischen 100 und 250 cm liegen.")
+    if body.protein_target_g is not None and not 0 <= body.protein_target_g <= 400:
+        raise HTTPException(status_code=422, detail="Protein-Ziel muss zwischen 0 und 400 g liegen (0 = 1,8 g/kg).")
     if body.birth_date is not None and not date(1900, 1, 1) < body.birth_date < date.today():
         raise HTTPException(status_code=422, detail="Ungültiges Geburtsdatum.")
     if body.walkpad_stride_m is not None and not 0.2 < body.walkpad_stride_m <= 1.5:
@@ -193,6 +197,9 @@ def update_settings(body: SettingsIn) -> dict:
     if body.body_height_cm is not None:
         settings.body_height_cm = body.body_height_cm
         env_updates["BODY_HEIGHT_CM"] = str(body.body_height_cm)
+    if body.protein_target_g is not None:
+        settings.protein_target_g = body.protein_target_g
+        env_updates["PROTEIN_TARGET_G"] = str(body.protein_target_g)
     if body.birth_date is not None:
         settings.birth_date = body.birth_date
         env_updates["BIRTH_DATE"] = body.birth_date.isoformat()

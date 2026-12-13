@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     # Körpermaße für Ruheumsatz-Formeln (Mifflin-St Jeor); leer = unbekannt.
     body_height_cm: float | None = Field(default=None, gt=100, lt=250, allow_inf_nan=False)
     birth_date: date | None = None
+    # Festes Protein-Tagesziel in g; 0 = Referenz 1,8 g/kg × 7-Tage-Gewicht.
+    protein_target_g: float = Field(default=0.0, ge=0, le=400, allow_inf_nan=False)
     # Körper-Messungen (Gewicht) nur aus dieser Health-Connect-App (Waage) übernehmen;
     # leer = alle Quellen. Andere Apps (Google Fit, Samsung Health) erzeugen Ausreißer.
     body_source_package: str = "com.qingniu.arboleaf"

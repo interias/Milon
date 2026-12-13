@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
 
 from .. import zwift_worlds
-from ..metrics import egym, gym_cardio, race_prediction, week_plan, weight_phase
+from ..metrics import calorie_target, egym, gym_cardio, race_prediction, week_plan, weight_phase
 from ..metrics import achievements, active_kcal, activity, day_badge, body, composition, cycling, endurance, health, nutrition, run_analysis, run_fitness_service, running, strength, strength_plan, year_review
 
 router = APIRouter(prefix="/metrics", tags=["metrics"])
@@ -100,6 +100,11 @@ def nutrition_protein(days: int = 30) -> list[dict]:
 @router.get("/nutrition/kcal")
 def nutrition_kcal(days: int = 30) -> list[dict]:
     return nutrition.kcal_trend(days)
+
+
+@router.get("/nutrition/target")
+def nutrition_target() -> dict:
+    return calorie_target.today()
 
 
 @router.get("/nutrition/today")

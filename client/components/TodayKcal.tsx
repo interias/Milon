@@ -2,40 +2,96 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { api, type Tdee } from "@/lib/api";
+import { api, type CalorieTarget } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
-import { de0 } from "@/lib/format";
+import { de, de0 } from "@/lib/format";
 
-// Tagesprognose: Verbrauch heute (Grundverbrauch + Verdauung + Bewegung, mindestens typisch) vs. bisher gegessen (Ernährungstagebuch).
-export function TodayKcal() {
-  const [data, setData] = useState<Tdee | null>(null);
+const dm = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+
+// Tagesziel: Kalorien aus Verbrauchsmodell + Gewichtsphase, Protein gegen das feste Ziel. Lädt jede Minute neu (Tagebuch).
+export function TodayKcal({ first = false }: { first?: boolean }) {
+  const gap = first ? "mb-4" : "mt-4";
+  const [data, setData] = useState<CalorieTarget | null>(null);
   const [error, setError] = useState(false);
-  useEffect(() => { api.bodyTdee().then(setData).catch(() => setError(true)); }, []);
-  const forecast = data?.tdee_forecast;
-  if (forecast == null) {
-    return <Card className="mt-4"><CardTitle title="Kalorien heute" />
-      <p className="text-xs text-muted" role="status">{error ? "Prognose konnte nicht geladen werden." : data ? data.reason ?? "Noch keine Prognose." : "Wird geladen …"}</p></Card>;
+  useEffect(() => {
+    const load = () => api.nutritionTarget().then((d) => { setData(d); setError(false); }).catch(() => setError(true));
+    load();
+    const id = setInterval(load, 60_000);
+    return () => clearInterval(id);
+  }, []);
+  if (!data?.available) {
+    return <Card className={gap}><CardTitle title="Kalorien heute" />
+      <p className="text-xs text-muted" role="status">{error ? "Ziel konnte nicht geladen werden." : data ? data.reason ?? "Noch kein Ziel." : "Wird geladen …"}</p></Card>;
   }
-  const isToday = data!.today === new Date().toLocaleDateString("sv-SE");
-  const eaten = isToday ? data!.intake_today ?? 0 : 0;
-  const left = forecast - eaten;
-  const share = Math.min(1, eaten / forecast);
-  const activeNow = isToday ? data!.active_kcal_today ?? 0 : 0;
-  const activeAvg = data!.active_avg ?? 0;
+  const d = data;
+  const over = d.remaining < 0;
+  const overMaint = d.remaining_maintenance < 0;
+  const scale = Math.max(d.maintenance, d.eaten) || 1;
+  const pct = (v: number) => `${Math.min(100, (v / scale) * 100)}%`;
+  const p = d.protein;
+  const openMeals = p.meals.filter((m) => m.meal !== "snack" && m.entries === 0).length;
+  const phase = d.phase;
   return (
-    <Card className="mt-4">
+    <Card className={gap}>
       <CardTitle title="Kalorien heute" sub={<>
-        <p>Prognose aus deinem Verbrauchsmodell · gegessen laut Ernährungstagebuch</p>
-        <p>Grundverbrauch + Verdauung {de0(data!.tdee_base)} + Bewegung {de0(Math.max(activeNow, activeAvg))}{activeNow >= activeAvg ? ` (bisher heute)` : ` (typisch; bisher ${de0(activeNow)})`}</p>
-        <p>{isToday && data!.intake_today_last ? `letzter Eintrag ${data!.intake_today_last} Uhr` : "heute noch nichts eingetragen"}</p>
+        <p>Ziel = Zufuhr, bei der dein Verbrauchsmodell das Ziel-Tempo der Phase erwartet (Mitte des Korridors). Erhalt = dieselbe Rechnung ohne Abnahme.</p>
+        <p>Grundverbrauch aus dem Modell + Bewegung {de0(d.active)} kcal ({d.active_is_today ? "bisher heute" : `typisch; bisher ${de0(d.active_today)}`}) + Verdauung. Mehr Training heute hebt das Ziel.</p>
+        <p>Dynamisch: nimmst du langsamer ab als die Bilanz erwartet, lernt das Modell einen niedrigeren Verbrauch und das Ziel sinkt (und umgekehrt).</p>
+        {d.floored && <p>Ziel auf deinen Ruheumsatz ({de0(d.resting)} kcal) angehoben.</p>}
+        <p>{d.last_entry ? `letzter Eintrag ${d.last_entry} Uhr` : "heute noch nichts eingetragen"}</p>
       </>} />
+      {phase ? (
+        <p className="mb-3 text-xs text-muted">
+          <span className="rounded-full bg-accent/10 px-2 py-0.5 font-semibold text-accent">{phase.name} · Tag {phase.day}</span>{" "}
+          Ziel {de(d.goal_rate_pct, 2)} %/Woche ≈ {de(d.goal_kg_per_week, 2)} kg
+        </p>
+      ) : (
+        <p className="mb-3 text-xs text-muted">Keine Gewichtsphase gewählt — Ziel = Erhalt. <Link href="/koerper" className="font-semibold text-accent">Phase wählen →</Link></p>
+      )}
+
       <div className="flex flex-wrap items-baseline gap-x-8 gap-y-2">
-        <p><span className="text-xs text-muted">Verbrauch heute ca. </span><strong className="text-2xl">{de0(Math.round(forecast / 10) * 10)}</strong> <span className="text-xs text-muted">kcal{data!.tdee_sd != null ? ` ± ${de0(data!.tdee_sd)}` : ""}</span></p>
-        <p><span className="text-xs text-muted">Gegessen </span><strong className="text-2xl">{de0(eaten)}</strong> <span className="text-xs text-muted">kcal</span></p>
-        <p><span className="text-xs text-muted">{left >= 0 ? "Noch übrig ca. " : "Über der Prognose "}</span><strong className={`text-2xl ${left < 0 ? "text-bad" : ""}`}>{de0(Math.abs(left))}</strong> <span className="text-xs text-muted">kcal</span></p>
+        <p><span className="text-xs text-muted">{over ? "Über dem Ziel " : "Noch übrig "}</span>
+          <strong className={`text-3xl ${over ? "text-bad" : ""}`}>{de0(Math.abs(d.remaining))}</strong> <span className="text-xs text-muted">kcal</span></p>
+        <p><span className="text-xs text-muted">Ziel </span><strong className="text-xl">{de0(d.target)}</strong>
+          <span className="text-xs text-muted"> ({de0(d.target_min)}–{de0(d.target_max)})</span></p>
+        <p><span className="text-xs text-muted">Gegessen </span><strong className="text-xl">{de0(d.eaten)}</strong></p>
       </div>
-      <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-line" role="img" aria-label={`${de0(eaten)} von ${de0(forecast)} kcal gegessen`}>
-        <div className={`h-full rounded-full ${left < 0 ? "bg-bad" : "bg-accent"}`} style={{ width: `${share * 100}%` }} />
+
+      <div className="relative mt-3 h-3 overflow-hidden rounded-full bg-line" role="img"
+        aria-label={`${de0(d.eaten)} kcal gegessen, Ziel ${de0(d.target)}, Erhalt ${de0(d.maintenance)}`}>
+        <div className={`h-full ${overMaint ? "bg-bad" : over ? "bg-warn" : "bg-accent"}`} style={{ width: pct(d.eaten) }} />
+        <div className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: pct(d.target) }} title={`Ziel ${de0(d.target)}`} />
+      </div>
+      <div className="mt-1 text-right text-[11px] text-muted">
+        <span>Strich = Ziel · Erhalt {de0(d.maintenance)} · Defizit {de0(d.deficit)} kcal{d.uncertainty ? ` · ± ${de0(d.uncertainty)}` : ""}</span>
+      </div>
+
+      {p.target != null && (
+        <div className="mt-4 border-t border-line pt-3">
+          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+            <p><span className="text-xs text-muted">Protein </span><strong className="text-xl">{de0(p.eaten)}</strong>
+              <span className="text-xs text-muted"> / {de0(p.target)} g</span></p>
+            <p className="text-xs">{p.remaining > 0
+              ? <>noch <strong>{de0(p.remaining)} g</strong>{openMeals > 0 && ` ≈ ${de0(p.remaining / openMeals)} g je offene Mahlzeit`}</>
+              : <strong className="text-accent">✓ Ziel erreicht</strong>}</p>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-line">
+            <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, (p.eaten / p.target) * 100)}%` }} />
+          </div>
+          <div className="mt-2 flex flex-wrap gap-2 text-xs">
+            {p.meals.map((m) => (
+              <span key={m.meal} className={`rounded-md border px-2 py-1 ${m.entries ? "border-accent/40" : "border-line text-muted"}`}>
+                {m.label} {m.entries ? <><strong>{de0(m.protein)} g</strong> · {de0(m.kcal)} kcal</> : "–"}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted">
+        <span>Tempo: {d.rate ? `${de(d.rate.pct_per_week, 2)} %/Woche (${de(d.rate.kg_per_week, 2)} kg) · ` : ""}{d.rate_label}</span>
+        {d.goal_weight && <span>{de0(d.goal_weight.bf_pct)} % KFA ≈ {de(d.goal_weight.weight_low)}–{de(d.goal_weight.weight_high)} kg
+          (bei gleicher Magermasse; jetzt {de0(d.goal_weight.bf_low)}–{de0(d.goal_weight.bf_high)} %, Taille {dm(d.goal_weight.measured)})</span>}
       </div>
       <p className="mt-2 text-xs">
         <Link href="/ernaehrung#energiebilanz" className="font-semibold text-accent">Energiebilanz →</Link>
