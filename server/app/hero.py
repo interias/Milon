@@ -27,7 +27,7 @@ import pandas as pd
 from typing import Optional
 from sqlmodel import Field, Session, SQLModel, select
 
-from . import hero_bosses, hero_climb, hero_dreams, hero_economy, hero_events, hero_events_live, hero_extras, hero_keystone, hero_quests, hero_social, hero_world
+from . import hero_bosses, hero_climb, hero_dragon, hero_dreams, hero_economy, hero_events, hero_events_live, hero_extras, hero_keystone, hero_quests, hero_social, hero_world
 from .checkins import local_today
 from .data_cache import cached
 from .db import engine
@@ -445,7 +445,8 @@ XP_KEYS = ["laufen", "kraft", "alltag", "erfolge", "ruhebonus", "buffs", "fokus"
 EXTRA_KEY = {"auftrag": ("auftraege", "Auftrag"), "boss": ("bosse", "Boss besiegt:"), "instanz": ("instanzen", "Instanz"),
              "taeglich": ("taeglich", "Tagesaufgabe"), "event": ("event", "Event"), "duell": ("duelle", "Duell gewonnen:"), "erkundung": ("erkundung", "Gebiet entdeckt:"),
              "verlies": ("erkundung", "Verlies bezwungen:"), "abschnitt": ("erkundung", "Abschnitt bezwungen:"), "schrein": ("erkundung", "Schrein entdeckt:"), "schatz": ("erkundung", "Schatz gefunden:"),
-             "spontan": ("events", "Ereignis bestanden:"), "gipfel": ("gipfel", "Gipfel bezwungen:")}
+             "spontan": ("events", "Ereignis bestanden:"), "gipfel": ("gipfel", "Gipfel bezwungen:"),
+             "drache": ("bosse", "Speckdrache:")}
 
 
 class Mods:
@@ -813,6 +814,7 @@ _CHEST_FLAVOR = {
     "event": "Festtagsbeute – nur in diesem einen Monat zu erringen.",
     "auktion": "Im Auktionshaus von Wesel erstanden – Gold gegen Glanz.",
     "gipfel": "Vom Gipfel mitgebracht – Höhenmeter für Höhenmeter in Zwift erklommen.",
+    "drache": "Aus dem Hort des Speckdrachen – erkämpft Bissen für Bissen, Schritt für Schritt.",
     "verlies": "Aus einem Verlies im Nebel geborgen – je weiter der Weg, desto reicher der Hort.",
 }
 
@@ -1507,6 +1509,17 @@ def climb_loot(events: list[dict], entries: list[dict]) -> list[dict]:
     return out
 
 
+def dragon_loot(events: list[dict], entries: list[dict]) -> list[dict]:
+    out = []
+    for e in events:
+        rng = _rng("dragonloot", e["id"])
+        day = date.fromisoformat(e["date"])
+        item = make_item(rng, e["loot"], datetime.combine(day, datetime.min.time()).replace(hour=8), None,
+                         _level_at(entries, day), "drache", f"Speckdrache: „{e['name']}“ ({e['pct']} %)")
+        out.append({**item, "id": f"dragon:{e['id']}"})
+    return out
+
+
 def event_loot(daily: dict | None, events: list[dict], entries: list[dict]) -> list[dict]:
     out = []
     for d in (daily or {}).get("loot_days", []):
@@ -1761,6 +1774,9 @@ def _load(today: date) -> dict:
     climb = _safe(lambda: hero_climb.climb(indoor, start), {"total_hm": 0, "peaks": [], "rounds": [], "next": None, "next_in_hm": 0, "rides": 0})
     climb_events = _safe(lambda: hero_climb.events(climb), [])
     extra += [(date.fromisoformat(e["date"]), e["xp"], e["name"], "gipfel") for e in climb_events]
+    dragon = _safe(lambda: hero_dragon.dragon(today), None)
+    dragon_events = [e for e in _safe(lambda: hero_dragon.events(dragon), []) if date.fromisoformat(e["date"]) >= start]
+    extra += [(date.fromisoformat(e["date"]), e["xp"], e["name"], "drache") for e in dragon_events]
     dreams = _safe(hero_dreams.dreams, {})
     book = ledger(runs, workouts, steps, other, sick, ach, today, mods, extra, indoor)
     rides = [(d, km) for d, km in _safe(_ride_days, []) if d >= start]
@@ -1783,6 +1799,9 @@ def _load(today: date) -> dict:
                                          "Bosse: " + ", ".join(b["name"] for b in dg["bosses"] if b["defeated"])]
     for e in climb_events:
         tips[("gipfel", e["name"])] = [f"Kletter-Boss · {e['hm']:,} Hm Zwift".replace(",", "."), "Kumulierte Zwift-Höhenmeter seit Beginn",
+                                       f"Belohnung: {e['xp']} EP + {RARITY_LABEL[e['loot']].lower()} Beute"]
+    for e in dragon_events:
+        tips[("drache", e["name"])] = [f"Raid · Speckdrache · Phase {e['pct']} %", "Von der Taillenmessung bestätigt",
                                        f"Belohnung: {e['xp']} EP + {RARITY_LABEL[e['loot']].lower()} Beute"]
     for e in events:
         tips[("event", e["name"])] = ["Saison-Event", e["rule"], f"Belohnung: {e['xp']} EP + {e['item']}"]
@@ -1821,11 +1840,12 @@ def _load(today: date) -> dict:
     loot += _safe(lambda: boss_loot(bosses, dungeons, book["entries"]), [])
     loot += _safe(lambda: event_loot(daily, events, book["entries"]), [])
     loot += _safe(lambda: climb_loot(climb_events, book["entries"]), [])
+    loot += _safe(lambda: dragon_loot(dragon_events, book["entries"]), [])
     loot += _safe(lambda: map_loot(world, start), [])
     loot += _safe(lambda: live_event_loot(live_events, book["entries"]), [])
     return {"runs": runs, "indoor": indoor, "workouts": workouts, "steps": steps, "sick": sick, "book": book,
             "protein": protein, "protein_target": target, "sleep": sleep, "buffs": buffs, "spec_hist": spec_hist,
-            "rides": rides, "zwift_days": zwift_days, "climb": climb, "dreams": dreams, "mount_hist": mount_hist, "mount_feed": mount_feed, "fed": fed,
+            "rides": rides, "zwift_days": zwift_days, "climb": climb, "dragon": dragon, "dreams": dreams, "mount_hist": mount_hist, "mount_feed": mount_feed, "fed": fed,
             "mods": mods, "talents": talents, "quest_weeks": weeks, "bosses": bosses, "dungeons": dungeons, "daily": daily, "events": events, "duels": duels, "tips": tips, "world": world,
             "entries": book["entries"], "start": start, "level": level, "drops": loot, "total": total,
             "stones": _safe(hero_keystone.results, [])}
@@ -1861,7 +1881,7 @@ def overview(today: date | None = None) -> dict:
     log_events += _safe(lambda: _class_events(book["daily"], runs, first, today, data["indoor"]), [])
     log_events += [{"date": e["date"], "kind": e["kind"], "text": e["label"] + f" (+{e['xp']:.0f} XP)",
                     "name": e["name"], "xp": round(e["xp"]), "tip": data["tips"].get((e["kind"], e["name"]))}
-                   for e in entries if e["kind"] in ("auftrag", "boss", "instanz", "event", "duell", "erkundung", "verlies", "abschnitt", "schrein", "schatz", "spontan", "gipfel")]
+                   for e in entries if e["kind"] in ("auftrag", "boss", "instanz", "event", "duell", "erkundung", "verlies", "abschnitt", "schrein", "schatz", "spontan", "gipfel", "drache")]
     log_events += [{"date": e["date"], "kind": "erfolg", "text": e["label"] + f" (+{e['xp']:.0f} XP)",
                     "name": e["name"], "xp": round(e["xp"])}
                    for e in entries if e["kind"] == "erfolg"]
@@ -1922,6 +1942,7 @@ def overview(today: date | None = None) -> dict:
         "bosses": [b for b in data["bosses"] if b["month"] == today.replace(day=1).isoformat()],
         "dungeons": data["dungeons"][::-1][:10],
         "climb": data["climb"],
+        "dragon": data.get("dragon"),
         "dreams": data["dreams"],
         "daily": {k: v for k, v in data["daily"].items() if k in ("today", "streak", "last7")} if data["daily"] else None,
         "event": next((e for e in data["events"] if e["month"] == today.replace(day=1).isoformat()), None),
