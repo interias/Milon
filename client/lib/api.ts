@@ -268,6 +268,9 @@ export type CalorieTarget = {
   maintenance: number; target: number; target_min: number; target_max: number; deficit: number; floored: boolean; fixed?: boolean; resting: number | null;
   active: number; active_today: number; active_avg: number; active_is_today: boolean; uncertainty: number | null;
   eaten: number; remaining: number; remaining_maintenance: number; last_entry: string | null;
+  base_target?: number; suggestion?: { kcal_per_day: number; target: number; label: string | null } | null;
+  week?: { start: string; end: string; budget: number; base: number; eaten_past: number; logged_days: number; avg_logged: number | null;
+    over: number; rest: number; days_left: number; raw_target: number; target: number; clamped: boolean; flex: number } | null;
   expenditure?: { expected: number; base: number; active: number; tef: number; balance: number; fat_g: number };
   protein: { target: number | null; eaten: number; remaining: number; fixed: boolean; meals: { meal: string; label: string; kcal: number; protein: number; entries: number }[] };
   rate: { pct_per_week: number; ci_pct: number; kg_per_week: number } | null; rate_label: string | null; rate_verdict: string | null; rate_certain: boolean | null;

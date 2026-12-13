@@ -27,6 +27,8 @@ def fake(monkeypatch):
     monkeypatch.setattr(ct.nutrition, "protein_target", lambda: 160)
     monkeypatch.setattr(ct, "_meals_today", lambda: [])
     monkeypatch.setattr(ct, "_goal_weight", lambda: None)
+    monkeypatch.setattr(ct, "_intake_this_week", lambda now: {})   # never read data/tracker.db
+    monkeypatch.setattr(ct.cut, "maintenance_days", lambda: [])
     return state
 
 
@@ -87,3 +89,40 @@ def test_expected_expenditure_and_balance(fake):
     assert x["tef"] == round(0.1 * r["target"])                      # 600 eaten < target: digest the target
     assert x["expected"] == round((2450 + 0.1 * r["target"]) / 10) * 10
     assert x["balance"] == round((600 - (2450 + 0.1 * r["target"])) / 10) * 10 and x["fat_g"] < 0
+
+
+MON, THU = date(2026, 12, 14), date(2026, 12, 17)
+
+
+def test_week_budget_spreads_an_overrun_over_the_rest_of_the_week():
+    w = ct.week_budget(THU, 2200, 2900, set(), {MON: 2500, date(2026, 12, 15): 2200, date(2026, 12, 16): 2200})
+    assert w["budget"] == 15400 and w["over"] == 300 and w["days_left"] == 4
+    assert w["target"] == pytest.approx(2125) and not w["clamped"]
+    assert w["avg_logged"] == 2300
+
+
+def test_week_budget_is_capped_and_missing_days_count_neutral():
+    w = ct.week_budget(THU, 2200, 2900, set(), {MON: 4000})   # Tue/Wed without entries count as 2200
+    assert w["logged_days"] == 1 and w["over"] == 1800
+    assert w["target"] == 1900 and w["clamped"]                 # 1.750 would be a crash day: capped at -300
+    first = ct.week_budget(MON, 2200, 2900, set(), {})
+    assert first["target"] == 2200 and first["days_left"] == 7
+
+
+def test_week_budget_counts_maintenance_days_with_maintenance():
+    w = ct.week_budget(MON, 2200, 2900, {date(2026, 12, 20)}, {})
+    assert w["budget"] == 6 * 2200 + 2900 and w["days_left"] == 6 and w["target"] == pytest.approx(2200)
+
+
+def test_today_uses_week_target_and_suggests_from_the_scale(fake, monkeypatch):
+    monkeypatch.setattr(settings, "calorie_target_kcal", 2200.0)
+    monkeypatch.setattr(ct, "_intake_this_week", lambda now: {})
+    monkeypatch.setattr(ct.cut, "maintenance_days", lambda: [])
+    r = ct.today(MON)
+    assert r["target"] == 2200 and r["week"]["budget"] == 15400 and r["suggestion"] is None
+    monkeypatch.setattr(ct, "_intake_this_week", lambda now: {MON: 2800})
+    r = ct.today(date(2026, 12, 15))
+    assert r["target"] == 2100 and r["base_target"] == 2200        # 600 over, spread over 6 days
+    monkeypatch.setattr(ct.weight_phase, "status", lambda now: {"phase": fake["phase"], "certain": True,
+                                                                "kcal_per_day": -150, "label": "eher zu langsam"})
+    assert ct.today(MON)["suggestion"] == {"kcal_per_day": -150, "target": 2050, "label": "eher zu langsam"}
