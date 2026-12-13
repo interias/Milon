@@ -6,7 +6,8 @@ Für ein Tempo r (% Körpergewicht/Woche, negativ = Abnahme) gilt also
 Erhalt = dieselbe Rechnung mit r = 0. Bewegung = bisher heute, mindestens das 14-Tage-Mittel — das Ziel
 wächst also an Tagen mit viel Training. Dynamisch wird es über das Modell selbst: nimmt das Gewicht
 langsamer ab als die Bilanz erwartet, senkt der Kalman-Filter den Grundverbrauch und damit das Ziel.
-Ziel-Tempo = Mitte des Korridors der aktuellen Phase (Cut Standard: 0,75 %/Woche)."""
+Ziel-Tempo = Mitte des Korridors der aktuellen Phase (Cut Standard: 0,75 %/Woche).
+Ein festes Ziel (`CALORIE_TARGET_KCAL` > 0) ersetzt die Rechnung; das Tempo wird dann daraus zurückgerechnet."""
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -24,6 +25,11 @@ def intake_for(rate_pct: float, base: float, active: float, weight: float) -> fl
     """Zufuhr (kcal), bei der das Modell das Tempo `rate_pct` (%/Woche) erwartet."""
     change = rate_pct / 100 * weight * expenditure.RHO / 7
     return (base + active + change) / (1 - expenditure.TEF)
+
+
+def rate_for(intake: float, base: float, active: float, weight: float) -> float:
+    """Umkehrung von `intake_for`: Tempo (%/Woche), das das Modell bei `intake` kcal erwartet."""
+    return (intake * (1 - expenditure.TEF) - base - active) / (weight * expenditure.RHO / 7) * 100
 
 
 def _r10(x: float) -> int:
@@ -71,7 +77,10 @@ def today(now: date | None = None) -> dict:
     active_now = t["active_kcal_today"] if is_today else 0
     active = max(active_now or 0, t["active_avg"])
     calc = lambda r: intake_for(r, parts["base"], active, weight)  # noqa: E731
-    target = calc(0.0 if maintenance_day else goal_rate)
+    fixed = settings.calorie_target_kcal > 0 and not maintenance_day
+    if fixed:
+        goal_rate = rate_for(settings.calorie_target_kcal, parts["base"], active, weight)
+    target = settings.calorie_target_kcal if fixed else calc(0.0 if maintenance_day else goal_rate)
     floor = parts.get("resting")
     floored = bool(floor and target < floor)
     if floored:
@@ -83,6 +92,7 @@ def today(now: date | None = None) -> dict:
     protein = food.get("protein") or 0
     band = (sorted((calc(hi), maintenance + cut.MAINTENANCE_SLACK)) if maintenance_day
             else sorted((calc(lo), calc(hi))))
+    band = [min(band[0], target), max(band[1], target)]
     return {
         "available": True,
         "date": now.isoformat(),
@@ -97,6 +107,7 @@ def today(now: date | None = None) -> dict:
         "target_max": _r10(band[1]),
         "deficit": _r10(maintenance - target),
         "floored": floored,
+        "fixed": fixed,
         "resting": floor,
         "active": round(active),
         "active_today": round(active_now or 0),
