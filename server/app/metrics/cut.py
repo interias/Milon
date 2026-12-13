@@ -28,6 +28,7 @@ FAT_KCAL = 7700.0
 STRENGTH_WARN_PCT = -2.5
 STEP_GOAL = 10_000
 MAINTENANCE_SLACK = 200   # kcal: Erhaltungstag darf bis Erhalt + 200 gehen
+KCAL_TOLERANCE = 0.05     # Kalorien-Serie: ±5 % um den Korridor zählen noch (User-Entscheid, Wochenschnitt zählt mehr)
 PROGNOSIS_MIN_PCT = 10    # Prognose nur bis 10 % (darunter sind Faustregeln + Forbes zu unsicher)
 
 
@@ -286,7 +287,8 @@ def cockpit(today: date | None = None) -> dict:
             kcal_state[d] = "pause"
         elif row and row.get("intake") is not None:
             low, high, _ = _corridor(row, lo, hi, False)
-            kcal_state[d] = "hit" if low <= row["intake"] <= high else "miss"
+            ok = low * (1 - KCAL_TOLERANCE) <= row["intake"] <= high * (1 + KCAL_TOLERANCE)
+            kcal_state[d] = "hit" if ok else "miss"
         if d < today and row and row.get("intake") is not None:
             deficit += row["expenditure_day"] - row["intake"]
             deficit_days += 1
@@ -323,7 +325,7 @@ def cockpit(today: date | None = None) -> dict:
         "composition": comp.get("current") and {k: comp["current"].get(k) for k in ("date", "bf_low", "bf_high")},
         "chains": {"protein": {"label": "Protein", "goal": f"≥ {round(protein_goal)} g", **_chain(days, prot_state, today)},
                    "steps": {"label": "Schritte", "goal": "≥ 10.000", **_chain(days, step_state, today)},
-                   "kcal": {"label": "Kalorien", "goal": "im Korridor", **_chain(days, kcal_state, today)},
+                   "kcal": {"label": "Kalorien", "goal": "im Korridor ±5 %", **_chain(days, kcal_state, today)},
                    "sleep": {"label": "Schlaf", "goal": "≥ 7 h", **_chain(days, sleep_state, today)}},
         "maintenance_days": upcoming, "maintenance_today": today in maint,
         "strength": strength_guard(start),

@@ -7,10 +7,12 @@ Erhalt = dieselbe Rechnung mit r = 0. Bewegung = bisher heute, mindestens das 14
 wächst also an Tagen mit viel Training. Dynamisch wird es über das Modell selbst: nimmt das Gewicht
 langsamer ab als die Bilanz erwartet, senkt der Kalman-Filter den Grundverbrauch und damit das Ziel.
 Ziel-Tempo = Mitte des Korridors der aktuellen Phase (Cut Standard: 0,75 %/Woche).
-Ein festes Ziel (`CALORIE_TARGET_KCAL` > 0) ersetzt die Rechnung; das Tempo wird dann daraus zurückgerechnet."""
+Ein festes Ziel (`CALORIE_TARGET_KCAL` > 0) ersetzt die Rechnung; das Tempo wird dann daraus zurückgerechnet.
+Wochenkasse (User-Entscheid 2026-12-13): 7 × Tagesziel je Woche Mo–So; das Ziel von heute = Rest der Kasse ÷ offene
+Tage, höchstens ±`WEEK_FLEX` um das Tagesziel. Zählt ist der Wochenschnitt, ein einzelner Tag darüber ist kein Problem."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -18,6 +20,7 @@ import pandas as pd
 from ..config import settings
 from . import body, composition, cut, expenditure, nutrition, weight_phase
 
+WEEK_FLEX = 300   # kcal: so weit darf das Tagesziel wegen der Wochenkasse vom Grundziel abweichen
 MEALS = (("breakfast", "Frühstück"), ("lunch", "Mittag"), ("dinner", "Abend"), ("snack", "Snack"))
 
 
@@ -30,6 +33,35 @@ def intake_for(rate_pct: float, base: float, active: float, weight: float) -> fl
 def rate_for(intake: float, base: float, active: float, weight: float) -> float:
     """Umkehrung von `intake_for`: Tempo (%/Woche), das das Modell bei `intake` kcal erwartet."""
     return (intake * (1 - expenditure.TEF) - base - active) / (weight * expenditure.RHO / 7) * 100
+
+
+def week_budget(now: date, base: float, maintenance: float, maint_days: set[date],
+                intake: dict[date, float]) -> dict:
+    """Wochenkasse Mo–So: Budget = Tagesziel je Tag (Erhaltungstag = Erhalt). Vergangene Tage ohne Einträge zählen
+    neutral mit ihrem Budget. Ziel heute = Rest ÷ offene normale Tage (heute eingeschlossen), gekappt auf ±WEEK_FLEX."""
+    start = now - timedelta(days=now.weekday())
+    days = [start + timedelta(days=i) for i in range(7)]
+    per_day = {d: maintenance if d in maint_days else base for d in days}
+    past = [d for d in days if d < now]
+    logged = [d for d in past if d in intake]
+    eaten_past = sum(intake.get(d, per_day[d]) for d in past)
+    budget = sum(per_day.values())
+    left = [d for d in days if d >= now and d not in maint_days]
+    rest = budget - eaten_past - sum(per_day[d] for d in days if d > now and d in maint_days)
+    raw = rest / len(left) if left else base
+    target = min(max(raw, base - WEEK_FLEX), base + WEEK_FLEX)
+    return {"start": start.isoformat(), "end": days[-1].isoformat(), "budget": _r10(budget), "base": _r10(base),
+            "eaten_past": _r10(eaten_past), "logged_days": len(logged),
+            "avg_logged": _r10(sum(intake[d] for d in logged) / len(logged)) if logged else None,
+            "over": _r10(eaten_past - sum(per_day[d] for d in past)), "rest": _r10(rest), "days_left": len(left),
+            "raw_target": _r10(raw), "target": target, "clamped": abs(raw - target) >= 5, "flex": WEEK_FLEX}
+
+
+def _intake_this_week(now: date) -> dict[date, float]:
+    start = pd.Timestamp(now - timedelta(days=now.weekday()))
+    df = nutrition._entries(8)
+    df = df[(df["day"] >= start) & (df["day"] < pd.Timestamp(now))]
+    return {d.date(): float(v) for d, v in df.groupby("day")["kcal"].sum().items()}
 
 
 def _r10(x: float) -> int:
@@ -86,6 +118,29 @@ def today(now: date | None = None) -> dict:
     if floored:
         target = floor
     maintenance = calc(0.0)
+    # Grundziel der Woche: festes Ziel bzw. Phasen-Mitte — auch an einem Erhaltungstag (dessen Budget = Erhalt).
+    base_target = target
+    if maintenance_day:
+        base_target = settings.calorie_target_kcal if settings.calorie_target_kcal > 0 else calc((lo + hi) / 2)
+        base_target = max(base_target, floor or 0)
+    week = None
+    try:
+        maint_days = {d for d in cut.maintenance_days() if d >= now - timedelta(days=6)} if phase and phase["kind"] == "cut" else set()
+    except Exception:  # noqa: BLE001 -- fehlende Tabelle (alte DB)
+        maint_days = set()
+    try:
+        week = week_budget(now, base_target, maintenance, maint_days, _intake_this_week(now))
+    except Exception:  # noqa: BLE001 -- ohne Tagebuch bleibt es beim Tagesziel
+        week = None
+    if week and not maintenance_day:
+        target = week["target"]
+        if floor and target < floor:
+            target, floored = floor, True
+    # Waage gegen Ziel: nur bei sicherem Urteil außerhalb des Korridors ein Vorschlag fürs feste Ziel (keine Automatik).
+    suggestion = None
+    if fixed and st.get("certain") and st.get("kcal_per_day"):
+        suggestion = {"kcal_per_day": st["kcal_per_day"], "target": _r10(settings.calorie_target_kcal + st["kcal_per_day"]),
+                      "label": st.get("label")}
     food = nutrition.today()
     eaten = food.get("kcal") or 0
     protein_goal = nutrition.protein_target()
@@ -112,6 +167,9 @@ def today(now: date | None = None) -> dict:
         "deficit": _r10(maintenance - target),
         "floored": floored,
         "fixed": fixed,
+        "base_target": _r10(base_target),
+        "week": week and {**week, "target": _r10(week["target"])},
+        "suggestion": suggestion,
         "resting": floor,
         "active": round(active),
         "active_today": round(active_now or 0),

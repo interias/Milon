@@ -69,6 +69,26 @@ export function TodayKcal({ first = false }: { first?: boolean }) {
         <span>Strich = Ziel · Erhalt {de0(d.maintenance)} · Defizit {de0(d.deficit)} kcal{d.uncertainty ? ` · ± ${de0(d.uncertainty)}` : ""}</span>
       </div>
 
+      {d.week && !d.maintenance_day && (() => {
+        const w = d.week;
+        const over = w.over > 0;
+        return (
+          <div className="mt-3 border-t border-line pt-3 text-xs">
+            <p><span className="font-semibold">Wochenkasse {dm(w.start)}–{dm(w.end)}:</span>{" "}
+              {de0(w.budget)} kcal ({de0(w.base)}/Tag){w.logged_days > 0 && <> · bisher Ø <strong>{de0(w.avg_logged ?? 0)}</strong> an {w.logged_days} {w.logged_days === 1 ? "Tag" : "Tagen"}</>}
+              {w.logged_days > 0 && <> · <span className={over ? "text-bad" : "text-accent"}>{over ? "+" : "−"}{de0(Math.abs(w.over))} kcal {over ? "drüber" : "Luft"}</span></>}</p>
+            <p className="mt-0.5 text-muted">Heute {de0(d.target)} = Rest {de0(w.rest)} ÷ {w.days_left} {w.days_left === 1 ? "Tag" : "Tage"}, Puffer ± {de0(w.flex)} um {de0(w.base)}.
+              {w.clamped && <> Rein rechnerisch wären es {de0(w.raw_target)} — der Rest verteilt sich nicht ganz, das zeigt der Wochenschnitt.</>}</p>
+          </div>
+        );
+      })()}
+
+      {d.suggestion && (
+        <p className="mt-2 rounded-md bg-warn/15 px-2 py-1 text-xs">
+          Waage: {d.suggestion.label}. Vorschlag: festes Ziel auf <strong>{de0(d.suggestion.target)} kcal</strong> ({d.suggestion.kcal_per_day > 0 ? "+" : "−"}{de0(Math.abs(d.suggestion.kcal_per_day))}/Tag) — <Link href="/einstellungen" className="font-semibold text-accent">in den Einstellungen ändern</Link>.
+        </p>
+      )}
+
       {d.expenditure && (() => {
         const x = d.expenditure;
         const minus = x.balance < 0;
