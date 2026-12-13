@@ -4,9 +4,10 @@ Tagesart (User trainiert täglich, Uhrzeit wechselt, Gym und Lauf werden getausc
 Wochenende > was tatsächlich trainiert wurde (Gym-Workout → gym, sonst Lauf/Zwift → lauf) > Gym-Tag laut Wochenplan
 (`week_plan.gym_program`) > lauf. „ruhe“ nur per eigener Wahl. Die Vorlagen sind Standard aus dem Code; eigene Fassungen liegen
 in `day_plan_templates` (ganzer Ablauf je Tagesart als JSON).
-Abgleich (nur Uhr- und Trainingsdaten, nichts zum Abhaken): Licht aus bis 21:15 (Plan 20:45), liegen bis ~5:00,
-Schlaf ≥ 7,5 h, Morgenrunde ≥ 30 min Gehen 7:40–9:45 (Move IQ erkennt Gehen erst ab ~10 min), Training zu jeder
-Uhrzeit (12:00 ist nur der geplante Platz), an Ruhetagen Mittagsbewegung, 10.000 Schritte.
+Abgleich (nur Uhr- und Trainingsdaten, nichts zum Abhaken; User-Entscheid: Uhrzeiten sind Vorgaben, kein Ziel):
+Schlaf ≥ 7 h (7,5 h besser), Spaziergang = ein Gehen ≥ 30 min zu beliebiger Uhrzeit (Move IQ erkennt Gehen erst ab
+~10 min), Training zu jeder Uhrzeit, an Ruhetagen Mittagsbewegung, 10.000 Schritte. Licht aus und Aufwachen stehen
+nur im Plan.
 """
 from __future__ import annotations
 
@@ -24,8 +25,8 @@ TYPES = {"gym": "Werktag mit Gym", "lauf": "Werktag mit Lauf/Rad", "ruhe": "Werk
 SESSION_LABEL = {"gym": "Gym", "arme": "Arme", "lauf": "Lauf", "rad": "Rad"}
 LIGHTS_OUT = time(20, 45)
 LIGHTS_OUT_LATEST = time(21, 15)
+SLEEP_MIN = 420
 SLEEP_GOAL_MIN = 450
-WALK_WINDOW = (time(7, 40), time(9, 45))
 WALK_MIN = 30
 TRAINING_WINDOW = (time(11, 30), time(14, 0))
 
@@ -266,21 +267,20 @@ def checks(day: date, kind: str, now: datetime | None = None) -> list[dict]:
     now = now or _now()
     out: list[dict] = []
     night = _sleep(day)
-    if night:
-        out.append({"key": "wake", "label": "Liegen bis ~5:00", "state": "hit" if night["end"].time() >= time(4, 50) else "miss",
-                    "detail": f"wach um {night['end']:%H:%M}"})
-        if night["asleep"] is not None:
-            out.append({"key": "sleep", "label": "Schlaf ≥ 7,5 h", "state": "hit" if night["asleep"] >= SLEEP_GOAL_MIN else "miss",
-                        "detail": f"{night['asleep'] / 60:.1f} h".replace(".", ",")})
+    day_over = now.date() > day
+    if night and night["asleep"] is not None:
+        hours = f"{night['asleep'] / 60:.1f} h".replace(".", ",")
+        better = "7,5 h geschafft" if night["asleep"] >= SLEEP_GOAL_MIN else "7,5 h wären besser"
+        out.append({"key": "sleep", "label": "Schlaf ≥ 7 h", "state": "hit" if night["asleep"] >= SLEEP_MIN else "miss",
+                    "detail": f"{hours} · {better}"})
     walks = [(s, e) for k, s, e in _moveiq(day) if k == "walking"]
-    lo, hi = (datetime.combine(day, t) for t in WALK_WINDOW)
-    walk_min = sum(max(0.0, (min(e, hi) - max(s, lo)).total_seconds() / 60) for s, e in walks)
-    morning_done = now >= hi
-    out.append({"key": "walk", "label": "Morgenrunde", "detail": f"{walk_min:.0f} min Gehen erkannt",
-                "state": "hit" if walk_min >= WALK_MIN else ("miss" if morning_done else "open")})
+    walk = max(walks, key=lambda w: w[1] - w[0], default=None)
+    walk_min = (walk[1] - walk[0]).total_seconds() / 60 if walk else 0.0
+    out.append({"key": "walk", "label": "Spaziergang ≥ 30 min",
+                "detail": f"{walk_min:.0f} min ab {walk[0]:%H:%M}" if walk else "",
+                "state": "hit" if walk_min >= WALK_MIN else ("miss" if day_over else "open")})
     sessions = _sessions(day)
     t_lo, t_hi = (datetime.combine(day, t) for t in TRAINING_WINDOW)
-    day_over = now.date() > day
     if kind != "ruhe":
         detail = ", ".join(f"{SESSION_LABEL[k]} {t:%H:%M}" for k, t in sessions)
         out.append({"key": "training", "label": "Training", "detail": detail,
@@ -293,7 +293,6 @@ def checks(day: date, kind: str, now: datetime | None = None) -> list[dict]:
     steps = _steps(day)
     out.append({"key": "steps", "label": "10.000 Schritte", "detail": f"{steps:,}".replace(",", ".") if steps else "",
                 "state": "hit" if (steps or 0) >= 10_000 else ("miss" if day_over else "open")})
-    out.append({"key": "lights", **lights_out(day, now)})
     return out
 
 

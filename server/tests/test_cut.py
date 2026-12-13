@@ -24,7 +24,7 @@ def _patch(monkeypatch, *, rows=None, protein=None, steps=None, sick=(), strengt
     monkeypatch.setattr(cut, "_last_waist", lambda: None)
     monkeypatch.setattr(cut, "_last_photo", lambda: None)
     monkeypatch.setattr(cut, "_checkins", lambda: [])
-    monkeypatch.setattr(cut, "_lights_states", lambda days: {})
+    monkeypatch.setattr(cut, "_sleep_states", lambda days: {})
     from app.metrics import composition, nutrition
     monkeypatch.setattr(nutrition, "protein_target", lambda: 160)
     monkeypatch.setattr(composition, "estimate", lambda: {"available": True, "current": {"date": "2026-11-30", "bf_low": 15.0, "bf_high": 20.0},

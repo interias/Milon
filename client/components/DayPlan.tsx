@@ -120,7 +120,7 @@ export function TodayPlan({ onPage = false }: { onPage?: boolean }) {
   return <Card className="mb-4 min-w-0">
     <CardTitle title={<>Tagesplan · {plan.kind_label}</>} sub={<>
       <p>{plan.reason}. Die Tagesart folgt dem, was du wirklich trainierst — Gym und Lauf/Rad dürfen tauschen, die Uhrzeit ist frei.</p>
-      <p className="mt-1">Die Zielbalance nutzt nur Uhr- und Trainingsdaten: Schlaf (Garmin), Gehen und Laufen (Move IQ, erst ab ~10 min), Training (Hevy, Läufe, Zwift), Schritte. Licht aus zählt bis 21:15 (Plan 20:45); eine Nacht ohne Schlafdaten zählt nicht.</p>
+      <p className="mt-1">Die Uhrzeiten im Plan sind Vorgaben. Die Zielbalance zählt nur, ob es passiert ist: Schlaf ≥ 7 h (7,5 h besser), ein Spaziergang ≥ 30 min (Move IQ, erst ab ~10 min), Training (Hevy, Läufe, Zwift) und 10.000 Schritte — egal zu welcher Uhrzeit. Eine Nacht ohne Schlafdaten zählt nicht.</p>
     </>} />
     {plan.kind !== "wochenende" && <div className="-mt-1 mb-3 flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Tagesart heute">
       {WEEKDAY_KINDS.map((k) => <button key={k} type="button" disabled={busy} aria-pressed={plan.kind === k} onClick={() => void pick(k)}
@@ -144,8 +144,8 @@ export function TodayPlan({ onPage = false }: { onPage?: boolean }) {
   </Card>;
 }
 
-const HISTORY_KEYS: [string, string][] = [["wake", "Bis 5"], ["sleep", "7,5 h"], ["walk", "Runde"], ["training", "Training"],
-  ["midday", "Mittag"], ["steps", "10k"], ["lights", "Licht"]];
+const HISTORY_KEYS: [string, string][] = [["sleep", "7 h"], ["walk", "Spazieren"], ["training", "Training"],
+  ["midday", "Mittag"], ["steps", "10k"]];
 
 export function DayPlanHistory() {
   const [rows, setRows] = useState<DayPlanDay[] | null>(null);
