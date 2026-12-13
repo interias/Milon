@@ -23,6 +23,9 @@ class CheckInInput(BaseModel):
     session_external_id: str | None = Field(default=None, max_length=200)
     # Omitted = keep the stored value, so energy-only clients never clear a sick day.
     sick: StrictBool | None = None
+    # Rückblick auf diesen Tag (gefragt am nächsten Morgen); weggelassen = gespeicherten Wert behalten.
+    hunger: StrictInt | None = Field(default=None, ge=1, le=5)
+    extra_food: StrictInt | None = Field(default=None, ge=0, le=2)
 
     @field_validator("note", "session_external_id")
     @classmethod
@@ -34,8 +37,8 @@ class CheckInInput(BaseModel):
         if (self.session_kind is None) != (self.session_external_id is None):
             raise ValueError("Trainingsart und Trainings-ID müssen gemeinsam angegeben werden.")
         if (self.energy is None and self.training_effort is None and self.note is None
-                and self.session_kind is None and not self.sick):
-            raise ValueError("Mindestens Energie, Trainingsanstrengung, Krankheit, eine Notiz oder ein Training angeben.")
+                and self.session_kind is None and not self.sick and self.hunger is None and self.extra_food is None):
+            raise ValueError("Mindestens Energie, Trainingsanstrengung, Krankheit, Hunger, eine Notiz oder ein Training angeben.")
         return self
 
 
@@ -89,7 +92,8 @@ def save_sick_range(body: SickRangeInput) -> dict:
             entry.sick = True if body.sick else None
             entry.updated_at = now
             empty = (entry.energy is None and entry.training_effort is None and entry.note is None
-                     and entry.session_kind is None and not entry.sick)
+                     and entry.session_kind is None and not entry.sick
+                     and entry.hunger is None and entry.extra_food is None)
             session.delete(entry) if empty else session.add(entry)
         session.commit()
     return {"start": body.start.isoformat(), "end": body.end.isoformat(), "sick": body.sick, "days": len(days)}
@@ -115,8 +119,9 @@ def save_checkin(day: date, body: CheckInInput) -> dict:
                 session, day, body.session_kind, body.session_external_id):
             raise HTTPException(status_code=422, detail="Das ausgewählte Training gehört nicht zu diesem Tag oder ist nicht verfügbar.")
         values = body.model_dump()
-        if "sick" not in body.model_fields_set:
-            values["sick"] = entry.sick if entry is not None else None
+        for keep in ("sick", "hunger", "extra_food"):
+            if keep not in body.model_fields_set:
+                values[keep] = getattr(entry, keep) if entry is not None else None
         if entry is None:
             entry = checkins.CheckIn(day=day, updated_at=datetime.now(timezone.utc), **values)
         else:

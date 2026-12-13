@@ -159,3 +159,15 @@ def test_sick_range_marks_preserves_and_clears(checkin_client):
 def test_sick_range_validation(checkin_client, body):
     assert checkin_client.put("/checkins/sick", json=body).status_code == 422
     assert checkin_client.put("/checkins/sick", json={"start": "2026-10-03", "end": "2026-10-04", "sick": False}).status_code == 200
+
+
+def test_hunger_lookback_survives_energy_updates(checkin_client):
+    client = checkin_client
+    saved = client.put("/checkins/2026-10-03", json={"hunger": 4, "extra_food": 1}).json()
+    assert saved["hunger"] == 4 and saved["extra_food"] == 1
+    again = client.put("/checkins/2026-10-03", json={"energy": 3}).json()
+    assert again["hunger"] == 4 and again["extra_food"] == 1 and again["energy"] == 3
+    assert client.put("/checkins/2026-10-03", json={"hunger": 6}).status_code == 422
+    assert client.put("/checkins/2026-10-03", json={"extra_food": 3}).status_code == 422
+    summary = client.get("/checkins").json()["summary"]
+    assert summary["hunger_avg"] == 4.0 and summary["extra_food_days"] == 1

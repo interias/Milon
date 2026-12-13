@@ -43,6 +43,7 @@ export function TodayKcal({ first = false }: { first?: boolean }) {
       {phase ? (
         <p className="mb-3 text-xs text-muted">
           <span className="rounded-full bg-accent/10 px-2 py-0.5 font-semibold text-accent">{phase.name} · Tag {phase.day}</span>{" "}
+          {d.maintenance_day && <><span className="rounded-full bg-warn/15 px-2 py-0.5 font-semibold">Erhaltungstag</span>{" "}</>}
           Ziel {de(d.goal_rate_pct, 2)} %/Woche ≈ {de(d.goal_kg_per_week, 2)} kg
         </p>
       ) : (

@@ -71,7 +71,7 @@ export default function Koerper() {
       </div>
     </Card>
     <BodyProgress revision={measurementsRevision} />
-    <div className="mb-5"><BodyCircumferences onChange={() => setMeasurementsRevision(value => value + 1)} /></div>
+    <div id="umfaenge" className="mb-5 scroll-mt-20"><BodyCircumferences onChange={() => setMeasurementsRevision(value => value + 1)} /></div>
     <BodyComposition revision={measurementsRevision} />
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
       <button className="py-2 text-accent underline underline-offset-4" onClick={() => setDetails(true)}>Weitere Körperanalysen</button>

@@ -36,6 +36,7 @@ def init_db() -> None:
     from .metrics import strength_plan  # noqa: F401 -- per-exercise rep rules of the strength plan
     from .metrics import strength_log  # noqa: F401 -- workouts logged in Milon, own templates, Hevy exercise catalog
     from .metrics import weight_phase  # noqa: F401 -- cut/maintain/bulk phases with a rate corridor
+    from .metrics import cut  # noqa: F401 -- planned maintenance days during a cut
     from . import walkpad  # noqa: F401 -- walking pad sessions from the host recorder
     from . import scale  # noqa: F401 -- body scale readings over Web Bluetooth (raw resistances)
 
@@ -110,6 +111,9 @@ def _run_migrations() -> None:
         checkin_cols = cols("checkins")
         if checkin_cols and "sick" not in checkin_cols:
             con.exec_driver_sql("ALTER TABLE checkins ADD COLUMN sick BOOLEAN")
+        for col in ("hunger", "extra_food"):
+            if checkin_cols and col not in checkin_cols:
+                con.exec_driver_sql(f"ALTER TABLE checkins ADD COLUMN {col} INTEGER")
         indoor_cols = cols("garmin_indoor_rides")
         if indoor_cols and "track_json" not in indoor_cols:
             con.exec_driver_sql("ALTER TABLE garmin_indoor_rides ADD COLUMN track_json TEXT NOT NULL DEFAULT '{}'")

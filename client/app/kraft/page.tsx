@@ -14,6 +14,7 @@ import { TrainingEntry } from "@/components/TrainingEntry";
 import { RULES_EVENT, ruleChip } from "@/components/StrengthRule";
 import { de, dm } from "@/lib/format";
 import { Info } from "@/components/Info";
+import { StrengthGuard } from "@/components/CutCockpit";
 
 const MUSCLE_ICON: Record<string, string> = {
   Beine: "beine", Brust: "brust", Rücken: "ruecken", Schultern: "schultern",
@@ -90,6 +91,7 @@ export default function Kraft() {
 
   return <>
     <PageTitle title="Kraft" sub="Stärkeentwicklung & Training" />
+    <StrengthGuard />
     <div className="mb-4"><TrainingEntry /></div>
     <div className="mb-4"><EgymCard /></div>
     <Card>
