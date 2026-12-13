@@ -17,6 +17,7 @@ SOURCE = "garmin_direct"
 PACKAGE = "com.garmin.android.apps.connectmobile"
 # 2: unmeasurable sleep (-1) counts as known time; older rows are re-read from raw_json once (apply_daily)
 PARSER_VERSION = 2
+TODAY_EVERY = timedelta(minutes=10)  # light refresh of today's summary between hourly polls
 METHODS = {"summary": "get_user_summary", "sleep": "get_sleep_data", "hrv": "get_hrv_data",
            "vo2": "get_max_metrics", "readiness": "get_training_readiness"}
 
@@ -214,10 +215,22 @@ def sync_daily(api, full: bool = False, *, force: bool = False, now: datetime | 
     start = cutoff if full else max(cutoff, today - timedelta(days=89))
     with Session(engine) as session:
         cursor = session.get(GarminDailySync, "daily")
+        methods, mode = METHODS, "full" if full else "incremental"
         if not full and not force and cursor and stamp - cursor.attempted_at < timedelta(hours=1):
-            return {"mode": "throttled", "days": 0, "requests": 0, "errors": 0}
-        days, retries = [], 0
-        for offset in range(max(0, (today - start).days + 1)):
+            # Between hourly polls only today's summary (steps for the overview), at most every TODAY_EVERY.
+            light = session.get(GarminDailySync, "today")
+            last = max(cursor.attempted_at, light.attempted_at) if light else cursor.attempted_at
+            if not _eligible(today) or stamp - last < TODAY_EVERY:
+                return {"mode": "throttled", "days": 0, "requests": 0, "errors": 0}
+            session.add(GarminDailySync(key="today", attempted_at=stamp) if light is None else light)
+            if light:
+                light.attempted_at = stamp
+            session.commit()
+            methods, mode = {"summary": METHODS["summary"]}, "today"
+            days, retries = [today], 0
+        else:
+            days, retries = [], 0
+        for offset in range(max(0, (today - start).days + 1)) if mode != "today" else ():
             day = start + timedelta(days=offset)
             previous = session.get(GarminDaily, day)
             failed = previous is not None and any(status.get("status") == "error" for status in json.loads(previous.status_json).values())
@@ -228,17 +241,18 @@ def sync_daily(api, full: bool = False, *, force: bool = False, now: datetime | 
                     retries += 1
         if not days:
             return {"mode": "no_days", "days": 0, "requests": 0, "errors": 0}
-        session.add(GarminDailySync(key="daily", attempted_at=stamp) if cursor is None else cursor)
-        if cursor:
-            cursor.attempted_at = stamp
-        session.commit()
-    result = {"mode": "full" if full else "incremental", "days": 0, "requests": 0, "errors": 0,
+        if mode != "today":
+            session.add(GarminDailySync(key="daily", attempted_at=stamp) if cursor is None else cursor)
+            if cursor:
+                cursor.attempted_at = stamp
+            session.commit()
+    result = {"mode": mode, "days": 0, "requests": 0, "errors": 0,
               "available": 0, "empty": 0, "unsupported": 0}
     for day in days:
         with Session(engine) as session:
             row = session.get(GarminDaily, day) or GarminDaily(day=day)
             normalized, raw, statuses = (json.loads(row.normalized_json), json.loads(row.raw_json), json.loads(row.status_json))
-            for category, method_name in METHODS.items():
+            for category, method_name in methods.items():
                 status = statuses.get(category, {})
                 status["attempted_at"] = now.isoformat()
                 method = getattr(api, method_name, None)

@@ -128,11 +128,25 @@ def test_poll_is_hourly_and_recent_three_days_are_revisited(db):
     api = FakeGarmin()
     daily.sync_daily(api, now=NOW)
     api.calls.clear()
-    assert daily.sync_daily(api, now=NOW + timedelta(minutes=59))["mode"] == "throttled"
+    assert daily.sync_daily(api, now=NOW + timedelta(minutes=5))["mode"] == "throttled"
     assert api.calls == []
     result = daily.sync_daily(api, now=NOW + timedelta(days=4))
     assert result["days"] == 4  # Three recent days plus the previously unseen fourth day.
     assert len({day for _, day in api.calls}) == 4
+
+
+def test_between_hourly_polls_only_todays_steps_are_refreshed(db):
+    api = FakeGarmin()
+    daily.sync_daily(api, now=NOW)
+    api.calls.clear()
+    api.steps = 8123
+    result = daily.sync_daily(api, now=NOW + timedelta(minutes=15))
+    assert result["mode"] == "today" and api.calls == [("summary", DAY.isoformat())]
+    with Session(db) as session:
+        assert session.get(StepsDaily, DAY).steps == 8123
+    api.calls.clear()
+    assert daily.sync_daily(api, now=NOW + timedelta(minutes=20))["mode"] == "throttled"   # < 10 min after the last
+    assert api.calls == []
 
 
 def test_initial_backfill_is_bounded_and_explicit_full_uses_cutoff(db, monkeypatch):

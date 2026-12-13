@@ -227,6 +227,10 @@ export type BodyComposition = {
   current?: CompositionPoint; first?: CompositionPoint; height_cm?: number;
   whtr_delta?: number; waist_delta?: number; photo_offset?: number;
 };
+export type StepsToday = {
+  date: string; steps: number; goal: number; remaining: number; reached: boolean; fetched_at: string | null;
+  yesterday: number | null; avg7: number | null; goal_days7: number; days7: number; streak: number;
+};
 export type CalorieTarget = {
   available: boolean; reason?: string; date: string;
   phase: { name: string; kind: string; start: string; day: number; rate_min_pct: number; rate_max_pct: number } | null;
@@ -813,6 +817,7 @@ export const api = {
   // Ernährung
   nutritionSummary: () => get<NutritionSummary>("/metrics/nutrition/summary"),
   nutritionProtein: (days = 30) => get<ProteinPoint[]>(`/metrics/nutrition/protein?days=${days}`),
+  stepsToday: () => get<StepsToday>("/metrics/health/steps-today"),
   nutritionTarget: () => get<CalorieTarget>("/metrics/nutrition/target"),
   nutritionToday: () => get<NutritionToday>("/metrics/nutrition/today"),
   nutritionMacro: (macro: "protein" | "carb" | "fat", days = 30) => get<MacroPoint[]>(`/metrics/nutrition/macro?macro=${macro}&days=${days}`),
