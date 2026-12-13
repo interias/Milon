@@ -213,6 +213,11 @@ def health_steps(days: int = 30) -> list[dict]:
     return health.steps_trend(days)
 
 
+@router.get("/health/steps-today")
+def health_steps_today() -> dict:
+    return health.steps_today()
+
+
 @router.get("/health/steps-weekly")
 def health_steps_weekly(weeks: int = 12) -> list[dict]:
     return health.steps_weekly(weeks)

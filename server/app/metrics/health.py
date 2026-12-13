@@ -27,6 +27,7 @@ def _read(sql: str, **kw) -> pd.DataFrame:
 
 
 # ---------------- Schritte ----------------
+STEP_GOAL = 10_000
 def _steps() -> pd.DataFrame:
     from .. import walkpad
 
@@ -50,6 +51,38 @@ def steps_trend(days: int = 30) -> list[dict]:
          "avg7": int(round(a)) if pd.notna(a) else None, "days7": int(n)}
         for d, v, a, n in zip(s.index, s.to_numpy(), avg.to_numpy(), counts.to_numpy()) if d >= cutoff
     ]
+
+
+def _steps_fetched_at(day: date) -> str | None:
+    """Wann Milon die Schritte von `day` zuletzt bei Garmin abgeholt hat (lokale HH:MM)."""
+    import json
+    try:
+        df = _read("SELECT normalized_json FROM garmin_daily WHERE day = :d", params={"d": day.isoformat()})
+    except Exception:  # noqa: BLE001 -- fehlende Tabelle (alte DB/Tests)
+        return None
+    if df.empty:
+        return None
+    stamp = json.loads(df.iloc[0, 0]).get("summary", {}).get("_observed_at", {}).get("steps")
+    return datetime.fromisoformat(stamp).astimezone(ZoneInfo(settings.timezone)).strftime("%H:%M") if stamp else None
+
+
+def steps_today(today: date | None = None, goal: int = STEP_GOAL) -> dict:
+    """Schritte heute gegen das Tagesziel + Rückblick: Ø und Zieltage der 7 Tage davor, Serie ab gestern."""
+    today = today or datetime.now(ZoneInfo(settings.timezone)).date()
+    df = _steps()
+    s = df.set_index("day")["steps"] if not df.empty else pd.Series(dtype=float)
+    by_day = {d.date(): int(v) for d, v in s.items() if pd.notna(v)}
+    steps = by_day.get(today, 0)
+    prev = [by_day.get(today - timedelta(days=i)) for i in range(1, 8)]
+    known = [v for v in prev if v is not None]
+    streak, day = 0, today - timedelta(days=1)
+    while by_day.get(day, 0) >= goal:
+        streak, day = streak + 1, day - timedelta(days=1)
+    return {"date": today.isoformat(), "steps": steps, "goal": goal, "remaining": max(0, goal - steps),
+            "reached": steps >= goal, "fetched_at": _steps_fetched_at(today),
+            "yesterday": prev[0], "avg7": round(sum(known) / len(known)) if known else None,
+            "goal_days7": sum(v >= goal for v in known), "days7": len(known),
+            "streak": streak + (1 if steps >= goal else 0)}
 
 
 def steps_weekly(weeks: int = 12) -> list[dict]:

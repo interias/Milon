@@ -11,6 +11,7 @@ import { CheckIn, CHECKINS_CHANGED } from "@/components/CheckIn";
 import { HeroWidget } from "@/components/HeroWidget";
 import { WeatherCard } from "@/components/WeatherCard";
 import { TodayKcal } from "@/components/TodayKcal";
+import { TodaySteps } from "@/components/TodaySteps";
 import { WeekLine } from "@/components/WeekPlan";
 import { DayBadgeCard } from "@/components/DayBadge";
 import { DailyWeighCard } from "@/components/ScaleWeigh";
@@ -146,7 +147,7 @@ export default function Overview() {
       <CheckIn hideWhenDone className="" />
     </div>
     <div className="grid gap-4 xl:grid-cols-3">
-      <div className="min-w-0 xl:col-span-2"><TodayKcal first /><WeatherCard /></div>
+      <div className="min-w-0 xl:col-span-2"><TodayKcal first /><TodaySteps /><WeatherCard /></div>
       <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:flex xl:flex-col">
         <KpiTile title="Aktivität" subtitle={kcal?.today ? "Aktive Kalorien heute" : "Aktive Kalorien"} href="/gesundheit"
           value={kcalDay ? de0(kcalDay.total) : null} unit="kcal"
