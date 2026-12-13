@@ -25,8 +25,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "garmin-fit-sdk>=21.0"]
+dev = ["pytest>=8.0", "pytest-xdist>=3.6", "garmin-fit-sdk>=21.0"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+# 8 parallel workers: fastest on the dev PC (24 cores start slower than they save); -n 0 = serial
+addopts = "-n 8"

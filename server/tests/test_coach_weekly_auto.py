@@ -113,8 +113,9 @@ def boom(*args, **kwargs):
 
 
 def test_week_lines_survive_missing_metrics(monkeypatch):
-    from app.metrics import activity, running
-    for module, name in ((activity, "weekly_review"), (running, "pace_at_hr")):   # nie gegen data/tracker.db
+    from app.metrics import activity, cycling, endurance, running, week_plan
+    for module, name in ((activity, "weekly_review"), (running, "pace_at_hr"),   # nie gegen data/tracker.db
+                         (endurance, "fitness"), (cycling, "rides"), (cycling, "summary"), (week_plan, "compact")):
         monkeypatch.setattr(module, name, boom)
     monkeypatch.setattr(weekly_auto, "_nutrition_line", boom)
     assert weekly_auto._week_lines(date(2026, 10, 12), date(2026, 10, 18)) == [
