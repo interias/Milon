@@ -174,10 +174,10 @@ def _no_real_waists(monkeypatch):
 
 @pytest.fixture(scope="session")
 def _phase_engine(tmp_path_factory):
-    from app.metrics import weight_phase
+    from app.metrics import cut, weight_phase
     engine = create_engine(f"sqlite:///{tmp_path_factory.mktemp('phases') / 'phases.db'}",
                            connect_args={"check_same_thread": False})
-    SQLModel.metadata.create_all(engine, tables=[weight_phase.WeightPhase.__table__])
+    SQLModel.metadata.create_all(engine, tables=[weight_phase.WeightPhase.__table__, cut.MaintenanceDay.__table__])
     yield engine
     engine.dispose()
 
@@ -187,7 +187,9 @@ def _no_real_weight_phase_db(monkeypatch, _phase_engine):
     """body.weight_trend liest Gewichtsphasen; Tests nie aus data/tracker.db. Eine DB für alle Tests,
     vor jedem Test geleert (eine neue Datei je Test kostete spürbar Zeit)."""
     from sqlalchemy import delete
-    from app.metrics import weight_phase
+    from app.metrics import cut, weight_phase
     with _phase_engine.begin() as con:
         con.execute(delete(weight_phase.WeightPhase.__table__))
+        con.execute(delete(cut.MaintenanceDay.__table__))
     monkeypatch.setattr(weight_phase, "engine", _phase_engine)
+    monkeypatch.setattr(cut, "engine", _phase_engine)  # Erhaltungstage (Kalorienziel liest sie)

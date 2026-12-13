@@ -22,6 +22,8 @@ class CheckIn(SQLModel, table=True):
     session_kind: str | None = None
     session_external_id: str | None = None
     sick: bool | None = None
+    hunger: int | None = None        # Rückblick auf diesen Tag: 1 kaum … 5 stark
+    extra_food: int | None = None    # 0 nein, 1 etwas, 2 viel mehr als geplant gegessen
     updated_at: datetime
 
 
@@ -58,6 +60,9 @@ def summary(days: int = 30, today: date | None = None) -> dict:
         "training_effort_avg": round(sum(efforts) / len(efforts), 1) if efforts else None,
         "training_effort_days": len(efforts),
         "sick_days": sum(bool(entry.get("sick")) for entry in entries),
+        "hunger_avg": (round(sum(h) / len(h), 1) if (h := [e["hunger"] for e in entries if e.get("hunger") is not None])
+                       else None),
+        "extra_food_days": sum((entry.get("extra_food") or 0) > 0 for entry in entries),
         "linked_sessions": sum(entry["session_external_id"] is not None for entry in entries),
         "last_day": entries[0]["day"] if entries else None, "latest": entries[:5],
         "caveat": "Freiwillige Selbstauskunft (1–5). Fehlende Tage sind unbekannt; Auswahl kann verzerrt sein.",

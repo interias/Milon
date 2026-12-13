@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from ..config import settings
-from . import body, composition, expenditure, nutrition, weight_phase
+from . import body, composition, cut, expenditure, nutrition, weight_phase
 
 MEALS = (("breakfast", "Frühstück"), ("lunch", "Mittag"), ("dinner", "Abend"), ("snack", "Snack"))
 
@@ -64,12 +64,14 @@ def today(now: date | None = None) -> dict:
     phase = st.get("phase")
     lo, hi = (phase["rate_min_pct"], phase["rate_max_pct"]) if phase else (0.0, 0.0)
     goal_rate = (lo + hi) / 2
+    # Geplanter Erhaltungstag im Cut: Ziel = Erhalt, Korridor vom sanften Cut-Ende bis Erhalt + Puffer.
+    maintenance_day = bool(phase and phase["kind"] == "cut" and cut.is_maintenance(now))
     parts, weight = t["parts"], t["weight_trend"]
     is_today = t["today"] == now.isoformat()
     active_now = t["active_kcal_today"] if is_today else 0
     active = max(active_now or 0, t["active_avg"])
     calc = lambda r: intake_for(r, parts["base"], active, weight)  # noqa: E731
-    target = calc(goal_rate)
+    target = calc(0.0 if maintenance_day else goal_rate)
     floor = parts.get("resting")
     floored = bool(floor and target < floor)
     if floored:
@@ -79,13 +81,15 @@ def today(now: date | None = None) -> dict:
     eaten = food.get("kcal") or 0
     protein_goal = nutrition.protein_target()
     protein = food.get("protein") or 0
-    band = sorted((calc(lo), calc(hi)))
+    band = (sorted((calc(hi), maintenance + cut.MAINTENANCE_SLACK)) if maintenance_day
+            else sorted((calc(lo), calc(hi))))
     return {
         "available": True,
         "date": now.isoformat(),
         "phase": phase and {**phase, "day": (now - date.fromisoformat(phase["start"])).days + 1},
-        "goal_rate_pct": round(goal_rate, 3),
-        "goal_kg_per_week": round(goal_rate / 100 * weight, 2),
+        "maintenance_day": maintenance_day,
+        "goal_rate_pct": round(0.0 if maintenance_day else goal_rate, 3),
+        "goal_kg_per_week": round((0.0 if maintenance_day else goal_rate) / 100 * weight, 2),
         "weight": weight,
         "maintenance": _r10(maintenance),
         "target": _r10(target),

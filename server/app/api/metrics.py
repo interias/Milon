@@ -598,3 +598,26 @@ def strength_volume() -> dict:
 @router.get("/strength/energy")
 def strength_energy() -> dict:
     return strength.strength_energy()
+
+
+@router.get("/cut")
+def cut_cockpit() -> dict:
+    from ..metrics import cut
+    return cut.cockpit()
+
+
+class MaintenanceInput(BaseModel):
+    day: date
+    on: bool = True
+
+
+@router.put("/cut/maintenance")
+def cut_maintenance(body: MaintenanceInput) -> dict:
+    from ..metrics import cut
+    return {"days": [d.isoformat() for d in cut.set_maintenance(body.day, body.on)]}
+
+
+@router.get("/body/weigh-comment")
+def weigh_comment() -> dict:
+    from ..metrics import cut
+    return cut.weigh_comment()

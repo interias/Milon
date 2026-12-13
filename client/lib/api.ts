@@ -231,6 +231,24 @@ export type BodyFatMilestone = {
   pct: number; title: string; text: string; grade: "studie" | "konsens" | "erfahrung";
   status: "reached" | "inside" | "open"; weight_low: number | null; weight_high: number | null;
 };
+export type CutChainDay = { date: string; state: "hit" | "miss" | "pause" | "open" };
+export type CutChain = { label: string; goal: string; streak: number; today: CutChainDay["state"]; best: number;
+  hits: number; days: number; history: CutChainDay[] };
+export type CutCockpit = { active: false } | {
+  active: true; start: string; day: number; days_total: number; end: string;
+  phase: { name: string; rate_min_pct: number; rate_max_pct: number };
+  weight_start: number | null; weight_now: number | null; weight_lost: number | null;
+  deficit_kcal: number; deficit_days: number; fat_kg: number; butter: number;
+  rate_kg_per_week: number; rate_source: "gemessen" | "geplant";
+  prognosis: { pct: number; title: string; grade: string; weight_low: number; weight_high: number; from: string; to: string }[];
+  composition: { date: string; bf_low: number; bf_high: number } | null;
+  chains: Record<"protein" | "steps" | "kcal", CutChain>;
+  maintenance_days: string[]; maintenance_today: boolean;
+  strength: { available: boolean; reason?: string; delta_pct?: number; warn?: boolean; text?: string; weeks_since?: number };
+  hunger: { hunger_avg: number | null; answered: number; extra_days: number; tips: string[] };
+  reminders: { key: string; title: string; href: string; text: string; overdue: boolean }[];
+};
+export type WeighComment = { date: string; weight?: number; lines: string[] };
 export type StepsToday = {
   date: string; steps: number; goal: number; remaining: number; reached: boolean; fetched_at: string | null;
   yesterday: number | null; avg7: number | null; goal_days7: number; days7: number; streak: number;
@@ -238,7 +256,7 @@ export type StepsToday = {
 export type CalorieTarget = {
   available: boolean; reason?: string; date: string;
   phase: { name: string; kind: string; start: string; day: number; rate_min_pct: number; rate_max_pct: number } | null;
-  goal_rate_pct: number; goal_kg_per_week: number; weight: number;
+  goal_rate_pct: number; goal_kg_per_week: number; weight: number; maintenance_day?: boolean;
   maintenance: number; target: number; target_min: number; target_max: number; deficit: number; floored: boolean; resting: number | null;
   active: number; active_today: number; active_avg: number; active_is_today: boolean; uncertainty: number | null;
   eaten: number; remaining: number; remaining_maintenance: number; last_entry: string | null;
@@ -823,6 +841,9 @@ export const api = {
   nutritionProtein: (days = 30) => get<ProteinPoint[]>(`/metrics/nutrition/protein?days=${days}`),
   stepsToday: () => get<StepsToday>("/metrics/health/steps-today"),
   nutritionTarget: () => get<CalorieTarget>("/metrics/nutrition/target"),
+  cut: () => get<CutCockpit>("/metrics/cut"),
+  cutMaintenance: (day: string, on: boolean) => put<{ days: string[] }>("/metrics/cut/maintenance", { day, on }),
+  weighComment: () => get<WeighComment>("/metrics/body/weigh-comment"),
   nutritionToday: () => get<NutritionToday>("/metrics/nutrition/today"),
   nutritionMacro: (macro: "protein" | "carb" | "fat", days = 30) => get<MacroPoint[]>(`/metrics/nutrition/macro?macro=${macro}&days=${days}`),
   nutritionFoods: (days = 30) => get<NutritionFoods>(`/metrics/nutrition/foods?days=${days}`),
