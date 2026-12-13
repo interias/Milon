@@ -9,6 +9,7 @@ import { HeroEvent, HeroTrainer } from "@/components/HeroEvents";
 import { HeroDuel, HeroMounts, HeroMythic, HeroSagaCard } from "@/components/HeroDuels";
 import { HeroAuction, HeroPotions } from "@/components/HeroTrade";
 import { HeroClimbCard, HeroDreamsCard } from "@/components/HeroClimb";
+import { HeroDragonCard } from "@/components/HeroDragon";
 import { HeroWorld } from "@/components/HeroWorld";
 import { PageTitle, Loading, ApiError } from "@/components/ui";
 import { HeroBags, HeroCharacter, HeroHeader, HeroLinkContext, HeroLog, HeroLogTicker, HeroPurse, HeroRules, HeroVaultCard, Icon, LootReveal, type Gear } from "@/components/Hero";
@@ -158,6 +159,7 @@ export default function Heldenreise() {
                          className="shrink-0 rounded-full border border-[#4b3a22] bg-black/30 px-2.5 py-1 text-[11px] text-[#cfc3a8]">{label}</a>
                     ))}
                   </nav>
+                  {hero.dragon && <div id="ab-drache" className="scroll-mt-32"><HeroDragonCard data={hero} /></div>}
                   <div className="grid items-start gap-4 @3xl:grid-cols-2 [&>*]:min-w-0 [&>*]:scroll-mt-32">
                     <div id="ab-gorm"><HeroTrainer data={hero} /></div>
                     <div id="ab-event"><HeroEvent data={hero} /></div>
@@ -207,7 +209,7 @@ export default function Heldenreise() {
   );
 }
 
-const JUMPS: [string, string][] = [["ab-gorm", "Gorm"], ["ab-event", "Event"], ["ab-truhe", "Truhe"], ["ab-auftraege", "Aufträge"],
+const JUMPS: [string, string][] = [["ab-drache", "Drache"], ["ab-gorm", "Gorm"], ["ab-event", "Event"], ["ab-truhe", "Truhe"], ["ab-auftraege", "Aufträge"],
   ["ab-bosse", "Bosse"], ["ab-instanzen", "Instanzen"], ["ab-duell", "Duell"], ["ab-gipfel", "Gipfel"], ["ab-karte", "Karte"]];
 type TabKey = "charakter" | "abenteuer" | "talente" | "handel" | "chronik" | "sammlung" | "log";
 const TABS: { key: TabKey; label: string; short: string }[] = [
