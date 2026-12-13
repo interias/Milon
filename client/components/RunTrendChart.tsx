@@ -12,6 +12,8 @@ type TrendPoint = {
   status?: string;
   detail?: string;
 };
+/** Horizontal reference line, e.g. a milestone. */
+export type ChartGuide = { value: number; label: string; tone?: "muted" | "accent" | "ink" };
 type Observation = { date: string; value: number | null; detail?: string };
 const timestamp = (date: string) => new Date(`${date.slice(0, 10)}T12:00:00Z`).getTime();
 const finite = (value: number | null | undefined): value is number => value != null && Number.isFinite(value);
@@ -35,7 +37,7 @@ function axis(values: number[]) {
   return { ...best, ticks: Array.from({ length: best.count }, (_, i) => best.low + i * best.step) };
 }
 
-export function RunTrendChart({ points, unit, label, observations = [], showPoints = true, intervalLabel = "95%-Intervall", maxGapDays = 56 }: {
+export function RunTrendChart({ points, unit, label, observations = [], showPoints = true, intervalLabel = "95%-Intervall", maxGapDays = 56, guides = [] }: {
   points: TrendPoint[];
   unit: string;
   label: string;
@@ -44,6 +46,8 @@ export function RunTrendChart({ points, unit, label, observations = [], showPoin
   intervalLabel?: string;
   /** Longer gaps between points break the line and band. */
   maxGapDays?: number;
+  /** Dashed reference lines; they widen the value axis. */
+  guides?: ChartGuide[];
 }) {
   const connected = linked(maxGapDays);
   const container = useRef<HTMLDivElement>(null);
@@ -58,7 +62,7 @@ export function RunTrendChart({ points, unit, label, observations = [], showPoin
   const sorted = [...points].sort((a, b) => timestamp(a.date) - timestamp(b.date));
   const selectable = [...sorted, ...observations].filter((p) => finite(p.value))
     .sort((a, b) => timestamp(a.date) - timestamp(b.date));
-  const values = [...sorted.flatMap((p) => finite(p.value) ? [p.value, p.low, p.high] : []), ...observations.map((p) => p.value)].filter(finite);
+  const values = [...sorted.flatMap((p) => finite(p.value) ? [p.value, p.low, p.high] : []), ...observations.map((p) => p.value), ...(sorted.length ? guides.map((g) => g.value) : [])].filter(finite);
   if (!values.length) return <div ref={container} className="py-8 text-center text-sm text-muted">Noch keine geeigneten Werte für diese Darstellung.</div>;
   const scale = axis(values);
   const dates = [...sorted, ...observations].map((p) => timestamp(p.date));
@@ -99,6 +103,13 @@ export function RunTrendChart({ points, unit, label, observations = [], showPoin
         <line x1={left} x2={right} y1={y(value)} y2={y(value)} stroke="var(--color-line)" />
         <text x={left - 9} y={y(value) + 5} textAnchor="end" fontSize="14" fill="var(--color-muted)">{de(value, decimals)}</text>
       </g>)}
+      {guides.map((guide) => {
+        const color = guide.tone === "accent" ? "var(--color-accent)" : guide.tone === "muted" ? "var(--color-muted)" : "var(--color-ink)";
+        return <g key={`guide-${guide.value}`}>
+          <line x1={left} x2={right} y1={y(guide.value)} y2={y(guide.value)} stroke={color} strokeDasharray="4 4" opacity={guide.tone === "muted" ? 0.45 : 0.7} />
+          <text x={right - 2} y={y(guide.value) - 4} textAnchor="end" fontSize="11" fill={color} stroke="var(--color-surface)" strokeWidth="3" paintOrder="stroke">{guide.label}</text>
+        </g>;
+      })}
       {sorted.map((point, index) => {
         if (!finite(point.value) || !hasInterval(point)) return null;
         const previous = sorted[index - 1], next = sorted[index + 1];

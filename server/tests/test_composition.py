@@ -37,3 +37,20 @@ def test_measurement_without_nearby_weighings_has_no_masses(monkeypatch):
     _setup(monkeypatch, {pd.Timestamp("2025-01-15"): 90.0})
     c = composition.estimate()["current"]
     assert c["weight"] is None and "ffm_low" not in c and c["bf_low"] is not None
+
+
+def test_milestones_compare_against_the_whole_range():
+    current = {"bf_low": 13.0, "bf_high": 18.0, "ffm_low": 60.0, "ffm_high": 63.0}
+    by_pct = {m["pct"]: m for m in composition.milestones(current)}
+    assert by_pct[20]["status"] == "reached"   # ganze Spanne darunter
+    assert by_pct[18]["status"] == "reached"   # Obergrenze genau auf der Linie
+    assert by_pct[15]["status"] == "inside"
+    assert by_pct[12]["status"] == "open"
+    assert by_pct[12]["weight_low"] == round(60 / 0.88, 1)
+    assert by_pct[12]["weight_high"] == round(63 / 0.88, 1)
+    assert {m["grade"] for m in by_pct.values()} <= {"studie", "konsens", "erfahrung"}
+
+
+def test_milestones_without_masses_have_no_weight():
+    rows = composition.milestones({"bf_low": 15.0, "bf_high": 20.0})
+    assert all(m["weight_low"] is None for m in rows)

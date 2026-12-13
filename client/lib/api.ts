@@ -225,7 +225,11 @@ export type CompositionPoint = {
 export type BodyComposition = {
   available: boolean; reason?: string; caveat: string; series: CompositionPoint[];
   current?: CompositionPoint; first?: CompositionPoint; height_cm?: number;
-  whtr_delta?: number; waist_delta?: number; photo_offset?: number;
+  whtr_delta?: number; waist_delta?: number; photo_offset?: number; milestones?: BodyFatMilestone[];
+};
+export type BodyFatMilestone = {
+  pct: number; title: string; text: string; grade: "studie" | "konsens" | "erfahrung";
+  status: "reached" | "inside" | "open"; weight_low: number | null; weight_high: number | null;
 };
 export type StepsToday = {
   date: string; steps: number; goal: number; remaining: number; reached: boolean; fetched_at: string | null;
