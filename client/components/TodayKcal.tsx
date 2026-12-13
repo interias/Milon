@@ -69,6 +69,20 @@ export function TodayKcal({ first = false }: { first?: boolean }) {
         <span>Strich = Ziel · Erhalt {de0(d.maintenance)} · Defizit {de0(d.deficit)} kcal{d.uncertainty ? ` · ± ${de0(d.uncertainty)}` : ""}</span>
       </div>
 
+      {d.expenditure && (() => {
+        const x = d.expenditure;
+        const minus = x.balance < 0;
+        return (
+          <div className="mt-3 flex flex-wrap items-baseline gap-x-8 gap-y-1 border-t border-line pt-3">
+            <p><span className="text-xs text-muted">Verbrauch heute ≈ </span><strong className="text-xl">{de0(x.expected)}</strong>
+              <span className="text-xs text-muted"> kcal (Grund {de0(x.base)} + Bewegung {de0(x.active)}{d.active_is_today ? " bisher" : " typisch"} + Verdauung {de0(x.tef)})</span></p>
+            <p><span className="text-xs text-muted">Bilanz, wenn nichts mehr dazukommt </span>
+              <strong className={`text-xl ${minus ? "text-accent" : "text-bad"}`}>{minus ? "−" : "+"}{de0(Math.abs(x.balance))}</strong>
+              <span className="text-xs text-muted"> kcal ≈ {minus ? "−" : "+"}{de0(Math.abs(x.fat_g))} g Fett</span></p>
+          </div>
+        );
+      })()}
+
       {p.target != null && (
         <div className="mt-4 border-t border-line pt-3">
           <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
