@@ -1,11 +1,12 @@
 """Tagesablauf: Vorlagen je Tagesart + Abgleich mit den Daten des Tages (User-Entscheid 2026-12-13).
 
-Tagesart: eigene Wahl für den Tag > Gym-Tag laut Wochenplan (`week_plan.gym_program`) > Lauf, wenn die Uhr mittags
-einen Lauf sah > Ruhe. Samstag/Sonntag = Wochenende. Die Vorlagen sind Standard aus dem Code; eigene Fassungen liegen
+Tagesart (User trainiert täglich, Uhrzeit wechselt, Gym und Lauf werden getauscht): eigene Wahl > Samstag/Sonntag
+Wochenende > was tatsächlich trainiert wurde (Gym-Workout → gym, sonst Lauf/Zwift → lauf) > Gym-Tag laut Wochenplan
+(`week_plan.gym_program`) > lauf. „ruhe“ nur per eigener Wahl. Die Vorlagen sind Standard aus dem Code; eigene Fassungen liegen
 in `day_plan_templates` (ganzer Ablauf je Tagesart als JSON).
 Abgleich (nur Uhr- und Trainingsdaten, nichts zum Abhaken): Licht aus bis 21:15 (Plan 20:45), liegen bis ~5:00,
-Schlaf ≥ 7,5 h, Morgenrunde ≥ 30 min Gehen 7:40–9:45 (Move IQ erkennt Gehen erst ab ~10 min), Training 11:30–14:00,
-an Ruhetagen Mittagsbewegung, 10.000 Schritte.
+Schlaf ≥ 7,5 h, Morgenrunde ≥ 30 min Gehen 7:40–9:45 (Move IQ erkennt Gehen erst ab ~10 min), Training zu jeder
+Uhrzeit (12:00 ist nur der geplante Platz), an Ruhetagen Mittagsbewegung, 10.000 Schritte.
 """
 from __future__ import annotations
 
@@ -19,7 +20,8 @@ from ..config import settings
 from ..db import engine
 
 KINDS = ("routine", "deep", "family", "walk", "meeting", "meal", "training", "work", "winddown", "sleep")
-TYPES = {"gym": "Werktag mit Gym", "lauf": "Werktag mit Lauf", "ruhe": "Werktag ohne Training", "wochenende": "Wochenende"}
+TYPES = {"gym": "Werktag mit Gym", "lauf": "Werktag mit Lauf/Rad", "ruhe": "Werktag ohne Training", "wochenende": "Wochenende"}
+SESSION_LABEL = {"gym": "Gym", "arme": "Arme", "lauf": "Lauf", "rad": "Rad"}
 LIGHTS_OUT = time(20, 45)
 LIGHTS_OUT_LATEST = time(21, 15)
 SLEEP_GOAL_MIN = 450
@@ -56,7 +58,7 @@ DEFAULTS: dict[str, list[dict]] = {
             _b("14:15", "15:00", "Arbeit · erreichbar", "work"),
             *_EVENING],
     "lauf": [*_MORNING,
-             _b("12:00", "13:15", "Lauf", "training", "Ausloggen, umziehen, los."),
+             _b("12:00", "13:15", "Lauf oder Rad", "training", "Ausloggen, umziehen, los. Andere Uhrzeit zählt genauso."),
              _b("13:30", None, "Mahlzeit 2: Hauptmahlzeit", "meal", "≈ 60 g Protein."),
              _b("13:45", "15:00", "Arbeit · erreichbar", "work"),
              *_EVENING],
@@ -68,6 +70,7 @@ DEFAULTS: dict[str, list[dict]] = {
              *_EVENING],
     "wochenende": [
         _b("08:00", "09:00", "Morgenrunde", "walk", "Jeden Tag — bei Wind und Wetter."),
+        _b("10:00", "11:30", "Training", "training", "Uhrzeit frei — Hauptsache heute."),
         _b("18:00", None, "Mahlzeit 3: Obst + Magerquark", "meal"),
         _b("20:45", None, "Licht aus", "sleep"),
     ],
@@ -193,18 +196,23 @@ def _moveiq(day: date) -> list[tuple[str, datetime, datetime]]:
 
 
 def _sessions(day: date) -> list[tuple[str, datetime]]:
-    """Trainings des Tages mit Startzeit: Hevy/Milon/eGym-Workouts, Läufe, Indoor-Fahrten."""
+    """Trainings des Tages mit Startzeit: gym (Hevy/Milon/eGym), arme (Titel mit „Arme“ = zu Hause), lauf, rad (Zwift)."""
     lo, hi = datetime.combine(day, time()), datetime.combine(day + timedelta(days=1), time())
     out: list[tuple[str, datetime]] = []
+    queries = (("SELECT started_at, title FROM workouts WHERE started_at >= ? AND started_at < ?", None),
+               ("SELECT started_at, '' FROM exercise_sessions WHERE exercise_type IN (33, 58) AND started_at >= ? AND started_at < ?", "lauf"),
+               ("SELECT started_at, '' FROM garmin_indoor_rides WHERE started_at >= ? AND started_at < ?", "rad"))
     with engine.connect() as con:
-        for sql, kind in (("SELECT started_at FROM workouts WHERE started_at >= ? AND started_at < ?", "kraft"),
-                          ("SELECT started_at FROM exercise_sessions WHERE exercise_type IN (33, 58) AND started_at >= ? AND started_at < ?", "lauf")):
+        for sql, kind in queries:
             try:
-                out += [(kind, datetime.fromisoformat(str(r[0]))) for r in con.exec_driver_sql(sql, (lo.isoformat(" "), hi.isoformat(" "))).fetchall()]
-            except Exception:  # noqa: BLE001
-                pass
+                rows = con.exec_driver_sql(sql, (lo.isoformat(" "), hi.isoformat(" "))).fetchall()
+            except Exception:  # noqa: BLE001 -- Tabelle fehlt (alte DB/Tests)
+                continue
+            for start, title in rows:
+                k = kind or ("arme" if "arme" in (title or "").lower() else "gym")
+                out.append((k, datetime.fromisoformat(str(start))))
     out += [("lauf", s) for k, s, _ in _moveiq(day) if k == "running"]
-    return out
+    return sorted(out, key=lambda x: x[1])
 
 
 def _steps(day: date) -> int | None:
@@ -230,10 +238,6 @@ def _weather_noon(day: date) -> dict | None:
 
 # --- Tagesart + Abgleich -------------------------------------------------------------------------------------
 
-def _in(t: datetime, lo: time, hi: time) -> bool:
-    return lo <= t.time() <= hi
-
-
 def day_kind(day: date) -> tuple[str, str]:
     """(Tagesart, Grund)."""
     with Session(engine) as s:
@@ -242,12 +246,15 @@ def day_kind(day: date) -> tuple[str, str]:
         return row.kind, "selbst gewählt"
     if day.weekday() >= 5:
         return "wochenende", "Wochenende"
+    done = {k for k, _ in _sessions(day)}
+    if "gym" in done:
+        return "gym", "Gym-Training erkannt"
+    if done & {"lauf", "rad"}:
+        return "lauf", f"{'Lauf' if 'lauf' in done else 'Radfahrt'} erkannt"
     program = _gym_program(day)
     if program in ("ok", "uk"):
         return "gym", f"Gym-Tag laut Wochenplan ({'Oberkörper' if program == 'ok' else 'Unterkörper'})"
-    if any(k == "lauf" and _in(t, *TRAINING_WINDOW) for k, t in _sessions(day)):
-        return "lauf", "Lauf mittags erkannt"
-    return "ruhe", "kein Training geplant"
+    return "lauf", "kein Gym geplant — Lauf oder Rad"
 
 
 def _state(ok: bool | None, done: bool) -> str:
@@ -272,17 +279,17 @@ def checks(day: date, kind: str, now: datetime | None = None) -> list[dict]:
                 "state": "hit" if walk_min >= WALK_MIN else ("miss" if morning_done else "open")})
     sessions = _sessions(day)
     t_lo, t_hi = (datetime.combine(day, t) for t in TRAINING_WINDOW)
-    if kind in ("gym", "lauf"):
-        hit = [t for k, t in sessions if t_lo <= t <= t_hi]
-        out.append({"key": "training", "label": "Training um 12", "detail": f"Start {hit[0]:%H:%M}" if hit else "",
-                    "state": "hit" if hit else ("miss" if now >= t_hi else "open")})
-    elif kind == "ruhe":
+    day_over = now.date() > day
+    if kind != "ruhe":
+        detail = ", ".join(f"{SESSION_LABEL[k]} {t:%H:%M}" for k, t in sessions)
+        out.append({"key": "training", "label": "Training", "detail": detail,
+                    "state": "hit" if sessions else ("miss" if day_over else "open")})
+    else:
         moved = sum(max(0.0, (min(e, t_hi) - max(s, datetime.combine(day, time(11, 45)))).total_seconds() / 60) for s, e in walks)
         trained = any(t_lo <= t <= t_hi for _, t in sessions)
         out.append({"key": "midday", "label": "Mittagsbewegung", "detail": "Training" if trained else f"{moved:.0f} min Gehen",
                     "state": "hit" if trained or moved >= 20 else ("miss" if now >= t_hi else "open")})
     steps = _steps(day)
-    day_over = now.date() > day
     out.append({"key": "steps", "label": "10.000 Schritte", "detail": f"{steps:,}".replace(",", ".") if steps else "",
                 "state": "hit" if (steps or 0) >= 10_000 else ("miss" if day_over else "open")})
     out.append({"key": "lights", **lights_out(day, now)})

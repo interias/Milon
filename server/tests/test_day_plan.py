@@ -23,17 +23,21 @@ def _db(tmp_path, monkeypatch):
 
 def test_kind_follows_week_plan_choice_and_weekend():
     assert day_plan.day_kind(MON)[0] == "gym"
-    assert day_plan.day_kind(date(2026, 12, 15))[0] == "ruhe"
+    assert day_plan.day_kind(date(2026, 12, 15))[0] == "lauf"   # trains daily: no gym planned → run/ride
     assert day_plan.day_kind(date(2026, 12, 19))[0] == "wochenende"
-    day_plan.choose(date(2026, 12, 15), "lauf")
-    assert day_plan.day_kind(date(2026, 12, 15)) == ("lauf", "selbst gewählt")
+    day_plan.choose(date(2026, 12, 15), "ruhe")
+    assert day_plan.day_kind(date(2026, 12, 15)) == ("ruhe", "selbst gewählt")
     day_plan.choose(date(2026, 12, 15), None)
-    assert day_plan.day_kind(date(2026, 12, 15))[0] == "ruhe"
-
-
-def test_midday_run_turns_a_rest_day_into_a_run_day(monkeypatch):
-    monkeypatch.setattr(day_plan, "_sessions", lambda d: [("lauf", datetime(2026, 12, 15, 12, 5))])
     assert day_plan.day_kind(date(2026, 12, 15))[0] == "lauf"
+
+
+def test_actual_training_beats_the_plan(monkeypatch):
+    monkeypatch.setattr(day_plan, "_sessions", lambda d: [("lauf", datetime(2026, 12, 14, 7, 5))])
+    assert day_plan.day_kind(MON) == ("lauf", "Lauf erkannt")          # swapped: ran on a gym day
+    monkeypatch.setattr(day_plan, "_sessions", lambda d: [("gym", datetime(2026, 12, 15, 16, 0))])
+    assert day_plan.day_kind(date(2026, 12, 15)) == ("gym", "Gym-Training erkannt")
+    monkeypatch.setattr(day_plan, "_sessions", lambda d: [("arme", datetime(2026, 12, 15, 12, 0))])
+    assert day_plan.day_kind(date(2026, 12, 15))[0] == "lauf"          # arms at home are not the gym
 
 
 def test_gym_plan_names_the_program_and_picks_bike_or_car(monkeypatch):
@@ -52,12 +56,13 @@ def test_checks_from_watch_data(monkeypatch):
         date(2026, 12, 15): {"start": datetime(2026, 12, 14, 21, 40), "end": datetime(2026, 12, 15, 4, 30), "asleep": 380},
     }.get(d))
     monkeypatch.setattr(day_plan, "_moveiq", lambda d: [("walking", datetime(2026, 12, 14, 7, 45), datetime(2026, 12, 14, 8, 30))])
-    monkeypatch.setattr(day_plan, "_sessions", lambda d: [("kraft", datetime(2026, 12, 14, 12, 20))])
+    monkeypatch.setattr(day_plan, "_sessions", lambda d: [("gym", datetime(2026, 12, 14, 16, 20))])
     monkeypatch.setattr(day_plan, "_steps", lambda d: 11_200)
     cs = {c["key"]: c for c in day_plan.checks(MON, "gym", now=datetime(2026, 12, 15, 10, 0))}
     assert cs["wake"]["state"] == "hit" and cs["sleep"]["state"] == "hit"
     assert cs["walk"]["state"] == "hit" and cs["walk"]["detail"] == "45 min Gehen erkannt"
-    assert cs["training"]["state"] == "hit" and cs["steps"]["state"] == "hit"
+    assert cs["training"]["state"] == "hit" and cs["training"]["detail"] == "Gym 16:20"   # any time counts
+    assert cs["steps"]["state"] == "hit"
     assert cs["lights"]["state"] == "miss" and cs["lights"]["detail"] == "eingeschlafen 21:40"
 
 

@@ -17,10 +17,6 @@ const KIND_LABEL: Record<string, string> = {
 const WEEKDAY_KINDS: DayPlanKind[] = ["gym", "lauf", "ruhe"];
 const SHORT: Record<DayPlanKind, string> = { gym: "Gym", lauf: "Lauf", ruhe: "Ohne Training", wochenende: "Wochenende" };
 const STATE_ICON: Record<DayPlanCheck["state"], string> = { hit: "✓", miss: "✗", open: "○", none: "–" };
-const STATE_CLASS: Record<DayPlanCheck["state"], string> = {
-  hit: "border-accent/30 bg-accent/10 text-accent", miss: "border-bad/30 bg-bad/10 text-bad",
-  open: "border-line text-muted", none: "border-line text-muted/70",
-};
 
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const nowMinutes = (d: Date) => d.getHours() * 60 + d.getMinutes();
@@ -38,13 +34,6 @@ function locate(blocks: DayPlanBlock[], at: number) {
   return { current, next };
 }
 
-function Checks({ checks }: { checks: DayPlanCheck[] }) {
-  return <div className="flex flex-wrap gap-1.5">
-    {checks.map((c) => <span key={c.key} title={c.detail || undefined}
-      className={`rounded-full border px-2 py-0.5 text-[11px] ${STATE_CLASS[c.state]}`}>{STATE_ICON[c.state]} {c.label}{c.detail ? ` · ${c.detail}` : ""}</span>)}
-  </div>;
-}
-
 function Timeline({ blocks, at, isToday }: { blocks: DayPlanBlock[]; at: number; isToday: boolean }) {
   const { current } = locate(blocks, at);
   return <ol className="mt-2 space-y-0.5">
@@ -55,14 +44,59 @@ function Timeline({ blocks, at, isToday }: { blocks: DayPlanBlock[]; at: number;
         <span className="w-[5.5rem] shrink-0 tabular-nums text-muted">{b.start}{b.end ? `–${b.end}` : ""}</span>
         <span className={`mt-1 h-3 w-1 shrink-0 rounded ${KIND_BAR[b.kind] ?? "bg-line"}`} title={KIND_LABEL[b.kind]} />
         <span className="min-w-0 flex-1"><span className={live ? "font-semibold" : ""}>{b.title}</span>
-          {b.note && <span className="block text-xs text-muted">{b.note}</span>}</span>
+          {b.note && !past && <span className="block text-xs text-muted">{b.note}</span>}</span>
       </li>;
     })}
   </ol>;
 }
 
-/** Heute: Jetzt / Als Nächstes, Licht-aus-Countdown, Abgleich mit den Daten; ganzer Ablauf aufklappbar. */
-export function TodayPlan({ full = false }: { full?: boolean }) {
+const BAR_FROM = 5 * 60, BAR_TO = 21 * 60;
+
+/** Tagesbalken 5–21 Uhr: Blöcke mit Dauer als Flächen (spätere liegen oben), Zeitpunkte als Striche, Jetzt-Linie. */
+function DayBar({ blocks, at }: { blocks: DayPlanBlock[]; at: number }) {
+  const x = (m: number) => `${Math.min(100, Math.max(0, (m - BAR_FROM) / (BAR_TO - BAR_FROM) * 100))}%`;
+  const w = (a: number, b: number) => `${Math.max(0, (Math.min(b, BAR_TO) - Math.max(a, BAR_FROM)) / (BAR_TO - BAR_FROM) * 100)}%`;
+  const ranged = blocks.filter((b) => b.end).sort((a, b) => (minutes(b.end!) - minutes(b.start)) - (minutes(a.end!) - minutes(a.start)));
+  return <div aria-hidden className="mb-1">
+    <div className="relative h-5 overflow-hidden rounded bg-line/40">
+      {ranged.map((b, i) => <div key={i} title={`${b.start}–${b.end} ${b.title}`}
+        className={`absolute inset-y-0 ${KIND_BAR[b.kind] ?? "bg-line"} border-r border-white/70`} style={{ left: x(minutes(b.start)), width: w(minutes(b.start), minutes(b.end!)) }} />)}
+      {blocks.filter((b) => !b.end).map((b, i) => <div key={`p${i}`} title={`${b.start} ${b.title}`}
+        className={`absolute inset-y-0 w-[3px] ${b.kind === "meal" ? "bg-[#ab7f00]" : "bg-ink"} ring-1 ring-white`} style={{ left: x(minutes(b.start)) }} />)}
+      {at >= BAR_FROM && at <= BAR_TO && <div className="absolute -inset-y-0 w-0.5 bg-bad" style={{ left: x(at) }} />}
+    </div>
+    <div className="mt-0.5 flex justify-between text-[10px] tabular-nums text-muted">
+      {[5, 9, 13, 17, 21].map((h) => <span key={h}>{h}</span>)}
+    </div>
+  </div>;
+}
+
+function GoalBalance({ checks }: { checks: DayPlanCheck[] }) {
+  const counted = checks.filter((c) => c.state !== "none");
+  const hits = counted.filter((c) => c.state === "hit").length;
+  const misses = counted.filter((c) => c.state === "miss").length;
+  const pct = (n: number) => `${counted.length ? n / counted.length * 100 : 0}%`;
+  return <div className="mt-4 border-t border-line pt-3">
+    <div className="flex items-baseline justify-between gap-2">
+      <p className="text-sm font-semibold">Zielbalance</p>
+      <p className="text-sm tabular-nums"><span className="text-lg font-semibold text-accent">{hits}</span> von {counted.length} geschafft</p>
+    </div>
+    <div className="mt-1.5 flex h-2.5 overflow-hidden rounded-full bg-line/60" role="img" aria-label={`${hits} geschafft, ${misses} verpasst, ${counted.length - hits - misses} offen`}>
+      <div className="bg-accent" style={{ width: pct(hits) }} />
+      <div className="bg-bad/70" style={{ width: pct(misses) }} />
+    </div>
+    <ul className="mt-2 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+      {checks.map((c) => <li key={c.key} className="flex min-w-0 items-baseline gap-2">
+        <span className={`w-4 shrink-0 text-center ${c.state === "hit" ? "text-accent" : c.state === "miss" ? "text-bad" : "text-muted"}`}>{STATE_ICON[c.state]}</span>
+        <span className={c.state === "open" || c.state === "none" ? "text-muted" : ""}>{c.label}</span>
+        {c.detail && <span className="truncate text-xs text-muted">{c.detail}</span>}
+      </li>)}
+    </ul>
+  </div>;
+}
+
+/** Heute: Tagesbalken + ganzer Tag mit Uhrzeiten + Zielbalance (Übersicht); auf /tagesablauf eingeklappt. */
+export function TodayPlan({ onPage = false }: { onPage?: boolean }) {
   const [plan, setPlan] = useState<DayPlan | null>(null);
   const [clock, setClock] = useState(() => new Date());
   const [busy, setBusy] = useState(false);
@@ -75,17 +109,18 @@ export function TodayPlan({ full = false }: { full?: boolean }) {
   }, [load]);
   if (!plan) return null;
   const at = nowMinutes(clock);
-  const { current, next } = locate(plan.blocks, at);
+  const { next } = locate(plan.blocks, at);
   const lights = plan.blocks.find((b) => b.kind === "sleep");
   const toLights = lights ? minutes(lights.start) - at : null;
   async function pick(kind: DayPlanKind | null) {
     setBusy(true);
     try { setPlan(await api.dayPlanChoose(plan!.date, kind)); } finally { setBusy(false); }
   }
+  const timeline = <Timeline blocks={plan.blocks} at={at} isToday />;
   return <Card className="mb-4 min-w-0">
-    <CardTitle title={<>Heute · {plan.kind_label}</>} sub={<>
-      <p>{plan.reason}. Der Abgleich nutzt nur Uhr- und Trainingsdaten: Schlaf (Garmin), Gehen und Laufen (Move IQ, erst ab ~10 min), Trainingsstart (Hevy, Läufe), Schritte.</p>
-      <p className="mt-1">Licht aus zählt bis 21:15 (Plan 20:45). Eine Nacht ohne Schlafdaten zählt nicht.</p>
+    <CardTitle title={<>Tagesplan · {plan.kind_label}</>} sub={<>
+      <p>{plan.reason}. Die Tagesart folgt dem, was du wirklich trainierst — Gym und Lauf/Rad dürfen tauschen, die Uhrzeit ist frei.</p>
+      <p className="mt-1">Die Zielbalance nutzt nur Uhr- und Trainingsdaten: Schlaf (Garmin), Gehen und Laufen (Move IQ, erst ab ~10 min), Training (Hevy, Läufe, Zwift), Schritte. Licht aus zählt bis 21:15 (Plan 20:45); eine Nacht ohne Schlafdaten zählt nicht.</p>
     </>} />
     {plan.kind !== "wochenende" && <div className="-mt-1 mb-3 flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Tagesart heute">
       {WEEKDAY_KINDS.map((k) => <button key={k} type="button" disabled={busy} aria-pressed={plan.kind === k} onClick={() => void pick(k)}
@@ -96,22 +131,16 @@ export function TodayPlan({ full = false }: { full?: boolean }) {
     {toLights != null && toLights <= 30 && toLights > -45 && <p className="mb-3 rounded-card bg-ink px-3 py-2 text-sm font-semibold text-white" role="status">
       🌙 {toLights > 0 ? `Licht aus in ${toLights} min` : "Licht aus — jetzt."}</p>}
 
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div><p className="text-xs text-muted">Jetzt</p>
-        <p className="font-semibold">{current ? current.b.title : "–"}</p>
-        {current?.b.end && <p className="text-xs text-muted">bis {current.b.end}</p>}</div>
-      <div><p className="text-xs text-muted">Als Nächstes{next ? ` · in ${span(next.start - at)}` : ""}</p>
-        <p className="font-semibold">{next ? `${next.b.start} ${next.b.title}` : "Feierabend"}</p>
-        {next?.b.note && <p className="text-xs text-muted">{next.b.note}</p>}</div>
-    </div>
+    <DayBar blocks={plan.blocks} at={at} />
+    {next && <p className="mb-1 text-sm"><span className="text-muted">Als Nächstes · in {span(next.start - at)}:</span> <span className="font-semibold">{next.b.start} {next.b.title}</span></p>}
 
-    <div className="mt-3"><Checks checks={plan.checks} /></div>
-
-    {full ? <Timeline blocks={plan.blocks} at={at} isToday /> : <details className="mt-2">
+    {onPage ? <details className="mt-1">
       <summary className="cursor-pointer text-xs text-accent">Ganzer Tag</summary>
-      <Timeline blocks={plan.blocks} at={at} isToday />
-      <Link href="/tagesablauf" className="mt-1 inline-block text-xs text-accent underline underline-offset-4">Tagesablauf bearbeiten →</Link>
-    </details>}
+      {timeline}
+    </details> : <>{timeline}
+      <Link href="/tagesablauf" className="mt-1 inline-block text-xs text-accent underline underline-offset-4">Verlauf & Vorlagen →</Link></>}
+
+    <GoalBalance checks={plan.checks} />
   </Card>;
 }
 
@@ -166,8 +195,10 @@ export function DayPlanEditor() {
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
   }
   const input = "rounded border border-line bg-surface px-1.5 py-1 text-base sm:text-sm";
-  return <Card className="min-w-0">
-    <CardTitle title="Vorlagen bearbeiten" sub="Je Tagesart ein Ablauf. Blöcke ohne Ende sind Zeitpunkte (z. B. Mahlzeit, Licht aus)." />
+  return <Card className="min-w-0"><details>
+    <summary className="cursor-pointer font-display font-semibold">Vorlagen bearbeiten
+      <span className="ml-2 text-xs font-normal text-muted">je Tagesart ein Ablauf · Blöcke ohne Ende sind Zeitpunkte</span></summary>
+    <div className="mt-3">
     <div className="mb-3 flex flex-wrap gap-1.5 text-xs" role="tablist">
       {templates.map((t) => <button key={t.key} type="button" role="tab" aria-selected={t.key === key} onClick={() => setKey(t.key)}
         className={`rounded-full border px-2.5 py-1 ${t.key === key ? "border-accent bg-accent text-white" : "border-line"}`}>{t.name}{t.custom ? " ·" : ""}</button>)}
@@ -195,5 +226,6 @@ export function DayPlanEditor() {
       {saved && <span className="text-xs text-accent" role="status">Gespeichert ✓</span>}
     </div>
     {error && <p role="alert" className="mt-2 text-xs text-bad">{error}</p>}
-  </Card>;
+    </div>
+  </details></Card>;
 }
