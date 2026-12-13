@@ -17,6 +17,34 @@ from ..db import engine
 PHOTO_OFFSET = 5.0      # Prozentpunkte zwischen RFM und blinder Fotobewertung
 WEIGHT_WINDOW_DAYS = 7  # Gewicht = Mittel ±7 Tage um den Messtag (mindestens 3 Wiegungen)
 
+# Meilensteine (Mann) mit Belegstärke — Quellen und Begründung in docs/research/body-fat-milestones.md.
+# "erfahrung" = Faustregel aus Fotoguides/Trainern: Für sichtbare Bauchmuskeln gibt es keine Studienschwelle.
+MILESTONES = [
+    {"pct": 25, "title": "Adipositas-Grenze", "grade": "konsens",
+     "text": "Ab hier gilt ein Mann als adipös (ACE; Gallagher 2000)."},
+    {"pct": 20, "title": "Gesunder Bereich", "grade": "studie",
+     "text": "Obergrenze des gesunden Bereichs für Männer unter 40 (Gallagher 2000: etwa 8–20 %)."},
+    {"pct": 18, "title": "Fitness-Bereich", "grade": "konsens",
+     "text": "ACE-Kategorie „Fitness“ (14–17 %) beginnt. Schultern und Arme zeichnen sich ab, der Bauch ist noch weich."},
+    {"pct": 16, "title": "Erste Kontur am Bauch", "grade": "erfahrung",
+     "text": "Obere Bauchmuskeln bei gutem Licht angedeutet, Gesicht sichtbar schmaler."},
+    {"pct": 15, "title": "Obere Bauchmuskeln", "grade": "erfahrung",
+     "text": "Bei vielen Männern sind die oberen Bauchmuskeln sichtbar."},
+    {"pct": 14, "title": "Athletisch", "grade": "konsens",
+     "text": "Grenze zur ACE-Kategorie „Athleten“ (6–13 %). Venen an den Unterarmen."},
+    {"pct": 12, "title": "Sixpack", "grade": "erfahrung",
+     "text": "Für viele Männer ein Sixpack; der Unterbauch wird zuletzt flach."},
+    {"pct": 10, "title": "Klares Sixpack", "grade": "erfahrung",
+     "text": "Sixpack und seitliche Bauchmuskeln klar. Ab hier geht beim Abnehmen spürbar mehr Muskel mit "
+             "(Forbes/Hall) — langsamer werden (Helms: 0,5–1 %/Woche)."},
+    {"pct": 8, "title": "Untergrenze gesund", "grade": "studie",
+     "text": "Untere Grenze des gesunden Bereichs. Hunger, Testosteron, Libido, Schlaf und Kälteempfinden "
+             "leiden zunehmend (Fagerberg 2018)."},
+    {"pct": 5, "title": "Wettkampfform", "grade": "studie",
+     "text": "Nicht dauerhaft haltbar: Testosteron und Schilddrüse fallen auf klinisch niedrige Werte und erholen sich "
+             "erst 1–3 Monate danach (Rossow 2013, Fallstudien)."},
+]
+
 
 def rfm(height_cm: float, waist_cm: float) -> float:
     return 64 - 20 * height_cm / waist_cm
@@ -65,7 +93,22 @@ def estimate() -> dict:
     first, last = series[0], series[-1]
     return {"available": True, "current": last, "first": first, "height_cm": height,
             "whtr_delta": round(last["whtr"] - first["whtr"], 3), "waist_delta": round(last["waist"] - first["waist"], 1),
-            "series": series, "photo_offset": PHOTO_OFFSET, "caveat": caveat}
+            "series": series, "photo_offset": PHOTO_OFFSET, "caveat": caveat, "milestones": milestones(last)}
+
+
+def milestones(current: dict) -> list[dict]:
+    """Meilensteine gegen die aktuelle Spanne: erreicht (ganze Spanne darunter), im Bereich, offen.
+    Gewicht beim Meilenstein = fettfreie Masse / (1 − Anteil), unter der Annahme, dass sie gleich bleibt."""
+    out = []
+    for m in MILESTONES:
+        pct = m["pct"]
+        status = "reached" if current["bf_high"] <= pct else "inside" if current["bf_low"] < pct else "open"
+        row = {**m, "status": status, "weight_low": None, "weight_high": None}
+        if current.get("ffm_low") is not None:
+            row["weight_low"] = round(current["ffm_low"] / (1 - pct / 100), 1)
+            row["weight_high"] = round(current["ffm_high"] / (1 - pct / 100), 1)
+        out.append(row)
+    return out
 
 
 def current_ffm() -> float | None:
