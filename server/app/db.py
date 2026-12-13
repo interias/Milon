@@ -37,6 +37,7 @@ def init_db() -> None:
     from .metrics import strength_log  # noqa: F401 -- workouts logged in Milon, own templates, Hevy exercise catalog
     from .metrics import weight_phase  # noqa: F401 -- cut/maintain/bulk phases with a rate corridor
     from .metrics import cut  # noqa: F401 -- planned maintenance days during a cut
+    from .metrics import day_plan  # noqa: F401 -- workday routine templates and per-day choices
     from . import walkpad  # noqa: F401 -- walking pad sessions from the host recorder
     from . import scale  # noqa: F401 -- body scale readings over Web Bluetooth (raw resistances)
 

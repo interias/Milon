@@ -80,6 +80,18 @@ def _checkins() -> list[dict]:
     return checkins.list_entries(8)
 
 
+def _lights_states(days: list[date]) -> dict[date, str]:
+    from . import day_plan
+    out = {}
+    for d in days:
+        st = day_plan.lights_out(d)["state"]
+        if st in ("hit", "miss"):
+            out[d] = st
+        else:
+            out[d] = "pause"   # noch nicht synchronisiert oder Uhr nicht getragen: weder Treffer noch Bruch
+    return out
+
+
 def _strength_series() -> list[dict]:
     from . import strength
     return strength.strength_index("6m").get("series") or []
@@ -279,6 +291,9 @@ def cockpit(today: date | None = None) -> dict:
             deficit_days += 1
     prot_state = {d: "pause" if d in sick else ("hit" if protein.get(d, 0) >= protein_goal > 0 else "miss") for d in days}
     step_state = {d: "pause" if d in sick else ("hit" if steps.get(d, 0) >= STEP_GOAL else "miss") for d in days}
+    light_state = {d: "pause" for d in sick}
+    light_state.update({d: st for d, st in _lights_states(days).items() if d not in sick})
+    light_state.pop(today, None)  # der Abend von heute steht erst morgen fest
     if kcal_state.get(today) != "pause":
         kcal_state.pop(today, None)  # Kalorien heute stehen erst am Abend fest
 
@@ -306,7 +321,8 @@ def cockpit(today: date | None = None) -> dict:
         "composition": comp.get("current") and {k: comp["current"].get(k) for k in ("date", "bf_low", "bf_high")},
         "chains": {"protein": {"label": "Protein", "goal": f"≥ {round(protein_goal)} g", **_chain(days, prot_state, today)},
                    "steps": {"label": "Schritte", "goal": "≥ 10.000", **_chain(days, step_state, today)},
-                   "kcal": {"label": "Kalorien", "goal": "im Korridor", **_chain(days, kcal_state, today)}},
+                   "kcal": {"label": "Kalorien", "goal": "im Korridor", **_chain(days, kcal_state, today)},
+                   "lights": {"label": "Licht aus", "goal": "bis 21:15", **_chain(days, light_state, today)}},
         "maintenance_days": upcoming, "maintenance_today": today in maint,
         "strength": strength_guard(start),
         "hunger": hunger_check(_checkins(), today),

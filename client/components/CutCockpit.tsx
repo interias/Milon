@@ -116,8 +116,9 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
       </ul>
     </div>}
 
-    <div className="mt-4 grid grid-cols-3 gap-2">
+    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
       <Chain chain={c.chains.protein} /><Chain chain={c.chains.steps} /><Chain chain={c.chains.kcal} />
+      {c.chains.lights && <Chain chain={c.chains.lights} />}
     </div>
 
     {c.strength.available && <p className={`mt-3 rounded-card px-3 py-2 text-sm ${c.strength.warn ? "border border-bad/40 bg-bad/10 text-bad" : "bg-accent/5 text-muted"}`}>

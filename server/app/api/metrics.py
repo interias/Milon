@@ -621,3 +621,51 @@ def cut_maintenance(body: MaintenanceInput) -> dict:
 def weigh_comment() -> dict:
     from ..metrics import cut
     return cut.weigh_comment()
+
+
+@router.get("/day-plan")
+def day_plan_today(day: date | None = None) -> dict:
+    from ..metrics import day_plan
+    return day_plan.plan(day)
+
+
+@router.get("/day-plan/history")
+def day_plan_history(days: int = Query(14, ge=1, le=60)) -> list[dict]:
+    from ..metrics import day_plan
+    return day_plan.history(days)
+
+
+@router.get("/day-plan/templates")
+def day_plan_templates() -> list[dict]:
+    from ..metrics import day_plan
+    return [day_plan.template(k) for k in day_plan.TYPES]
+
+
+class DayPlanTemplateInput(BaseModel):
+    blocks: list[dict] | None = None   # None = zurück auf den Standard
+
+
+@router.put("/day-plan/templates/{key}")
+def day_plan_save_template(key: str, body: DayPlanTemplateInput) -> dict:
+    from ..metrics import day_plan
+    if key not in day_plan.TYPES:
+        raise HTTPException(404, "Unbekannte Tagesart.")
+    try:
+        return day_plan.save_template(key, body.blocks)
+    except ValueError as err:
+        raise HTTPException(422, str(err)) from err
+
+
+class DayPlanChoiceInput(BaseModel):
+    day: date
+    kind: str | None = None
+
+
+@router.put("/day-plan/day")
+def day_plan_choose(body: DayPlanChoiceInput) -> dict:
+    from ..metrics import day_plan
+    try:
+        day_plan.choose(body.day, body.kind)
+    except KeyError as err:
+        raise HTTPException(422, "Unbekannte Tagesart.") from err
+    return day_plan.plan(body.day)

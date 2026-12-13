@@ -242,12 +242,20 @@ export type CutCockpit = { active: false } | {
   rate_kg_per_week: number; rate_source: "gemessen" | "geplant";
   prognosis: { pct: number; title: string; grade: string; weight_low: number; weight_high: number; from: string; to: string }[];
   composition: { date: string; bf_low: number; bf_high: number } | null;
-  chains: Record<"protein" | "steps" | "kcal", CutChain>;
+  chains: Record<"protein" | "steps" | "kcal" | "lights", CutChain>;
   maintenance_days: string[]; maintenance_today: boolean;
   strength: { available: boolean; reason?: string; delta_pct?: number; warn?: boolean; text?: string; weeks_since?: number };
   hunger: { hunger_avg: number | null; answered: number; extra_days: number; tips: string[] };
   reminders: { key: string; title: string; href: string; text: string; overdue: boolean }[];
 };
+export type DayPlanKind = "gym" | "lauf" | "ruhe" | "wochenende";
+export type DayPlanBlock = { start: string; end: string | null; title: string; kind: string; note: string };
+export type DayPlanCheck = { key: string; label: string; state: "hit" | "miss" | "open" | "none"; detail: string };
+export type DayPlan = { date: string; kind: DayPlanKind; kind_label: string; reason: string; chosen: boolean;
+  types: Record<DayPlanKind, string>; blocks: DayPlanBlock[]; custom: boolean; checks: DayPlanCheck[];
+  score: { hits: number; total: number } };
+export type DayPlanDay = { date: string; kind: DayPlanKind; hits: number; total: number; checks: Record<string, DayPlanCheck["state"]> };
+export type DayPlanTemplate = { key: DayPlanKind; name: string; custom: boolean; blocks: DayPlanBlock[] };
 export type WeighComment = { date: string; weight?: number; lines: string[] };
 export type StepsToday = {
   date: string; steps: number; goal: number; remaining: number; reached: boolean; fetched_at: string | null;
@@ -851,6 +859,11 @@ export const api = {
   cut: () => get<CutCockpit>("/metrics/cut"),
   cutMaintenance: (day: string, on: boolean) => put<{ days: string[] }>("/metrics/cut/maintenance", { day, on }),
   weighComment: () => get<WeighComment>("/metrics/body/weigh-comment"),
+  dayPlan: (day?: string) => get<DayPlan>(`/metrics/day-plan${day ? `?day=${day}` : ""}`),
+  dayPlanHistory: (days = 14) => get<DayPlanDay[]>(`/metrics/day-plan/history?days=${days}`),
+  dayPlanTemplates: () => get<DayPlanTemplate[]>("/metrics/day-plan/templates"),
+  dayPlanSaveTemplate: (key: DayPlanKind, blocks: DayPlanBlock[] | null) => send<DayPlanTemplate>("PUT", `/metrics/day-plan/templates/${key}`, { blocks }),
+  dayPlanChoose: (day: string, kind: DayPlanKind | null) => put<DayPlan>("/metrics/day-plan/day", { day, kind }),
   nutritionToday: () => get<NutritionToday>("/metrics/nutrition/today"),
   nutritionMacro: (macro: "protein" | "carb" | "fat", days = 30) => get<MacroPoint[]>(`/metrics/nutrition/macro?macro=${macro}&days=${days}`),
   nutritionFoods: (days = 30) => get<NutritionFoods>(`/metrics/nutrition/foods?days=${days}`),

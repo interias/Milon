@@ -14,6 +14,7 @@ import { TodayKcal } from "@/components/TodayKcal";
 import { TodaySteps } from "@/components/TodaySteps";
 import { CutCockpit, WeighNote } from "@/components/CutCockpit";
 import { YesterdayCheck } from "@/components/YesterdayCheck";
+import { TodayPlan } from "@/components/DayPlan";
 import { WeekLine } from "@/components/WeekPlan";
 import { DayBadgeCard } from "@/components/DayBadge";
 import { DailyWeighCard } from "@/components/ScaleWeigh";
@@ -150,7 +151,7 @@ export default function Overview() {
       <YesterdayCheck />
     </div>
     <div className="grid gap-4 xl:grid-cols-3">
-      <div className="min-w-0 xl:col-span-2"><WeighNote revision={weightRevision} /><TodayKcal first /><TodaySteps />
+      <div className="min-w-0 xl:col-span-2"><TodayPlan /><WeighNote revision={weightRevision} /><TodayKcal first /><TodaySteps />
         <CutCockpit revision={weightRevision} /><WeatherCard /></div>
       <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:flex xl:flex-col">
         <KpiTile title="Aktivität" subtitle={kcal?.today ? "Aktive Kalorien heute" : "Aktive Kalorien"} href="/gesundheit"
