@@ -50,6 +50,7 @@ export default function Einstellungen() {
   const [scheduler, setScheduler] = useState(true);
   const [hrMax, setHrMax] = useState("");
   const [height, setHeight] = useState("");
+  const [protein, setProtein] = useState("");
   const [birth, setBirth] = useState("");
   const [ftp, setFtp] = useState("");
   const [stride, setStride] = useState("");
@@ -76,7 +77,7 @@ export default function Einstellungen() {
 
   useEffect(() => {
     api.settingsGet()
-      .then((d) => { setS(d); applyLlm(d); setModel(d.openrouter_model); setScheduler(d.scheduler_enabled); setFood(d.nutrition_source); setHrMax(String(d.run_hr_max ?? "")); setHeight(String(d.body_height_cm ?? "")); setBirth(d.birth_date ?? ""); setFtp(String(d.bike_ftp ?? "")); setPad(d); setPlaces(d.weather_places ?? []); })
+      .then((d) => { setS(d); applyLlm(d); setModel(d.openrouter_model); setScheduler(d.scheduler_enabled); setFood(d.nutrition_source); setHrMax(String(d.run_hr_max ?? "")); setHeight(String(d.body_height_cm ?? "")); setProtein(d.protein_target_g ? String(d.protein_target_g) : ""); setBirth(d.birth_date ?? ""); setFtp(String(d.bike_ftp ?? "")); setPad(d); setPlaces(d.weather_places ?? []); })
       .catch((e) => setErr(String(e)));
   }, []);
 
@@ -97,6 +98,8 @@ export default function Einstellungen() {
       const cm = parseFloat(height.replace(",", "."));
       if (!Number.isNaN(cm) && cm !== s.body_height_cm) body.body_height_cm = cm;
       if (birth && birth !== s.birth_date) body.birth_date = birth;
+      const prot = protein.trim() ? parseFloat(protein.replace(",", ".")) : 0;
+      if (!Number.isNaN(prot) && prot >= 0 && prot !== s.protein_target_g) body.protein_target_g = prot;
       const watts = parseFloat(ftp);
       if (!Number.isNaN(watts) && watts >= 0 && watts !== s.bike_ftp) body.bike_ftp = watts;
       const strideM = parseFloat(stride.replace(",", "."));
@@ -123,6 +126,7 @@ export default function Einstellungen() {
       setFood(updated.nutrition_source);
       setHrMax(String(updated.run_hr_max ?? ""));
       setHeight(String(updated.body_height_cm ?? ""));
+      setProtein(updated.protein_target_g ? String(updated.protein_target_g) : "");
       setBirth(updated.birth_date ?? "");
       setFtp(String(updated.bike_ftp ?? ""));
       setPad(updated);
@@ -243,6 +247,11 @@ export default function Einstellungen() {
             <label className="block w-48">
               <span className="mb-1 block text-[11px] text-muted">Geburtsdatum</span>
               <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} className={INPUT} />
+            </label>
+            <label className="block w-48">
+              <span className="mb-1 block text-[11px] text-muted">Protein-Ziel in g/Tag</span>
+              <input type="number" inputMode="decimal" min={0} max={400} step={5}
+                value={protein} onChange={(e) => setProtein(e.target.value)} placeholder="leer = 1,8 g/kg" className={INPUT} />
             </label>
           </div>
         </Card>

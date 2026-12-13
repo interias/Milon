@@ -36,7 +36,9 @@ def _daily() -> pd.DataFrame:
 
 
 def protein_target() -> float | None:
-    """Protein-Zielmenge (g) = g/kg × stabiles Körpergewicht (7-Tage-Mittel)."""
+    """Protein-Zielmenge (g): fester Wert aus den Einstellungen, sonst g/kg × 7-Tage-Gewicht."""
+    if settings.protein_target_g > 0:
+        return round(settings.protein_target_g)
     summ = body.summary()
     w = summ.get("weight_avg7") or summ.get("weight_kg")
     return round(float(w) * PROTEIN_PER_KG) if w else None
