@@ -126,3 +126,11 @@ def test_today_uses_week_target_and_suggests_from_the_scale(fake, monkeypatch):
     monkeypatch.setattr(ct.weight_phase, "status", lambda now: {"phase": fake["phase"], "certain": True,
                                                                 "kcal_per_day": -150, "label": "eher zu langsam"})
     assert ct.today(MON)["suggestion"] == {"kcal_per_day": -150, "target": 2050, "label": "eher zu langsam"}
+
+
+def test_week_budget_starts_at_the_phase_start():
+    sun = date(2026, 12, 20)
+    w = ct.week_budget(sun, 2200, 2900, set(), {MON: 3000, THU: 2900}, since=sun)
+    assert w["start"] == "2026-12-20" and w["budget"] == 2200 and w["over"] == 0 and w["target"] == 2200
+    mid = ct.week_budget(date(2026, 12, 18), 2200, 2900, set(), {THU: 2500}, since=THU)
+    assert mid["budget"] == 4 * 2200 and mid["over"] == 300 and mid["target"] == pytest.approx(2100)

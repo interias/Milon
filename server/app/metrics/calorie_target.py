@@ -36,11 +36,13 @@ def rate_for(intake: float, base: float, active: float, weight: float) -> float:
 
 
 def week_budget(now: date, base: float, maintenance: float, maint_days: set[date],
-                intake: dict[date, float]) -> dict:
+                intake: dict[date, float], since: date | None = None) -> dict:
     """Wochenkasse Mo–So: Budget = Tagesziel je Tag (Erhaltungstag = Erhalt). Vergangene Tage ohne Einträge zählen
-    neutral mit ihrem Budget. Ziel heute = Rest ÷ offene normale Tage (heute eingeschlossen), gekappt auf ±WEEK_FLEX."""
-    start = now - timedelta(days=now.weekday())
-    days = [start + timedelta(days=i) for i in range(7)]
+    neutral mit ihrem Budget. Ziel heute = Rest ÷ offene normale Tage (heute eingeschlossen), gekappt auf ±WEEK_FLEX.
+    `since` = Phasenstart: Tage davor gehören nicht zur Kasse (sonst rechnete der erste Cut-Tag die Woche davor mit)."""
+    monday = now - timedelta(days=now.weekday())
+    start = max(monday, since) if since and since <= now else monday
+    days = [start + timedelta(days=i) for i in range((monday + timedelta(days=6) - start).days + 1)]
     per_day = {d: maintenance if d in maint_days else base for d in days}
     past = [d for d in days if d < now]
     logged = [d for d in past if d in intake]
@@ -129,7 +131,8 @@ def today(now: date | None = None) -> dict:
     except Exception:  # noqa: BLE001 -- fehlende Tabelle (alte DB)
         maint_days = set()
     try:
-        week = week_budget(now, base_target, maintenance, maint_days, _intake_this_week(now))
+        week = week_budget(now, base_target, maintenance, maint_days, _intake_this_week(now),
+                           since=date.fromisoformat(phase["start"]) if phase else None)
     except Exception:  # noqa: BLE001 -- ohne Tagebuch bleibt es beim Tagesziel
         week = None
     if week and not maintenance_day:
