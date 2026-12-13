@@ -93,6 +93,10 @@ def today(now: date | None = None) -> dict:
     band = (sorted((calc(hi), maintenance + cut.MAINTENANCE_SLACK)) if maintenance_day
             else sorted((calc(lo), calc(hi))))
     band = [min(band[0], target), max(band[1], target)]
+    # Voraussichtlicher Verbrauch heute: Grundverbrauch + Bewegung (wie oben) + Verdauung des Gegessenen,
+    # mindestens des Ziels (es wird ja meist noch gegessen). Bilanz = gegessen − Verbrauch, also „wenn nichts mehr dazukommt“.
+    tef = expenditure.TEF * max(eaten, target)
+    expected = parts["base"] + active + tef
     return {
         "available": True,
         "date": now.isoformat(),
@@ -117,6 +121,9 @@ def today(now: date | None = None) -> dict:
         "eaten": round(eaten),
         "remaining": _r10(target - eaten),
         "remaining_maintenance": _r10(maintenance - eaten),
+        "expenditure": {"expected": _r10(expected), "base": round(parts["base"]), "active": round(active),
+                        "tef": round(tef), "balance": _r10(eaten - expected),
+                        "fat_g": round((eaten - expected) / expenditure.RHO * 1000)},
         "last_entry": food.get("last_entry"),
         "protein": {"target": protein_goal, "eaten": round(protein),
                     "remaining": max(0, round((protein_goal or 0) - protein)),

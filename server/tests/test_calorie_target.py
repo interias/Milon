@@ -78,3 +78,12 @@ def test_fixed_calorie_target_yields_to_maintenance_day(fake, monkeypatch):
     monkeypatch.setattr(ct.cut, "is_maintenance", lambda d: True)
     r = ct.today(date(2026, 12, 14))
     assert not r["fixed"] and r["target"] == r["maintenance"]
+
+
+def test_expected_expenditure_and_balance(fake):
+    r = ct.today(date(2026, 12, 14))
+    x = r["expenditure"]
+    assert x["base"] == 2000 and x["active"] == 450
+    assert x["tef"] == round(0.1 * r["target"])                      # 600 eaten < target: digest the target
+    assert x["expected"] == round((2450 + 0.1 * r["target"]) / 10) * 10
+    assert x["balance"] == round((600 - (2450 + 0.1 * r["target"])) / 10) * 10 and x["fat_g"] < 0
