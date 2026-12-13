@@ -274,7 +274,8 @@ def checks(day: date, kind: str, now: datetime | None = None) -> list[dict]:
         out.append({"key": "sleep", "label": "Schlaf ≥ 7 h", "state": "hit" if night["asleep"] >= SLEEP_MIN else "miss",
                     "detail": f"{hours} · {better}"})
     walks = [(s, e) for k, s, e in _moveiq(day) if k == "walking"]
-    walk = max(walks, key=lambda w: w[1] - w[0], default=None)
+    long_enough = sorted(w for w in walks if (w[1] - w[0]).total_seconds() >= WALK_MIN * 60)
+    walk = long_enough[0] if long_enough else max(walks, key=lambda w: w[1] - w[0], default=None)  # erste Runde ≥ 30 min
     walk_min = (walk[1] - walk[0]).total_seconds() / 60 if walk else 0.0
     out.append({"key": "walk", "label": "Spaziergang ≥ 30 min",
                 "detail": f"{walk_min:.0f} min ab {walk[0]:%H:%M}" if walk else "",
