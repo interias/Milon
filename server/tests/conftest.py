@@ -1,4 +1,8 @@
+import sqlite3
+
 import pytest
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
 from sqlmodel import SQLModel, create_engine
 
 from app import data_cache
@@ -10,11 +14,27 @@ from app.config import settings
 data_cache.ENABLED = False
 
 
+@event.listens_for(Engine, "connect")
+def _fast_sqlite(dbapi_connection, _record):
+    """Test-DBs sind Wegwerf-Dateien: kein fsync je Anweisung. Unter Windows kostete das Anlegen aller
+    Tabellen sonst ~1 s je Test-DB (mit diesen Pragmas ~0,03 s)."""
+    if isinstance(dbapi_connection, sqlite3.Connection):
+        dbapi_connection.execute("PRAGMA synchronous=OFF")
+        dbapi_connection.execute("PRAGMA journal_mode=MEMORY")
+
+
 @pytest.fixture(autouse=True)
 def _no_real_llm_provider(monkeypatch):
     """server/.env may hold a real ANTHROPIC_API_KEY; tests must never reach the live API."""
     monkeypatch.setattr(settings, "anthropic_api_key", "")
     monkeypatch.setattr(settings, "llm_provider", "")
+    monkeypatch.setattr(settings, "anthropic_model", type(settings).model_fields["anthropic_model"].default)
+
+
+@pytest.fixture(autouse=True)
+def _code_default_sources(monkeypatch):
+    """server/.env switches Health Connect off; tests start from the code default."""
+    monkeypatch.setattr(settings, "health_connect_enabled", True)
 
 
 @pytest.fixture(autouse=True)
@@ -27,6 +47,7 @@ def _no_real_hevy(monkeypatch):
 def _default_nutrition_source(monkeypatch):
     """server/.env selects the live food diary (biss); tests start from the code default and never call BISS."""
     monkeypatch.setattr(settings, "nutrition_source", "fddb")
+    monkeypatch.setattr(settings, "protein_target_g", 0.0)  # .env may fix 160 g; tests use 1.8 g/kg
 
 
 @pytest.fixture(scope="session")
@@ -151,13 +172,22 @@ def _no_real_waists(monkeypatch):
     monkeypatch.setattr(composition, "_waists", lambda: pd.Series(dtype=float))
 
 
-@pytest.fixture(autouse=True)
-def _no_real_weight_phase_db(monkeypatch, tmp_path_factory):
-    """body.weight_trend liest Gewichtsphasen; Tests nie aus data/tracker.db (je Test eine leere DB)."""
+@pytest.fixture(scope="session")
+def _phase_engine(tmp_path_factory):
     from app.metrics import weight_phase
     engine = create_engine(f"sqlite:///{tmp_path_factory.mktemp('phases') / 'phases.db'}",
                            connect_args={"check_same_thread": False})
     SQLModel.metadata.create_all(engine, tables=[weight_phase.WeightPhase.__table__])
-    monkeypatch.setattr(weight_phase, "engine", engine)
-    yield
+    yield engine
     engine.dispose()
+
+
+@pytest.fixture(autouse=True)
+def _no_real_weight_phase_db(monkeypatch, _phase_engine):
+    """body.weight_trend liest Gewichtsphasen; Tests nie aus data/tracker.db. Eine DB für alle Tests,
+    vor jedem Test geleert (eine neue Datei je Test kostete spürbar Zeit)."""
+    from sqlalchemy import delete
+    from app.metrics import weight_phase
+    with _phase_engine.begin() as con:
+        con.execute(delete(weight_phase.WeightPhase.__table__))
+    monkeypatch.setattr(weight_phase, "engine", _phase_engine)
