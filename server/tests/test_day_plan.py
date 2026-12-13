@@ -1,0 +1,76 @@
+from datetime import date, datetime
+
+import pytest
+from sqlmodel import SQLModel, create_engine
+
+from app.metrics import day_plan
+
+MON = date(2026, 12, 14)
+
+
+@pytest.fixture(autouse=True)
+def _db(tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path / 'plan.db'}", connect_args={"check_same_thread": False})
+    SQLModel.metadata.create_all(engine, tables=[day_plan.DayPlanTemplate.__table__, day_plan.DayPlanChoice.__table__])
+    monkeypatch.setattr(day_plan, "engine", engine)
+    monkeypatch.setattr(day_plan, "_gym_program", lambda d: "ok" if d.weekday() in (0, 2, 4) else None)
+    monkeypatch.setattr(day_plan, "_sleep", lambda d: None)
+    monkeypatch.setattr(day_plan, "_moveiq", lambda d: [])
+    monkeypatch.setattr(day_plan, "_sessions", lambda d: [])
+    monkeypatch.setattr(day_plan, "_steps", lambda d: None)
+    monkeypatch.setattr(day_plan, "_weather_noon", lambda d: None)
+
+
+def test_kind_follows_week_plan_choice_and_weekend():
+    assert day_plan.day_kind(MON)[0] == "gym"
+    assert day_plan.day_kind(date(2026, 12, 15))[0] == "ruhe"
+    assert day_plan.day_kind(date(2026, 12, 19))[0] == "wochenende"
+    day_plan.choose(date(2026, 12, 15), "lauf")
+    assert day_plan.day_kind(date(2026, 12, 15)) == ("lauf", "selbst gewählt")
+    day_plan.choose(date(2026, 12, 15), None)
+    assert day_plan.day_kind(date(2026, 12, 15))[0] == "ruhe"
+
+
+def test_midday_run_turns_a_rest_day_into_a_run_day(monkeypatch):
+    monkeypatch.setattr(day_plan, "_sessions", lambda d: [("lauf", datetime(2026, 12, 15, 12, 5))])
+    assert day_plan.day_kind(date(2026, 12, 15))[0] == "lauf"
+
+
+def test_gym_plan_names_the_program_and_picks_bike_or_car(monkeypatch):
+    monkeypatch.setattr(day_plan, "_weather_noon", lambda d: {"wet": True, "temp": 4, "rain_prob": 80})
+    p = day_plan.plan(MON, now=datetime(2026, 12, 14, 7, 0))
+    titles = [b["title"] for b in p["blocks"]]
+    assert "Gym · Oberkörper (Milon OK)" in titles
+    go = next(b for b in p["blocks"] if b["title"].startswith("Ausloggen"))
+    assert go["note"].startswith("Nass um 12 → Auto + 20 min Laufband")
+    assert next(b for b in p["blocks"] if b["title"] == "Licht aus")["start"] == "20:45"
+
+
+def test_checks_from_watch_data(monkeypatch):
+    monkeypatch.setattr(day_plan, "_sleep", lambda d: {
+        MON: {"start": datetime(2026, 12, 13, 20, 55), "end": datetime(2026, 12, 14, 5, 2), "asleep": 470},
+        date(2026, 12, 15): {"start": datetime(2026, 12, 14, 21, 40), "end": datetime(2026, 12, 15, 4, 30), "asleep": 380},
+    }.get(d))
+    monkeypatch.setattr(day_plan, "_moveiq", lambda d: [("walking", datetime(2026, 12, 14, 7, 45), datetime(2026, 12, 14, 8, 30))])
+    monkeypatch.setattr(day_plan, "_sessions", lambda d: [("kraft", datetime(2026, 12, 14, 12, 20))])
+    monkeypatch.setattr(day_plan, "_steps", lambda d: 11_200)
+    cs = {c["key"]: c for c in day_plan.checks(MON, "gym", now=datetime(2026, 12, 15, 10, 0))}
+    assert cs["wake"]["state"] == "hit" and cs["sleep"]["state"] == "hit"
+    assert cs["walk"]["state"] == "hit" and cs["walk"]["detail"] == "45 min Gehen erkannt"
+    assert cs["training"]["state"] == "hit" and cs["steps"]["state"] == "hit"
+    assert cs["lights"]["state"] == "miss" and cs["lights"]["detail"] == "eingeschlafen 21:40"
+
+
+def test_open_checks_before_their_time_and_no_sleep_data_does_not_count():
+    cs = {c["key"]: c["state"] for c in day_plan.checks(MON, "gym", now=datetime(2026, 12, 14, 9, 0))}
+    assert cs["walk"] == "open" and cs["training"] == "open" and cs["steps"] == "open" and cs["lights"] == "open"
+    later = day_plan.lights_out(MON, now=datetime(2026, 12, 15, 13, 0))
+    assert later["state"] == "none"
+
+
+def test_custom_template_validation_and_reset():
+    with pytest.raises(ValueError):
+        day_plan.save_template("ruhe", [{"start": "10:00", "end": "09:00", "title": "x", "kind": "deep"}])
+    t = day_plan.save_template("ruhe", [{"start": "6:00", "end": "7:30", "title": "Deep Work", "kind": "deep"}])
+    assert t["custom"] and t["blocks"][0]["start"] == "06:00"
+    assert day_plan.save_template("ruhe", None)["custom"] is False
