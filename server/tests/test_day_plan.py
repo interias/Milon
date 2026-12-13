@@ -55,20 +55,23 @@ def test_checks_from_watch_data(monkeypatch):
         MON: {"start": datetime(2026, 12, 13, 20, 55), "end": datetime(2026, 12, 14, 5, 2), "asleep": 470},
         date(2026, 12, 15): {"start": datetime(2026, 12, 14, 21, 40), "end": datetime(2026, 12, 15, 4, 30), "asleep": 380},
     }.get(d))
-    monkeypatch.setattr(day_plan, "_moveiq", lambda d: [("walking", datetime(2026, 12, 14, 7, 45), datetime(2026, 12, 14, 8, 30))])
+    monkeypatch.setattr(day_plan, "_moveiq", lambda d: [("walking", datetime(2026, 12, 14, 9, 37), datetime(2026, 12, 14, 10, 12)),
+                                                        ("walking", datetime(2026, 12, 14, 12, 22), datetime(2026, 12, 14, 12, 40))])
     monkeypatch.setattr(day_plan, "_sessions", lambda d: [("gym", datetime(2026, 12, 14, 16, 20))])
     monkeypatch.setattr(day_plan, "_steps", lambda d: 11_200)
     cs = {c["key"]: c for c in day_plan.checks(MON, "gym", now=datetime(2026, 12, 15, 10, 0))}
-    assert cs["wake"]["state"] == "hit" and cs["sleep"]["state"] == "hit"
-    assert cs["walk"]["state"] == "hit" and cs["walk"]["detail"] == "45 min Gehen erkannt"
+    assert "wake" not in cs and "lights" not in cs                     # times are guidance only
+    assert cs["sleep"]["state"] == "hit" and cs["sleep"]["detail"] == "7,8 h · 7,5 h geschafft"
+    assert cs["walk"]["state"] == "hit" and cs["walk"]["detail"] == "35 min ab 09:37"   # later than planned still counts
     assert cs["training"]["state"] == "hit" and cs["training"]["detail"] == "Gym 16:20"   # any time counts
     assert cs["steps"]["state"] == "hit"
-    assert cs["lights"]["state"] == "miss" and cs["lights"]["detail"] == "eingeschlafen 21:40"
+    short = {c["key"]: c for c in day_plan.checks(date(2026, 12, 15), "gym", now=datetime(2026, 12, 15, 10, 0))}
+    assert short["sleep"]["state"] == "miss" and short["sleep"]["detail"] == "6,3 h · 7,5 h wären besser"
 
 
 def test_open_checks_before_their_time_and_no_sleep_data_does_not_count():
     cs = {c["key"]: c["state"] for c in day_plan.checks(MON, "gym", now=datetime(2026, 12, 14, 9, 0))}
-    assert cs["walk"] == "open" and cs["training"] == "open" and cs["steps"] == "open" and cs["lights"] == "open"
+    assert cs["walk"] == "open" and cs["training"] == "open" and cs["steps"] == "open" and "sleep" not in cs
     later = day_plan.lights_out(MON, now=datetime(2026, 12, 15, 13, 0))
     assert later["state"] == "none"
 
