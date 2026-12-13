@@ -265,7 +265,7 @@ export type CalorieTarget = {
   available: boolean; reason?: string; date: string;
   phase: { name: string; kind: string; start: string; day: number; rate_min_pct: number; rate_max_pct: number } | null;
   goal_rate_pct: number; goal_kg_per_week: number; weight: number; maintenance_day?: boolean;
-  maintenance: number; target: number; target_min: number; target_max: number; deficit: number; floored: boolean; resting: number | null;
+  maintenance: number; target: number; target_min: number; target_max: number; deficit: number; floored: boolean; fixed?: boolean; resting: number | null;
   active: number; active_today: number; active_avg: number; active_is_today: boolean; uncertainty: number | null;
   eaten: number; remaining: number; remaining_maintenance: number; last_entry: string | null;
   protein: { target: number | null; eaten: number; remaining: number; fixed: boolean; meals: { meal: string; label: string; kcal: number; protein: number; entries: number }[] };
@@ -593,12 +593,12 @@ export type LlmBudget = {
 export type AppSettings = {
   openrouter_model: string; llm_provider: "" | "anthropic" | "openrouter"; llm_provider_resolved: "anthropic" | "openrouter";
   anthropic_model: string; anthropic_effort: "low" | "medium" | "high"; llm_monthly_budget_usd: number; llm_budget: LlmBudget;
-  timezone: string; scheduler_enabled: boolean; run_hr_max: number; body_height_cm: number | null; birth_date: string | null; protein_target_g: number; bike_ftp: number; walkpad_stride_m: number; walkpad_incline_pct: number; walkpad_garmin_upload: boolean; walkpad_max_speed_kmh: number; gym_treadmill_incline_pct: number; weather_places: string[]; fddb_user_masked: string; nutrition_source: "biss" | "fddb"; biss_since: string;
+  timezone: string; scheduler_enabled: boolean; run_hr_max: number; body_height_cm: number | null; birth_date: string | null; protein_target_g: number; calorie_target_kcal: number; bike_ftp: number; walkpad_stride_m: number; walkpad_incline_pct: number; walkpad_garmin_upload: boolean; walkpad_max_speed_kmh: number; gym_treadmill_incline_pct: number; weather_places: string[]; fddb_user_masked: string; nutrition_source: "biss" | "fddb"; biss_since: string;
   keys: { anthropic_api_key: SettingsKey; openrouter_api_key: SettingsKey; hevy_api_key: SettingsKey; fddb_pw: SettingsKey; fddb_cookie: SettingsKey; fddb_phpsessid: SettingsKey };
 };
 export type SettingsUpdate = {
   openrouter_model?: string; llm_provider?: string; anthropic_model?: string; anthropic_effort?: string;
-  llm_monthly_budget_usd?: number; anthropic_api_key?: string; scheduler_enabled?: boolean; run_hr_max?: number; body_height_cm?: number; birth_date?: string; protein_target_g?: number; bike_ftp?: number; walkpad_stride_m?: number; walkpad_incline_pct?: number; walkpad_garmin_upload?: boolean; walkpad_max_speed_kmh?: number; gym_treadmill_incline_pct?: number; weather_places?: string[]; openrouter_api_key?: string; hevy_api_key?: string;
+  llm_monthly_budget_usd?: number; anthropic_api_key?: string; scheduler_enabled?: boolean; run_hr_max?: number; body_height_cm?: number; birth_date?: string; protein_target_g?: number; calorie_target_kcal?: number; bike_ftp?: number; walkpad_stride_m?: number; walkpad_incline_pct?: number; walkpad_garmin_upload?: boolean; walkpad_max_speed_kmh?: number; gym_treadmill_incline_pct?: number; weather_places?: string[]; openrouter_api_key?: string; hevy_api_key?: string;
   nutrition_source?: string; fddb_user?: string; fddb_pw?: string; fddb_cookie?: string; fddb_phpsessid?: string;
 };
 export type CoachVisual = { id: "weight" | "running" | "strength" | "sleep"; title: string; kind: "line" | "bars"; unit: string; description: string; captured_at: string; points: { date: string; value: number | null }[] };

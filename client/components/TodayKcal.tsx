@@ -34,7 +34,9 @@ export function TodayKcal({ first = false }: { first?: boolean }) {
   return (
     <Card className={gap}>
       <CardTitle title="Kalorien heute" sub={<>
-        <p>Ziel = Zufuhr, bei der dein Verbrauchsmodell das Ziel-Tempo der Phase erwartet (Mitte des Korridors). Erhalt = dieselbe Rechnung ohne Abnahme.</p>
+        {d.fixed
+          ? <p>Festes Ziel aus den Einstellungen. Das Tempo dazu rechnet das Verbrauchsmodell zurück: ≈ {Math.abs(d.goal_kg_per_week).toLocaleString("de-DE")} kg/Woche. Erhalt = Zufuhr ohne Abnahme.</p>
+          : <p>Ziel = Zufuhr, bei der dein Verbrauchsmodell das Ziel-Tempo der Phase erwartet (Mitte des Korridors). Erhalt = dieselbe Rechnung ohne Abnahme.</p>}
         <p>Grundverbrauch aus dem Modell + Bewegung {de0(d.active)} kcal ({d.active_is_today ? "bisher heute" : `typisch; bisher ${de0(d.active_today)}`}) + Verdauung. Mehr Training heute hebt das Ziel.</p>
         <p>Dynamisch: nimmst du langsamer ab als die Bilanz erwartet, lernt das Modell einen niedrigeren Verbrauch und das Ziel sinkt (und umgekehrt).</p>
         {d.floored && <p>Ziel auf deinen Ruheumsatz ({de0(d.resting)} kcal) angehoben.</p>}

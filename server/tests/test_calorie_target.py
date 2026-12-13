@@ -63,3 +63,18 @@ def test_target_never_below_resting(fake, monkeypatch):
 def test_fixed_protein_setting(monkeypatch):
     monkeypatch.setattr(settings, "protein_target_g", 160.0)
     assert ct.nutrition.protein_target() == 160
+
+
+def test_fixed_calorie_target_overrides_and_reports_implied_rate(fake, monkeypatch):
+    monkeypatch.setattr(settings, "calorie_target_kcal", 2200.0)
+    r = ct.today(date(2026, 12, 14))
+    assert r["fixed"] and r["target"] == 2200 and r["remaining"] == 1600
+    assert ct.intake_for(r["goal_rate_pct"], 2000, 450, 74) == pytest.approx(2200, abs=1)
+    assert r["target_min"] <= 2200 <= r["target_max"]
+
+
+def test_fixed_calorie_target_yields_to_maintenance_day(fake, monkeypatch):
+    monkeypatch.setattr(settings, "calorie_target_kcal", 2200.0)
+    monkeypatch.setattr(ct.cut, "is_maintenance", lambda d: True)
+    r = ct.today(date(2026, 12, 14))
+    assert not r["fixed"] and r["target"] == r["maintenance"]

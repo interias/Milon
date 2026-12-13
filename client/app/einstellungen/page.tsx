@@ -51,6 +51,7 @@ export default function Einstellungen() {
   const [hrMax, setHrMax] = useState("");
   const [height, setHeight] = useState("");
   const [protein, setProtein] = useState("");
+  const [kcalGoal, setKcalGoal] = useState("");
   const [birth, setBirth] = useState("");
   const [ftp, setFtp] = useState("");
   const [stride, setStride] = useState("");
@@ -77,7 +78,7 @@ export default function Einstellungen() {
 
   useEffect(() => {
     api.settingsGet()
-      .then((d) => { setS(d); applyLlm(d); setModel(d.openrouter_model); setScheduler(d.scheduler_enabled); setFood(d.nutrition_source); setHrMax(String(d.run_hr_max ?? "")); setHeight(String(d.body_height_cm ?? "")); setProtein(d.protein_target_g ? String(d.protein_target_g) : ""); setBirth(d.birth_date ?? ""); setFtp(String(d.bike_ftp ?? "")); setPad(d); setPlaces(d.weather_places ?? []); })
+      .then((d) => { setS(d); applyLlm(d); setModel(d.openrouter_model); setScheduler(d.scheduler_enabled); setFood(d.nutrition_source); setHrMax(String(d.run_hr_max ?? "")); setHeight(String(d.body_height_cm ?? "")); setProtein(d.protein_target_g ? String(d.protein_target_g) : ""); setKcalGoal(d.calorie_target_kcal ? String(d.calorie_target_kcal) : ""); setBirth(d.birth_date ?? ""); setFtp(String(d.bike_ftp ?? "")); setPad(d); setPlaces(d.weather_places ?? []); })
       .catch((e) => setErr(String(e)));
   }, []);
 
@@ -100,6 +101,8 @@ export default function Einstellungen() {
       if (birth && birth !== s.birth_date) body.birth_date = birth;
       const prot = protein.trim() ? parseFloat(protein.replace(",", ".")) : 0;
       if (!Number.isNaN(prot) && prot >= 0 && prot !== s.protein_target_g) body.protein_target_g = prot;
+      const kc = kcalGoal.trim() ? parseFloat(kcalGoal.replace(",", ".")) : 0;
+      if (!Number.isNaN(kc) && kc >= 0 && kc !== s.calorie_target_kcal) body.calorie_target_kcal = kc;
       const watts = parseFloat(ftp);
       if (!Number.isNaN(watts) && watts >= 0 && watts !== s.bike_ftp) body.bike_ftp = watts;
       const strideM = parseFloat(stride.replace(",", "."));
@@ -127,6 +130,7 @@ export default function Einstellungen() {
       setHrMax(String(updated.run_hr_max ?? ""));
       setHeight(String(updated.body_height_cm ?? ""));
       setProtein(updated.protein_target_g ? String(updated.protein_target_g) : "");
+      setKcalGoal(updated.calorie_target_kcal ? String(updated.calorie_target_kcal) : "");
       setBirth(updated.birth_date ?? "");
       setFtp(String(updated.bike_ftp ?? ""));
       setPad(updated);
@@ -252,6 +256,11 @@ export default function Einstellungen() {
               <span className="mb-1 block text-[11px] text-muted">Protein-Ziel in g/Tag</span>
               <input type="number" inputMode="decimal" min={0} max={400} step={5}
                 value={protein} onChange={(e) => setProtein(e.target.value)} placeholder="leer = 1,8 g/kg" className={INPUT} />
+            </label>
+            <label className="block w-48">
+              <span className="mb-1 block text-[11px] text-muted">Kalorienziel in kcal/Tag</span>
+              <input type="number" inputMode="decimal" min={0} max={6000} step={50}
+                value={kcalGoal} onChange={(e) => setKcalGoal(e.target.value)} placeholder="leer = automatisch" className={INPUT} />
             </label>
           </div>
         </Card>
