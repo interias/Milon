@@ -2,6 +2,24 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "Mess-Tor: Seiten messen (gegen Baseline)",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "perf"],
+      "options": { "cwd": "${workspaceFolder}/client" },
+      "problemMatcher": [],
+      "presentation": { "group": "milon", "panel": "dedicated", "reveal": "always", "clear": true }
+    },
+    {
+      "label": "Mess-Tor: Baseline neu speichern",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "perf:baseline"],
+      "options": { "cwd": "${workspaceFolder}/client" },
+      "problemMatcher": [],
+      "presentation": { "group": "milon", "panel": "dedicated", "reveal": "always", "clear": true }
+    },
+    {
       "label": "Design: HTML-Server",
       "type": "shell",
       "command": "python",
