@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Achievement, Hero, HeroAttribute, HeroBuff, HeroItem, HeroVault, Rarity, Weather } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
 import { Dialog } from "@/components/Dialog";
@@ -9,6 +9,7 @@ import { CLASS_COLOR, CLASS_NAME, ClassChooser, ClassMap, ClassMastery, ClassRea
 import { AttributeRadar, HeroFigure } from "@/components/HeroVisuals";
 import { Companion, HeroScene, SoundToggle } from "@/components/HeroLife";
 import { play } from "@/lib/hero-sound";
+import { toolAction, type BagTool } from "@/lib/hero-gear";
 
 // Farben/Tokens kommen aus dem .wow-Thema in globals.css.
 const rc = (r: Rarity) => `var(--rar-${r})`;
@@ -215,7 +216,7 @@ export function useItemTip(gear?: Gear) {
   return { bind, node };
 }
 
-export function Slot({ item, slot, bind, size = 44, upgrade = false, isNew = false }: { item?: HeroItem; slot?: string; bind?: ReturnType<ReturnType<typeof useItemTip>["bind"]>; size?: number; upgrade?: boolean; isNew?: boolean }) {
+export function Slot({ item, slot, bind, size = 44, upgrade = false, isNew = false, locked = false }: { item?: HeroItem; slot?: string; bind?: ReturnType<ReturnType<typeof useItemTip>["bind"]>; size?: number; upgrade?: boolean; isNew?: boolean; locked?: boolean }) {
   if (!item) {
     return <span className="wow-slot text-wow-edge" style={{ width: size, height: size }} title={slot ? `${SLOT_NAME[slot]} – leer` : undefined}>
       {slot && <Icon size={size * 0.45}>{SLOT_ICON[slot]}</Icon>}
@@ -224,8 +225,9 @@ export function Slot({ item, slot, bind, size = 44, upgrade = false, isNew = fal
   const col = rc(item.rarity);
   return <button type="button" {...bind} aria-label={item.name}
                  className={`wow-slot wow-slot-filled relative shrink-0 focus:outline-none focus-visible:ring-2 ${SHEEN.has(item.rarity) ? "wow-sheen" : ""} ${isNew ? "wow-new" : ""} ${item.anniversary ? "wow-anniv" : ""}`}
-                 style={{ width: size, height: size, color: col, ["--glow" as string]: col }}>
+                 style={{ width: size, height: size, color: col, ["--glow" as string]: col, ...(locked ? { opacity: 0.35, filter: "grayscale(.7)" } : {}) }}>
     <ItemIcon slot={item.slot} size={size} />
+    {locked && <span className="absolute bottom-0 right-0.5 text-wow-muted" aria-hidden="true"><Icon size={12}>{LOCK}</Icon></span>}
     {upgrade && <span className="absolute left-0.5 top-0 text-[11px] font-bold leading-none text-[#1eff00]" style={{ textShadow: "0 1px 1px #000" }} title="Verbesserung">▲</span>}
   </button>;
 }
@@ -662,8 +664,52 @@ export function HeroVaultCard({ data, onClaim }: { data: Hero; onClaim: (week: s
 // --- Taschen ------------------------------------------------------------------------------
 const BAG_ICON = <><path d="M6 8V6a6 6 0 0 1 12 0v2" /><path d="M4 8h16l-1.5 12.5a2 2 0 0 1-2 1.5h-9a2 2 0 0 1-2-1.5Z" /></>;
 
+// Werkzeug-Mauszeiger (SVG), Spitze oben links.
+const cursor = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}") 3 3, pointer`;
+const TOOL: Record<BagTool, { label: string; verb: string; color: string; icon: React.ReactNode; cursor: string }> = {
+  disenchant: {
+    label: "Entzaubern", verb: "entzaubert", color: "#b552f7",
+    icon: <><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" /><path d="m14 7 3 3" /><path d="M5 6v4" /><path d="M19 14v4" /><path d="M10 2v2" /><path d="M7 8H3" /><path d="M21 16h-4" /><path d="M11 3H9" /></>,
+    cursor: cursor('<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><path d="M5 5 L24 24" stroke="#000" stroke-width="6" stroke-linecap="round"/><path d="M5 5 L24 24" stroke="#b552f7" stroke-width="3" stroke-linecap="round"/><circle cx="5" cy="5" r="3.5" fill="#ffe9a8" stroke="#000"/></svg>'),
+  },
+  sell: {
+    label: "Verkaufen", verb: "verkauft", color: "#e8b923",
+    icon: <><circle cx="8" cy="8" r="6" /><path d="M18.09 10.37A6 6 0 1 1 10.34 18" /><path d="M7 6h1v4" /></>,
+    cursor: cursor('<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="11" cy="11" r="8.5" fill="#e8b923" stroke="#000" stroke-width="2"/><circle cx="11" cy="11" r="5" fill="none" stroke="#8a6a12" stroke-width="1.5"/></svg>'),
+  },
+};
+
 export function HeroBags({ items, gear, data }: { items: HeroItem[]; gear: Gear; data?: Hero }) {
   const { bind, node } = useItemTip(gear);
+  // Werkzeugmodus wie im Spiel: aktiv → jeder Klick entzaubert bzw. verkauft sofort; Esc oder erneuter Klick beendet.
+  const [tool, setTool] = useState<BagTool | null>(null);
+  const [ask, setAsk] = useState<HeroItem | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!tool) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !ask) setTool(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tool, ask]);
+  useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(null), 3500); return () => clearTimeout(t); }, [note]);
+  const sent = useRef(new Set<string>());  // Doppelklick auf dasselbe Teil schickt nur eine Anfrage
+  function run(item: HeroItem, t: BagTool) {
+    if (sent.current.has(item.id)) return;
+    sent.current.add(item.id);
+    void (t === "sell" ? gear.sell(item.id) : gear.disenchant(item.id));
+  }
+  function applyTool(item: HeroItem) {
+    if (!tool) return;
+    const what = toolAction(item, tool);
+    if (what === "equipped") setNote(`${item.name} ist angelegt – erst ablegen.`);
+    else if (what === "memory") setNote(`${item.name} ist ein Erinnerungsstück – nur fürs Archiv, nicht ${TOOL[tool].verb === "verkauft" ? "verkaufbar" : "zerlegbar"}.`);
+    else if (what === "confirm") setAsk(item);
+    else { setNote(null); run(item, tool); }
+  }
+  const slotBind = (it: HeroItem) => tool
+    ? { ...bind(it), onClick: () => applyTool(it), onContextMenu: undefined, draggable: false, onDragStart: undefined }
+    : bind(it);
+  const locked = (it: HeroItem) => !!tool && toolAction(it, tool) !== "go" && toolAction(it, tool) !== "confirm";
   const loose = items.filter((it) => !it.equipped && !it.mail);
   const mail = items.filter((it) => it.mail);
   const bags = data?.bags;
@@ -692,18 +738,44 @@ export function HeroBags({ items, gear, data }: { items: HeroItem[]; gear: Gear;
           })}
         </div>
       )}
-      <div className="flex flex-wrap gap-1.5">
+      <div role="toolbar" aria-label="Werkzeug" className="mb-2 flex flex-wrap items-center gap-1.5">
+        {(Object.keys(TOOL) as BagTool[]).map((k) => {
+          const t = TOOL[k], on = tool === k;
+          return <button key={k} type="button" aria-pressed={on} onClick={() => { setTool(on ? null : k); setNote(null); play("click"); }}
+                         title={on ? "Werkzeug ablegen (Esc)" : `${t.label}: jeder Klick auf einen Gegenstand ${t.verb} ihn sofort`}
+                         className="flex items-center gap-1.5 rounded border px-2.5 py-1 font-display text-xs font-bold transition"
+                         style={on ? { borderColor: t.color, color: "#120e0a", background: t.color, boxShadow: `0 0 10px ${t.color}` }
+                                   : { borderColor: "#6b5230", color: t.color, background: "linear-gradient(180deg, #3b2c18, #1d150c)" }}>
+            <Icon size={14}>{t.icon}</Icon>{t.label}
+          </button>;
+        })}
+        {tool && <span className="text-[11px] text-muted">Klick {TOOL[tool].verb} sofort · ab Legendär mit Rückfrage · <span className="hidden sm:inline"><kbd className="rounded border border-wow-edge-dim px-1">Esc</kbd> beendet</span><span className="sm:hidden">erneut tippen beendet</span></span>}
+      </div>
+      {note && <p role="status" className="mb-2 rounded border border-wow-edge-dim bg-black/40 px-2 py-1 text-[11px] text-wow-muted">{note}</p>}
+      <div className="flex flex-wrap gap-1.5 rounded-md transition [&_button]:cursor-[inherit]"
+           style={tool ? { cursor: TOOL[tool].cursor, boxShadow: `0 0 0 1px ${TOOL[tool].color}, 0 0 14px color-mix(in srgb, ${TOOL[tool].color} 35%, transparent)`, padding: 4, margin: -4 } : undefined}>
         {Array.from({ length: size }, (_, i) => loose[i]
-          ? <Slot key={loose[i].id} item={loose[i]} bind={bind(loose[i])} upgrade={loose[i].ilvl > (gear.equipment[loose[i].slot]?.ilvl ?? 0)} isNew={gear.isNew(loose[i].id)} />
+          ? <Slot key={loose[i].id} item={loose[i]} bind={slotBind(loose[i])} upgrade={!tool && loose[i].ilvl > (gear.equipment[loose[i].slot]?.ilvl ?? 0)} isNew={gear.isNew(loose[i].id)} locked={locked(loose[i])} />
           : <span key={`empty-${i}`} className="wow-slot" />)}
       </div>
       {mail.length > 0 && (
         <div className="mt-4 rounded-md border border-wow-edge-mid bg-black/30 p-3">
           <p className="font-display text-sm font-bold" style={{ color: TIP_YELLOW }}>✉ Briefkasten · {mail.length}</p>
           <p className="mb-2 text-[11px] text-muted">Deine Taschen sind voll. Verkaufe oder entzaubere etwas – dann rückt die Post automatisch nach.</p>
-          <div className="flex flex-wrap gap-1.5">{mail.map((it) => <Slot key={it.id} item={it} bind={bind(it)} />)}</div>
+          <div className="flex flex-wrap gap-1.5 [&_button]:cursor-[inherit]" style={tool ? { cursor: TOOL[tool].cursor } : undefined}>{mail.map((it) => <Slot key={it.id} item={it} bind={slotBind(it)} locked={locked(it)} />)}</div>
         </div>
       )}
+      {ask && tool && <Dialog title={`${ask.name} ${tool === "sell" ? "verkaufen" : "entzaubern"}?`} onClose={() => setAsk(null)}>
+        <div className="wow-tip mx-auto w-full max-w-sm"><ItemTooltipBody item={ask} /></div>
+        <p className="mt-3 text-center text-sm text-muted">{ask.rarity_label} – das lässt sich nicht rückgängig machen.</p>
+        <div className="mt-3 flex justify-center gap-2">
+          <button type="button" className={BTN} style={BTN_STYLE} onClick={() => setAsk(null)}>Behalten</button>
+          <button type="button" className={BTN} style={{ background: "linear-gradient(180deg, #b8131a, #6e0b0f)", borderColor: GOLD, color: TIP_YELLOW }}
+                  onClick={() => { run(ask, tool); setAsk(null); }}>
+            {tool === "sell" ? <>Verkaufen · <Money copper={ask.price ?? 0} /></> : `Entzaubern · +${ask.dust} Staub`}
+          </button>
+        </div>
+      </Dialog>}
       {node}
     </Card>
   );

@@ -60,6 +60,28 @@ export function applyOutfit(hero: Hero, slots: Record<string, string>): Hero {
   return rebuild(hero, equipment);
 }
 
+export type BagTool = "disenchant" | "sell";
+/** Ab hier fragt der Werkzeugmodus nach (Legendär, Artefakt). */
+const CONFIRM_RARITIES = new Set(["orange", "rot"]);
+
+/** Was ein Klick mit aktivem Werkzeug tut: gesperrt (angelegt, Erinnerungsstück, archiviert), nachfragen oder sofort. */
+export function toolAction(item: HeroItem, tool: BagTool): "equipped" | "memory" | "confirm" | "go" {
+  if (item.equipped) return "equipped";
+  if (item.archived || item.archivable || (tool === "sell" ? item.price == null : item.dust == null)) return "memory";
+  return CONFIRM_RARITIES.has(item.rarity) ? "confirm" : "go";
+}
+
+/** Verkaufen/Entzaubern lokal: Gegenstand verschwindet, Gold bzw. Staub kommt dazu.
+ *  Der Briefkasten rückt erst mit dem nächsten Server-Stand nach. */
+export function applyRemove(hero: Hero, itemId: string, tool: BagTool): Hero {
+  const item = hero.inventory.find((it) => it.id === itemId);
+  if (!item || toolAction(item, tool) === "equipped" || toolAction(item, tool) === "memory") return hero;
+  const inventory = hero.inventory.filter((it) => it.id !== itemId);
+  if (tool === "disenchant") return { ...hero, inventory, dust: hero.dust + (item.dust ?? 0) };
+  const price = item.price ?? 0;
+  return { ...hero, inventory, gold: hero.gold && { ...hero.gold, balance: hero.gold.balance + price, sold: hero.gold.sold + price } };
+}
+
 /** Legt einzelne Gegenstände an (Saison-Vorschlag ohne gespeichertes Set). */
 export function applyItems(hero: Hero, ids: string[]): Hero {
   return ids.reduce(applyEquip, hero);

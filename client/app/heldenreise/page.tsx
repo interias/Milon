@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cinzel } from "next/font/google";
 import { api, type Achievements, type Hero, type HeroItem, type Weather } from "@/lib/api";
 import { play } from "@/lib/hero-sound";
-import { applyEquip, applyEquipBest, applyItems, applyOutfit, applyUnequip } from "@/lib/hero-gear";
+import { applyEquip, applyEquipBest, applyItems, applyOutfit, applyRemove, applyUnequip } from "@/lib/hero-gear";
 import { HeroOutfits, OutfitSuggestion, type OutfitActions } from "@/components/HeroOutfits";
 import { WelcomeBack, useLastVisit } from "@/components/HeroLife";
 import { HeroEvent, HeroFestival, HeroTrainer } from "@/components/HeroEvents";
@@ -46,14 +46,15 @@ export default function Heldenreise() {
   const gearPending = useRef(0);
   const [gearError, setGearError] = useState<string | null>(null);
   const load = useCallback(() => api.hero().then((h) => { if (gearPending.current === 0) setHero(h); }).catch((e) => setErr(String(e))), []);
-  const changeGear = useCallback((local: (h: Hero) => Hero, send: () => Promise<unknown>) => {
+  const changeGear = useCallback((local: (h: Hero) => Hero, send: () => Promise<unknown>,
+                                   fx: () => void = () => play("equip"), failed = "Ausrüsten hat nicht geklappt") => {
     setHero((h) => (h ? local(h) : h));
-    play("equip");
+    fx();
     setGearError(null);
     gearPending.current += 1;
     gearQueue.current = gearQueue.current
       .then(send)
-      .catch(() => setGearError("Ausrüsten hat nicht geklappt – der gespeicherte Stand ist wieder da."))
+      .catch(() => setGearError(`${failed} – der gespeicherte Stand ist wieder da.`))
       .finally(() => { gearPending.current -= 1; if (gearPending.current === 0) void load(); });
     return Promise.resolve();
   }, [load]);
@@ -94,9 +95,11 @@ export default function Heldenreise() {
     equip: (itemId) => changeGear((h) => applyEquip(h, itemId), () => api.heroEquip(itemId)),
     unequip: (slot) => changeGear((h) => applyUnequip(h, slot), () => api.heroUnequip(slot)),
     equipBest: () => changeGear(applyEquipBest, () => api.heroEquipBest()),
-    disenchant: async (itemId) => { await api.heroDisenchant(itemId); play("chest"); await load(); },
+    disenchant: (itemId) => changeGear((h) => applyRemove(h, itemId, "disenchant"), () => api.heroDisenchant(itemId),
+                                       () => play("chest"), "Entzaubern hat nicht geklappt"),
     upgrade: async (itemId) => { await api.heroUpgrade(itemId); play("loot", "lila"); await load(); },
-    sell: async (itemId) => { await api.heroSell(itemId); play("loot", "weiss"); await load(); },
+    sell: (itemId) => changeGear((h) => applyRemove(h, itemId, "sell"), () => api.heroSell(itemId),
+                                 () => play("loot", "weiss"), "Verkaufen hat nicht geklappt"),
     archive: async (itemId) => { await api.heroArchive(itemId); play("chest"); await load(); },
     unarchive: async (itemId) => { await api.heroUnarchive(itemId); play("equip"); await load(); },
     dust: hero?.dust ?? 0,
