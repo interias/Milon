@@ -46,6 +46,9 @@ function PhotoViewer({ entry, initial, onClose }: { entry: ProgressEntry; initia
   </Dialog>;
 }
 
+/** Neueste Einträge sofort; ältere auf Wunsch. */
+const SHOWN = 2;
+
 export default function Fortschritt() {
   const [entries, setEntries] = useState<ProgressEntry[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -55,6 +58,7 @@ export default function Fortschritt() {
   const [viewer, setViewer] = useState<{ entry: ProgressEntry; view: string } | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [actionErr, setActionErr] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
 
   useEffect(() => {
     api.progressList().then(setEntries).catch((e) => setErr(String(e)));
@@ -90,7 +94,7 @@ export default function Fortschritt() {
         {!editor && (
           <button
             type="button" onClick={() => setEditor({})}
-            className="mt-1 shrink-0 rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110"
+            className="btn btn-primary mt-1 shrink-0"
           >
             + Neuer Eintrag
           </button>
@@ -115,7 +119,7 @@ export default function Fortschritt() {
             </div>
           )
         ) : (
-          sorted.map((e) =>
+          (all || editor?.entry ? sorted : sorted.slice(0, SHOWN)).map((e) =>
             editor?.entry?.id === e.id ? (
               <EntryEditor key={e.id} initial={e} onSaved={saved} onCancel={close} />
             ) : (
@@ -151,6 +155,7 @@ export default function Fortschritt() {
           )
         )}
       </div>
+      {!all && !editor?.entry && sorted.length > SHOWN && <button type="button" className="btn btn-secondary mt-4" onClick={() => setAll(true)}>Alle Einträge zeigen ({sorted.length})</button>}
       {viewer && <PhotoViewer entry={viewer.entry} initial={viewer.view} onClose={() => setViewer(null)} />}
     </>
   );

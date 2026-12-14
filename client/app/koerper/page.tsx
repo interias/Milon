@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type BodySummary, type WeightPoint } from "@/lib/api";
-import { Card, PageTitle } from "@/components/ui";
+import { Card, PageTitle, RangeSwitch, Disclosure } from "@/components/ui";
 import { Dialog } from "@/components/Dialog";
 import { BodyDetails } from "@/components/BodyDetails";
 import { EnergyBalance } from "@/components/EnergyBalance";
@@ -59,9 +59,7 @@ export default function Koerper() {
         {!summary.weight_date && <p className="mt-2 text-xs text-muted">Noch keine Gewichtsmessung</p>}
       </> : <p role="status" className="mt-3 text-xs text-muted">{state("summary")}</p>}
       <WeightRate onChange={() => setPhaseRevision((value) => value + 1)} />
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Zeitraum">
-        {RANGES.map(([days, label]) => <button key={days} type="button" aria-pressed={range === days} onClick={() => setRange(days)} className={`rounded border px-3 py-1.5 text-xs font-semibold ${range === days ? "border-accent bg-accent text-white" : "border-line text-muted"}`}>{label}</button>)}
-      </div>
+      <div className="mt-4"><RangeSwitch value={range} options={RANGES} onChange={setRange} /></div>
       {weight ? <WeightTube points={weight} raw={rawWeight} corridor={showCorridor} /> : <p role="status" className="mt-4 text-xs text-muted">{state("weight")}</p>}
       <div className="mt-2 flex flex-wrap justify-end gap-3 text-xs text-muted">
         <span className="flex gap-4">
@@ -70,14 +68,18 @@ export default function Koerper() {
         </span>
       </div>
     </Card>
-    <BodyProgress revision={measurementsRevision} />
-    <div id="umfaenge" className="mb-5 scroll-mt-20"><BodyCircumferences onChange={() => setMeasurementsRevision(value => value + 1)} /></div>
     <BodyComposition revision={measurementsRevision} />
+    <section className="mt-4" aria-label="Weitere Auswertungen">
+      <Disclosure title="Umfänge" hint="Taille, Bauch, Hüfte … eintragen und Verlauf" anchors={["umfaenge"]}>
+        <div id="umfaenge" className="scroll-mt-20"><BodyCircumferences onChange={() => setMeasurementsRevision(value => value + 1)} /></div>
+      </Disclosure>
+      <Disclosure title="Körperfortschritt" hint="Gewicht, Taille und Kraft gemeinsam"><BodyProgress revision={measurementsRevision} /></Disclosure>
+      <Disclosure title="Energiebilanz" hint="Verbrauch und Bilanz · ganz unter Ernährung"><EnergyBalance compact /></Disclosure>
+    </section>
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
       <button className="py-2 text-accent underline underline-offset-4" onClick={() => setDetails(true)}>Weitere Körperanalysen</button>
       <Link className="py-2 text-muted underline underline-offset-4" href="/koerper/fotos">Foto-Fortschritt ansehen</Link>
     </div>
-    <EnergyBalance compact />
     {details && <Dialog title="Weitere Körperanalysen" onClose={() => setDetails(false)}><BodyDetails /></Dialog>}
   </>;
 }

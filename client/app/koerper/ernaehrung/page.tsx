@@ -1,29 +1,62 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { api, type NutritionSummary, type ProteinPoint, type KcalPoint } from "@/lib/api";
-import { Card, PageTitle } from "@/components/ui";
+import { api, type NutritionSummary } from "@/lib/api";
+import { Card, PageTitle, RangeSwitch, Disclosure, Loading } from "@/components/ui";
 import { EnergyBalance } from "@/components/EnergyBalance";
-import { FoodInsights, MacroTrend, MacrosToday, MealSplit } from "@/components/NutritionInsights";
+import { FoodInsights, MacrosToday, MealSplit } from "@/components/NutritionInsights";
 import { RunTrendChart } from "@/components/RunTrendChart";
 import { Dialog } from "@/components/Dialog";
 import { de, de0, dm } from "@/lib/format";
 import { Info } from "@/components/Info";
 
+const SERIES = [["kcal", "Kalorien"], ["protein", "Protein"], ["carb", "KH"], ["fat", "Fett"]] as const;
+type Series = typeof SERIES[number][0];
+type HistoryPoint = { date: string; avg7: number | null; days7: number; value: number | null };
+
+/** Ein Verlauf für Kalorien und Makros; lädt nur die gewählte Reihe. */
+function NutritionHistory({ summary }: { summary: NutritionSummary | null }) {
+  const [series, setSeries] = useState<Series>("kcal");
+  const [points, setPoints] = useState<HistoryPoint[] | null>(null);
+  const [error, setError] = useState(false);
+  const [raw, setRaw] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setPoints(null); setError(false);
+    const load: Promise<HistoryPoint[]> = series === "kcal"
+      ? api.nutritionKcal(60).then((rows) => rows.map((r) => ({ date: r.date, avg7: r.avg7, days7: r.days7, value: r.kcal })))
+      : series === "protein"
+        ? api.nutritionProtein(60).then((rows) => rows.map((r) => ({ date: r.date, avg7: r.avg7, days7: r.days7, value: r.protein })))
+        : api.nutritionMacro(series, 60).then((rows) => rows.map((r) => ({ date: r.date, avg7: r.avg7, days7: r.days7, value: r.value })));
+    load.then((value) => { if (active) setPoints(value); }).catch(() => { if (active) setError(true); });
+    return () => { active = false; };
+  }, [series]);
+  const label = SERIES.find(([key]) => key === series)![1];
+  const unit = series === "kcal" ? "kcal" : "g";
+  return <Card className="mt-4 min-w-0">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold">Verlauf · 7-Tage-Mittel<Info>
+        <p>Bis zu 60 Tage · fehlende Tage bleiben offen</p>
+        {summary && <p className="mt-1">{summary.kcal_days_7} erfasste Kalorientage im 7-Tage-Fenster{summary.last_day ? ` · Stand ${dm(summary.last_day)}` : ""}</p>}
+      </Info></h2>
+      <RangeSwitch label="Reihe" value={series} options={SERIES} onChange={setSeries} />
+    </div>
+    {points ? <RunTrendChart label={`${series === "kcal" ? "Kalorien" : label === "KH" ? "Kohlenhydrate" : label} · 7-Tage-Mittel`} unit={unit} showPoints={false}
+      points={points.map((point) => ({ date: point.date, value: point.avg7, detail: `${point.days7} erfasste Tage im 7-Tage-Fenster` }))}
+      observations={raw ? points.map((point) => ({ date: point.date, value: point.value, detail: "Erfasste Tagesmenge" })) : []} />
+      : error ? <p className="mt-4 text-xs text-muted">Daten konnten nicht geladen werden.</p> : <Loading />}
+    <div className="mt-2 flex flex-wrap justify-end gap-2 text-xs text-muted"><label className="flex items-center gap-2"><input type="checkbox" checked={raw} onChange={(event) => setRaw(event.target.checked)} />Tageswerte</label></div>
+  </Card>;
+}
+
 export default function Ernaehrung() {
   const [summary, setSummary] = useState<NutritionSummary | null>(null);
-  const [protein, setProtein] = useState<ProteinPoint[] | null>(null);
-  const [kcal, setKcal] = useState<KcalPoint[] | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
-  const [rawProtein, setRawProtein] = useState(false);
-  const [rawKcal, setRawKcal] = useState(false);
   const [details, setDetails] = useState(false);
   useEffect(() => {
     let active = true;
     const failed = (key: string) => { if (active) setErrors((values) => [...values, key]); };
     api.nutritionSummary().then((value) => { if (active) setSummary(value); }).catch(() => failed("summary"));
-    api.nutritionProtein(60).then((value) => { if (active) setProtein(value); }).catch(() => failed("protein"));
-    api.nutritionKcal(60).then((value) => { if (active) setKcal(value); }).catch(() => failed("kcal"));
     return () => { active = false; };
   }, []);
   const state = (key: string) => errors.includes(key) ? "Daten konnten nicht geladen werden." : "Wird geladen …";
@@ -46,30 +79,11 @@ export default function Ernaehrung() {
       </Card>
       <EnergyBalance className="min-w-0" />
     </div>
-    <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
-      <Card className="min-w-0">
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold">Protein · Verlauf<Info>Bis zu 60 Tage · 7-Tage-Mittel</Info></h2>
-        {protein ? <RunTrendChart label="Protein · 7-Tage-Mittel" unit="g" showPoints={false} points={protein.map((point) => ({ date: point.date, value: point.avg7, detail: `${point.days7} erfasste Tage im 7-Tage-Fenster` }))} observations={rawProtein ? protein.map((point) => ({ date: point.date, value: point.protein, detail: "Erfasste Tagesmenge" })) : []} /> : <p className="mt-4 text-xs text-muted" role="status">{state("protein")}</p>}
-        <div className="mt-2 flex flex-wrap justify-end gap-2 text-xs text-muted"><label className="flex items-center gap-2"><input type="checkbox" checked={rawProtein} onChange={(event) => setRawProtein(event.target.checked)} />Tageswerte</label></div>
-      </Card>
-      <Card className="min-w-0">
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold">Kalorien · Verlauf<Info>
-          {summary && <p>{summary.kcal_days_7} erfasste Kalorientage im 7-Tage-Fenster{summary.last_day ? ` · Stand ${dm(summary.last_day)}` : ""}</p>}
-          <p className={summary ? "mt-1" : ""}>Bis zu 60 Tage · 7-Tage-Mittel</p>
-        </Info></h2>
-        {summary && <p className="mt-2 text-sm">Ø {de0(summary.kcal_avg7)} kcal/Tag</p>}
-        {kcal ? <RunTrendChart label="Kalorien · 7-Tage-Mittel" unit="kcal" showPoints={false} points={kcal.map((point) => ({ date: point.date, value: point.avg7, detail: `${point.days7} erfasste Tage im 7-Tage-Fenster` }))} observations={rawKcal ? kcal.map((point) => ({ date: point.date, value: point.kcal, detail: "Erfasste Tagesmenge" })) : []} /> : <p className="mt-4 text-xs text-muted" role="status">{state("kcal")}</p>}
-        <div className="mt-2 flex flex-wrap justify-end gap-2 text-xs text-muted"><label className="flex items-center gap-2"><input type="checkbox" checked={rawKcal} onChange={(event) => setRawKcal(event.target.checked)} />Tageswerte</label></div>
-      </Card>
-    </div>
-    <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
-      <MacroTrend macro="carb" />
-      <MacroTrend macro="fat" />
-    </div>
-    <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
-      <FoodInsights />
-      <MealSplit />
-    </div>
+    <NutritionHistory summary={summary} />
+    <section className="mt-4" aria-label="Weitere Auswertungen">
+      <Disclosure title="Lebensmittel" hint="am häufigsten und größte Quellen je Makro"><FoodInsights /></Disclosure>
+      <Disclosure title="Mahlzeiten" hint="Ø je Mahlzeit mit Protein-Anteil"><MealSplit /></Disclosure>
+    </section>
     {details && <Dialog title="Makros & Erfassungsdetails" onClose={() => setDetails(false)}>
       {summary?.last_day ? <div className="space-y-4 text-sm">
         <p className="text-xs text-muted">{dm(summary.window_start ?? summary.last_day)}–{dm(summary.last_day)} · {summary.recorded_days_7} Tage mit Ernährungseinträgen im 7-Tage-Fenster. Fehlende Tage zählen nicht als null oder als Zielverfehlung.</p>
