@@ -253,6 +253,34 @@ def strength_index(period: str = "3m") -> dict:
 
     # cohort/groups = aktiver Roster des letzten Monats (welche Übungen speisen den Index aktuell)
     active = basket.get(last_m, {})
+
+    def link_rows(a, b) -> dict:
+        """Ein Monatsschritt zum Nachrechnen: je Übung e1RM vorher/nachher, Gewicht, Beitrag."""
+        A, B = basket[a], basket[b]
+        cohort = [e for e in B if e in A]
+        if len(cohort) < 3:
+            return {"from": str(a), "to": str(b), "rows": [], "factor_pct": 0.0, "skipped": True}
+        w = _idx_weights(cohort, {e: B[e][0] for e in cohort})
+        rows = []
+        for e in sorted(cohort, key=lambda e: (B[e][0], e)):
+            rir = A[e][3] and B[e][3]
+            i = 1 if rir else 2
+            r = math.log(B[e][i] / A[e][i])
+            c = max(-_IDX_CLIP, min(_IDX_CLIP, r))
+            rows.append({"exercise": e, "muscle": B[e][0], "weight": round(w[e], 3), "e1rm_from": round(A[e][i], 1),
+                         "e1rm_to": round(B[e][i], 1), "change_pct": round((math.exp(r) - 1) * 100, 1),
+                         "clipped": abs(r) > _IDX_CLIP, "with_rir": rir, "contrib_pct": round(w[e] * c * 100, 2)})
+        total = sum(w[e] * _log_ratio(A[e], B[e]) for e in cohort)
+        return {"from": str(a), "to": str(b), "rows": rows, "factor_pct": round((math.exp(total) - 1) * 100, 2),
+                "skipped": False, "groups": len({B[e][0] for e in cohort})}
+
+    derivation = {
+        "chain": [{"month": str(m), "raw": round(raw_monthly[m], 1), "shown": round(disp[i], 1),
+                   "exercises": len(basket[m])} for i, m in enumerate(months)],
+        "last_link": link_rows(months[-2], last_m),
+        "eligible": int(df["exercise"].nunique()), "clip_pct": round((math.exp(_IDX_CLIP) - 1) * 100),
+        "rep_cap": E1RM_REP_CAP, "rir_max": RIR_MAX, "base_month": str(months[base_i]),
+    }
     return {
         "value": round(disp[-1]),
         "base_week": str(pd.Timestamp(weeks[0]).date()),  # Trainingsstart (Basis 100)
@@ -268,6 +296,7 @@ def strength_index(period: str = "3m") -> dict:
         "drivers_down": [as_driver(e, v) for e, v in ordered[::-1][:3] if v < 0],
         "cohort_size": len(active),
         "groups": len({v[0] for v in active.values()}),
+        "derivation": derivation,
     }
 
 

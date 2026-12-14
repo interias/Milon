@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cinzel } from "next/font/google";
 import { api, type Achievements, type Hero, type HeroItem, type Weather } from "@/lib/api";
 import { play } from "@/lib/hero-sound";
+import { applyEquip, applyEquipBest, applyUnequip } from "@/lib/hero-gear";
 import { WelcomeBack, useLastVisit } from "@/components/HeroLife";
 import { HeroEvent, HeroTrainer } from "@/components/HeroEvents";
 import { HeroDuel, HeroMounts, HeroMythic, HeroSagaCard } from "@/components/HeroDuels";
@@ -25,7 +26,23 @@ export default function Heldenreise() {
   const [hero, setHero] = useState<Hero | null>(null);
   const [ach, setAch] = useState<Achievements | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const load = useCallback(() => api.hero().then(setHero).catch((e) => setErr(String(e))), []);
+  // Ausrüsten wirkt sofort lokal; die Anfragen laufen der Reihe nach im Hintergrund.
+  // Erst wenn die Warteschlange leer ist, gilt wieder der Server-Stand (ältere Antworten werden verworfen).
+  const gearQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const gearPending = useRef(0);
+  const [gearError, setGearError] = useState<string | null>(null);
+  const load = useCallback(() => api.hero().then((h) => { if (gearPending.current === 0) setHero(h); }).catch((e) => setErr(String(e))), []);
+  const changeGear = useCallback((local: (h: Hero) => Hero, send: () => Promise<unknown>) => {
+    setHero((h) => (h ? local(h) : h));
+    play("equip");
+    setGearError(null);
+    gearPending.current += 1;
+    gearQueue.current = gearQueue.current
+      .then(send)
+      .catch(() => setGearError("Ausrüsten hat nicht geklappt – der gespeicherte Stand ist wieder da."))
+      .finally(() => { gearPending.current -= 1; if (gearPending.current === 0) void load(); });
+    return Promise.resolve();
+  }, [load]);
   useEffect(() => {
     load();
     api.runAchievements().then(setAch).catch(() => {});
@@ -60,9 +77,9 @@ export default function Heldenreise() {
   const [titles, setTitles] = useState(false);
   const gear = useMemo<Gear>(() => ({
     equipment: hero?.equipment ?? {},
-    equip: async (itemId) => { await api.heroEquip(itemId); play("equip"); await load(); },
-    unequip: async (slot) => { await api.heroUnequip(slot); play("equip"); await load(); },
-    equipBest: async () => { await api.heroEquipBest(); play("equip"); await load(); },
+    equip: (itemId) => changeGear((h) => applyEquip(h, itemId), () => api.heroEquip(itemId)),
+    unequip: (slot) => changeGear((h) => applyUnequip(h, slot), () => api.heroUnequip(slot)),
+    equipBest: () => changeGear(applyEquipBest, () => api.heroEquipBest()),
     disenchant: async (itemId) => { await api.heroDisenchant(itemId); play("chest"); await load(); },
     upgrade: async (itemId) => { await api.heroUpgrade(itemId); play("loot", "lila"); await load(); },
     sell: async (itemId) => { await api.heroSell(itemId); play("loot", "weiss"); await load(); },
@@ -70,7 +87,7 @@ export default function Heldenreise() {
     dragging, setDragging,
     isNew: (id) => !!seen && !seen.has(id),
     markSeen,
-  }), [hero, load, dragging, seen, markSeen]);
+  }), [hero, load, changeGear, dragging, seen, markSeen]);
 
   // Tabs: aktiver Tab steht im Hash (#erfolge usw.), damit Links direkt hinführen.
   const [tab, setTab] = useState<TabKey>("charakter");
@@ -128,6 +145,7 @@ export default function Heldenreise() {
           <LevelUpBanner level={hero.hero.level} title={hero.hero.title} />
           {reveal && <LootReveal item={reveal} onClose={() => setReveal(null)} />}
           <HeroLogTicker data={hero} onOpen={() => choose("log")} />
+          {gearError && <p role="alert" className="rounded-card border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">{gearError}</p>}
           <div>
             <div className="min-w-0">
               <div role="tablist" aria-label="Bereiche der Heldenreise"

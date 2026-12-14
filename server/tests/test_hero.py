@@ -83,6 +83,25 @@ def test_class_and_spec_from_ninety_days():
     assert hero.classify({}, runs.iloc[:0], d)["class"] == "moench"
 
 
+def test_class_detail_explains_the_rule_and_history():
+    d = date(2026, 10, 16)
+    runs = runs_frame([{"external_id": f"r{i}", "started_at": datetime(2026, 9, 1) + timedelta(days=3 * i),
+                        "distance_km": 6.0, "dur_min": 40.0, "zone": 1} for i in range(10)])
+    daily = {r.day: {"laufen": 100.0, "kraft": 0.0, "alltag": 0.0, "erfolge": 0, "ruhebonus": 0} for r in runs.itertuples()}
+    for i in range(5):  # 1.000 Lauf-EP vs. 1.000 Kraft-EP → 50 % Ausdauer = Paladin
+        daily[date(2026, 9, 2) + timedelta(days=3 * i)] = {"laufen": 0, "kraft": 200.0, "alltag": 0, "erfolge": 0, "ruhebonus": 0}
+    c = hero.classify(daily, runs, d)
+    det = c["detail"]
+    assert c["class"] == "paladin" and det["endurance_share"] == 0.5 and det["monk_reason"] is None
+    assert det["xp"] == {"laufen": 1000, "rad": 0, "kraft": 1000, "alltag": 0} and det["sessions"] == 15
+    assert det["to_jaeger_xp"] == round(0.65 / 0.35 * 1000 - 1000)   # ≈ 857 EP Ausdauer mehr
+    assert det["to_krieger_xp"] == round(0.65 / 0.35 * 1000 - 1000)  # symmetrisch bei 50 %
+    assert hero.classify({}, runs.iloc[:0], d)["detail"]["monk_reason"] == "keine Trainings-EP"
+    hist = hero.class_history(daily, runs, d, weeks=4)
+    assert [h["date"] for h in hist][-1] == d.isoformat() and hist[-1]["class"] == "paladin"
+    assert all(h["date"] <= d.isoformat() for h in hist)
+
+
 def test_drop_rarity_rules_and_deterministic_items():
     base = {"external_id": "x", "started_at": pd.Timestamp("2026-10-16 07:00"), "distance_km": 8.0,
             "dur_min": 48.0, "ef": 1.2, "zone": 1}

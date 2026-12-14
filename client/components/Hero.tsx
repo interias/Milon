@@ -315,9 +315,84 @@ function SpecChooser({ data, onChoose, onClose }: { data: Hero; onChoose: (spec:
   );
 }
 
+const CLASS_COLOR: Record<string, string> = { krieger: "#c69b6d", paladin: "#f48cba", jaeger: "#aad372", moench: "#00ff98" };
+const CLASS_NAME: Record<string, string> = { krieger: "Krieger", paladin: "Paladin", jaeger: "Jäger", moench: "Mönch" };
+
+/** Warum diese Klasse? Regel, eigene Position, Abstand zur Nachbarklasse und Verlauf der letzten Wochen. */
+function ClassBreakdown({ data, onClose }: { data: Hero; onClose: () => void }) {
+  const h = data.hero;
+  const d = h.class_detail;
+  const hist = (h.class_history ?? []).filter((p) => p.share != null);
+  const share = d?.endurance_share;
+  const pct = (v: number) => `${Math.round(v * 100)} %`;
+  const zones: [string, number, number][] = d ? [["krieger", 0, d.krieger_max], ["paladin", d.krieger_max, d.jaeger_min], ["jaeger", d.jaeger_min, 1]] : [];
+  const W = 300, H = 90;
+  const px = (i: number) => hist.length > 1 ? (i / (hist.length - 1)) * W : W / 2;
+  const py = (v: number) => H - v * H;
+  return (
+    <RunAnalysisDialog title={`Warum ${h.class_label}?`} onClose={onClose}>
+      {!d ? <p className="text-sm text-muted">{h.class_desc}</p> : <div className="space-y-4 text-sm">
+        <p className="text-muted">Die Klasse folgt deinen <b className="text-ink">Trainings-EP der letzten 90 Tage</b> ({dm(d.from)}–{dm(d.to)}):
+          Wie viel davon kommt aus Ausdauer (Laufen + Rad) und wie viel aus Kraft? Alltag zählt nur für den Mönch.</p>
+
+        {d.monk_reason ? <p className="rounded-md border px-3 py-2" style={{ borderColor: CLASS_COLOR.moench }}>
+          <b style={{ color: CLASS_COLOR.moench }}>Mönch</b>, weil: {d.monk_reason}.</p> : null}
+
+        {share != null && <div>
+          <p className="mb-1.5 font-display text-[11px] uppercase tracking-wider text-muted">Ausdauer-Anteil deiner Trainings-EP</p>
+          <div className="relative h-7 overflow-hidden rounded-md border border-black">
+            {zones.map(([k, a, b]) => <div key={k} className="absolute inset-y-0 grid place-items-center text-[11px] font-bold text-black/80"
+              style={{ left: `${a * 100}%`, width: `${(b - a) * 100}%`, background: `${CLASS_COLOR[k]}${k === h.class ? "" : "66"}` }}>{CLASS_NAME[k]}</div>)}
+            <div className="absolute inset-y-0 w-1 -translate-x-1/2 bg-white shadow-[0_0_0_1px_#000]" style={{ left: `${share * 100}%` }} />
+          </div>
+          <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted">
+            <span>0 % · nur Kraft</span><span>{pct(d.krieger_max)}</span><span>{pct(d.jaeger_min)}</span><span>100 % · nur Ausdauer</span>
+          </div>
+          <p className="mt-2">Du stehst bei <b style={{ color: TIP_YELLOW }}>{pct(share)}</b> Ausdauer.
+            {h.class !== "jaeger" && d.to_jaeger_xp ? <> Bis <b style={{ color: CLASS_COLOR.jaeger }}>Jäger</b> fehlen ≈ {de0(d.to_jaeger_xp)} EP Ausdauer (≈ {de0(d.to_jaeger_xp / 2.4)} min lockeres Laufen).</> : null}
+            {h.class !== "krieger" && d.to_krieger_xp ? <> Bis <b style={{ color: CLASS_COLOR.krieger }}>Krieger</b> fehlen ≈ {de0(d.to_krieger_xp)} EP Kraft (≈ {de0(d.to_krieger_xp / 6)} Arbeitssätze).</> : null}
+            <span className="text-muted"> Ältere Tage fallen nach 90 Tagen heraus — das verschiebt den Anteil auch ohne neues Training.</span></p>
+        </div>}
+
+        <div>
+          <p className="mb-1.5 font-display text-[11px] uppercase tracking-wider text-muted">EP der letzten 90 Tage</p>
+          <table className="w-full text-sm tabular-nums">
+            <tbody>
+              {([["Laufen", d.xp.laufen, "#aad372", "Ausdauer"], ["Rad", d.xp.rad, "#7fbf3f", "Ausdauer"], ["Kraft", d.xp.kraft, "#c69b6d", "Kraft"], ["Alltag", d.xp.alltag, "#00ff98", "nur Mönch-Regel"]] as const).map(([k, v, c, side]) =>
+                <tr key={k} className="border-b border-[#2a2118]">
+                  <td className="py-1"><span className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: c }} />{k}</td>
+                  <td className="py-1 text-right font-semibold">{de0(v)} EP</td>
+                  <td className="py-1 pl-3 text-right text-[11px] text-muted">{side}</td>
+                </tr>)}
+            </tbody>
+          </table>
+          <p className="mt-1.5 text-[11px] text-muted">Einheiten: {d.sessions} (mind. {d.min_sessions}) {d.sessions >= d.min_sessions ? "✓" : "✗"} · Alltag ≤ Training {d.xp.alltag <= d.xp.laufen + d.xp.rad + d.xp.kraft ? "✓" : "✗"}</p>
+        </div>
+
+        {hist.length > 1 && <div>
+          <p className="mb-1.5 font-display text-[11px] uppercase tracking-wider text-muted">Verlauf · Ausdauer-Anteil je Woche (90-Tage-Fenster)</p>
+          <svg viewBox={`-4 -4 ${W + 8} ${H + 8}`} className="h-auto w-full" aria-label="Verlauf des Ausdauer-Anteils">
+            {zones.map(([k, a, b]) => <rect key={k} x={0} width={W} y={py(b)} height={(b - a) * H} fill={CLASS_COLOR[k]} opacity={0.12} />)}
+            {[d.krieger_max, d.jaeger_min].map((v) => <line key={v} x1={0} x2={W} y1={py(v)} y2={py(v)} stroke="#6b5636" strokeDasharray="3 3" />)}
+            <polyline fill="none" stroke={TIP_YELLOW} strokeWidth={1.5} points={hist.map((p, i) => `${px(i)},${py(p.share!)}`).join(" ")} />
+            {hist.map((p, i) => <circle key={p.date} cx={px(i)} cy={py(p.share!)} r={3} fill={CLASS_COLOR[p.class] ?? "#888"} stroke="#000">
+              <title>{`${dm(p.date)} · ${CLASS_NAME[p.class] ?? p.class} · ${pct(p.share!)} Ausdauer`}</title></circle>)}
+          </svg>
+          <div className="flex justify-between text-[11px] text-muted"><span>{dm(hist[0].date)}</span><span>heute</span></div>
+          {(() => {
+            const changes = (h.class_history ?? []).filter((p, i, a) => i > 0 && p.class !== a[i - 1].class);
+            return changes.length ? <p className="mt-1 text-[11px] text-muted">Wechsel: {changes.map((p) => `${dm(p.date)} → ${CLASS_NAME[p.class] ?? p.class}`).join(" · ")}</p> : null;
+          })()}
+        </div>}
+      </div>}
+    </RunAnalysisDialog>
+  );
+}
+
 export function HeroHeader({ data, onSpec, onTitle, fromXp }: { data: Hero; onSpec: (spec: string | null) => Promise<void>; onTitle: () => void; fromXp?: number | null }) {
   const [choosing, setChoosing] = useState(false);
   const [details, setDetails] = useState(false);
+  const [why, setWhy] = useState(false);
   const h = data.hero;
   const shares: [string, number, string][] = [
     ["Laufen", h.shares.laufen, "#aad372"], ["Rad", h.shares.rad ?? 0, "#7fbf3f"], ["Kraft", h.shares.kraft, "#c69b6d"], ["Alltag", h.shares.alltag, "#00ff98"],
@@ -336,7 +411,9 @@ export function HeroHeader({ data, onSpec, onTitle, fromXp }: { data: Hero; onSp
                 style={{ borderColor: GOLD, color: TIP_YELLOW }} title="Level">{h.level}</span>
         </div>
         <div className="min-w-0 flex-1">
-          <h2 className="pr-9 text-2xl font-bold leading-none sm:pr-0 sm:text-3xl" style={{ color: h.class_color, textShadow: "0 2px 6px #000" }}>{h.class_label}</h2>
+          <h2 className="pr-9 text-2xl font-bold leading-none sm:pr-0 sm:text-3xl" style={{ color: h.class_color, textShadow: "0 2px 6px #000" }}>
+            <button type="button" onClick={() => setWhy(true)} title="Warum diese Klasse?" className="decoration-dotted underline-offset-4 hover:underline">{h.class_label}</button>
+            <button type="button" onClick={() => setWhy(true)} aria-label="Warum diese Klasse?" className="ml-2 align-middle text-xs font-normal underline decoration-dotted underline-offset-4" style={{ color: "var(--wow-gold-soft)", textShadow: "none" }}>warum?</button></h2>
           <p className="mt-1 font-display text-sm" style={{ color: "var(--wow-gold-soft)" }}>
             <button type="button" onClick={onTitle} className="underline decoration-dotted underline-offset-4" title="Titel wählen">&lt;{h.title_chosen ?? h.title}&gt;</button> · Stufe {h.level}
           </p>
@@ -366,7 +443,8 @@ export function HeroHeader({ data, onSpec, onTitle, fromXp }: { data: Hero; onSp
       <div className={`wow-rule my-4 ${details ? "" : "hidden sm:block"}`} />
       <div className={`gap-4 sm:grid sm:grid-cols-2 ${details ? "grid" : "hidden"}`}>
         <div>
-          <p className="mb-1.5 font-display text-[11px] uppercase tracking-wider text-muted">Klasse · Anteil der EP (90 T)</p>
+          <p className="mb-1.5 flex justify-between font-display text-[11px] uppercase tracking-wider text-muted">Klasse · Anteil der EP (90 T)
+            <button type="button" onClick={() => setWhy(true)} className="normal-case tracking-normal underline decoration-dotted underline-offset-4" style={{ color: "var(--wow-gold-soft)" }}>Aufschlüsselung →</button></p>
           <div className="flex h-2.5 overflow-hidden rounded-full border border-black">
             {shares.map(([k, v, c]) => <div key={k} style={{ width: `${v * 100}%`, background: c }} title={`${k} ${Math.round(v * 100)} %`} />)}
           </div>
@@ -392,6 +470,7 @@ export function HeroHeader({ data, onSpec, onTitle, fromXp }: { data: Hero; onSp
         </div>
       </div>
       {choosing && <SpecChooser data={data} onChoose={onSpec} onClose={() => setChoosing(false)} />}
+      {why && <ClassBreakdown data={data} onClose={() => setWhy(false)} />}
     </Card>
   );
 }
