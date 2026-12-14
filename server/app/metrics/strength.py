@@ -604,8 +604,55 @@ _GROUPS_FIRST = [
 ]
 
 
+# Hevys primary_muscle_group → Milon-Gruppe. Die Vorlage ist die Wahrheit; Stichwörter nur als Rückfall
+# (Übung ohne Vorlage/Katalogeintrag, z. B. Altbestand oder eigene Übung vor dem nächsten Katalog-Abruf).
+_HEVY_GROUP = {
+    "chest": "Brust", "shoulders": "Schultern", "traps": "Schultern",
+    "lats": "Rücken", "upper_back": "Rücken", "lower_back": "Rücken",
+    "quadriceps": "Beine", "hamstrings": "Beine", "glutes": "Beine", "calves": "Beine",
+    "adductors": "Beine", "abductors": "Beine",
+    "biceps": "Bizeps", "forearms": "Bizeps", "triceps": "Trizeps", "abdominals": "Core",
+}
+_NAME_GROUPS: dict = {}   # Merker: Engine + DB-Stand → {Übungsname (klein): Gruppe}
+_NAME_GROUPS_RECHECK = 2.0
+
+
+def _name_groups() -> dict:
+    """Übungsname → Gruppe über die Hevy-Vorlage: jeder Name, unter dem Sätze einer Vorlage liegen,
+    plus der Katalogtitel. Neu gelesen, wenn sich Engine oder DB-Stand ändern (Prüfung höchstens alle 2 s)."""
+    import time
+    from ..data_cache import version
+    now = time.monotonic()
+    memo = _NAME_GROUPS
+    if memo.get("engine") is engine and now - memo.get("checked", -1e9) < _NAME_GROUPS_RECHECK:
+        return memo["map"]
+    ver = version()
+    if memo.get("engine") is engine and memo.get("version") == ver:
+        memo["checked"] = now
+        return memo["map"]
+    out: dict = {}
+    try:
+        with engine.connect() as con:
+            rows = con.exec_driver_sql(
+                "SELECT h.title, h.muscle FROM hevy_exercise_catalog h WHERE h.muscle IS NOT NULL "
+                "UNION SELECT DISTINCT ws.exercise, h.muscle FROM workout_sets ws "
+                "JOIN hevy_exercise_catalog h ON h.id = ws.exercise_template_id WHERE h.muscle IS NOT NULL").fetchall()
+        for name, muscle in rows:
+            group = _HEVY_GROUP.get(muscle)
+            if group and name:
+                out[name.lower()] = group
+    except Exception:  # Tabelle fehlt (frische DB, Tests) → nur Stichwörter
+        out = {}
+    memo.clear()
+    memo.update(engine=engine, version=ver, checked=now, map=out)
+    return out
+
+
 def _muscle_group(name: str) -> str:
     n = (name or "").lower()
+    mapped = _name_groups().get(n)
+    if mapped:
+        return mapped
     for group, kws in _GROUPS_FIRST + _GROUPS:
         if any(k in n for k in kws):
             return group
