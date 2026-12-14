@@ -319,6 +319,24 @@ def disenchant_item(body: EquipInput) -> dict:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@router.post("/archive")
+def archive_item(body: EquipInput) -> dict:
+    try:
+        return hero.archive(body.item_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Gegenstand nicht im Inventar.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/unarchive")
+def unarchive_item(body: EquipInput) -> dict:
+    try:
+        return hero.unarchive(body.item_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Gegenstand nicht im Archiv.") from exc
+
+
 @router.post("/upgrade")
 def upgrade_item(body: EquipInput) -> dict:
     try:

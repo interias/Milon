@@ -87,6 +87,8 @@ export type Gear = {
   disenchant: (itemId: string) => Promise<void>;
   upgrade: (itemId: string) => Promise<void>;
   sell: (itemId: string) => Promise<void>;
+  archive: (itemId: string) => Promise<void>;
+  unarchive: (itemId: string) => Promise<void>;
   dust: number;
   dragging: string | null;
   setDragging: (slot: string | null) => void;
@@ -103,11 +105,14 @@ function ItemTooltipBody({ item, worn = false }: { item: HeroItem; worn?: boolea
   return <>
     {worn && <p className="mb-0.5 text-[11px] text-[#9d9d9d]">Derzeit angelegt</p>}
     <p className="text-[15px] font-bold leading-snug" style={{ color: rc(item.rarity) }}>{item.name}</p>
-    <p style={{ color: TIP_YELLOW }}>Gegenstandsstufe {item.ilvl}{item.upgrades ? <span style={{ color: "#1eff00" }}> · Aufwertung {item.upgrades}/3</span> : null}</p>
+    <p style={{ color: TIP_YELLOW }}>Gegenstandsstufe {item.ilvl + (item.glanz ?? 0)}{item.upgrades ? <span style={{ color: "#1eff00" }}> · Aufwertung {item.upgrades}/3</span> : null}
+      {item.glanz ? <span style={{ color: "#ffe9a8" }}> · Jahresglanz +{item.glanz}</span> : null}</p>
     <p className="flex justify-between gap-6"><span>{item.slot_label}</span><span>{item.rarity_label}</span></p>
     {item.effect && <p style={{ color: "#1eff00" }}>{item.effect}</p>}
     <p style={{ color: "#1eff00" }}>Verdient: {item.reason}</p>
     {item.lucky && <p style={{ color: "#1eff00" }}>Glücksfund: eine Stufe besser als verdient</p>}
+    {item.anniversary && <p style={{ color: "#ffe9a8" }}>✦ Heute ist sein Jahrestag</p>}
+    {item.archived && <p style={{ color: "#9d9d9d" }}>Im Archiv der Trophäenhalle</p>}
     {item.set && <p className="mt-1" style={{ color: TIP_YELLOW }}>Garnitur {item.set}{item.set_worn ? ` (${item.set_worn} angelegt)` : ""}</p>}
     {item.set_bonus?.map((b) => <p key={b.pieces} className="text-[12px]" style={{ color: b.active ? "#1eff00" : "#9d9d9d" }}>({b.pieces}) Set: {b.text}</p>)}
     <p className="mt-1 italic" style={{ color: TIP_YELLOW }}>„{item.flavor}“</p>
@@ -131,7 +136,7 @@ export function useItemTip(gear?: Gear) {
   const [confirmDe, setConfirmDe] = useState(false);
   const [confirmSell, setConfirmSell] = useState(false);
   const worn = (item: HeroItem) => gear?.equipment[item.slot];
-  const canEquip = (item: HeroItem) => !!gear && !item.equipped;
+  const canEquip = (item: HeroItem) => !!gear && !item.equipped && !item.archived;
   const bind = (item: HeroItem) => ({
     onMouseEnter: (e: React.MouseEvent) => { setTip({ item, x: e.clientX, y: e.clientY }); gear?.markSeen(item.id); },
     onMouseMove: (e: React.MouseEvent) => setTip({ item, x: e.clientX, y: e.clientY }),
@@ -166,7 +171,10 @@ export function useItemTip(gear?: Gear) {
         <div className="wow-tip w-full max-w-sm"><ItemTooltipBody item={open} /><IlvlDiff item={open} worn={worn(open)} /></div>
         {!open.equipped && worn(open) && worn(open)!.id !== open.id && <div className="wow-tip w-full max-w-sm"><ItemTooltipBody item={worn(open)!} worn /></div>}
       </div>
-      {gear && <div className="mt-4 flex flex-wrap justify-center gap-2">
+      {gear && open.archived && <div className="mt-4 flex justify-center">
+        <button type="button" disabled={busy} className={BTN} style={BTN_STYLE} onClick={() => act(() => gear.unarchive(open.id))}>Aus dem Archiv holen</button>
+      </div>}
+      {gear && !open.archived && <div className="mt-4 flex flex-wrap justify-center gap-2">
         {open.equipped
           ? <button type="button" disabled={busy} className={BTN} style={BTN_STYLE} onClick={() => act(() => gear.unequip(open.slot))}>Ablegen</button>
           : <button type="button" disabled={busy} className={BTN} style={BTN_STYLE} onClick={() => act(() => gear.equip(open.id))}>{worn(open) ? "Anlegen (tauschen)" : "Anlegen"}</button>}
@@ -182,7 +190,12 @@ export function useItemTip(gear?: Gear) {
             {confirmSell ? <>Wirklich verkaufen? <Money copper={open.price} /></> : <>Verkaufen · <Money copper={open.price} /></>}
           </button>
         )}
-        {!open.equipped && (
+        {!open.equipped && open.archivable && (
+          <button type="button" disabled={busy} className={BTN} style={{ ...BTN_STYLE, color: "#ffe9a8" }}
+                  title="Erinnerungsstück: kein Taschenplatz, zählt weiter für die Trophäenhalle"
+                  onClick={() => act(() => gear.archive(open.id))}>Ins Archiv legen</button>
+        )}
+        {!open.equipped && !open.archivable && (
           <button type="button" disabled={busy} className={BTN}
                   style={confirmDe ? { background: "linear-gradient(180deg, #b8131a, #6e0b0f)", borderColor: GOLD, color: TIP_YELLOW } : { ...BTN_STYLE, color: "#b552f7" }}
                   onClick={() => confirmDe ? act(() => gear.disenchant(open.id)) : setConfirmDe(true)}>
@@ -190,6 +203,7 @@ export function useItemTip(gear?: Gear) {
           </button>
         )}
       </div>}
+      {gear && !open.archived && open.archivable && !open.equipped && <p className="mt-2 text-center text-[11px] text-muted">Ab Episch und Bestzeiten sind Erinnerungen: nicht verkauf- oder zerlegbar.</p>}
       {gear && <p className="mt-2 text-center text-[11px] text-muted">Arkanstaub: {gear.dust}</p>}
     </RunAnalysisDialog>}
   </>;
@@ -204,7 +218,7 @@ export function Slot({ item, slot, bind, size = 44, upgrade = false, isNew = fal
   }
   const col = rc(item.rarity);
   return <button type="button" {...bind} aria-label={item.name}
-                 className={`wow-slot wow-slot-filled relative shrink-0 focus:outline-none focus-visible:ring-2 ${SHEEN.has(item.rarity) ? "wow-sheen" : ""} ${isNew ? "wow-new" : ""}`}
+                 className={`wow-slot wow-slot-filled relative shrink-0 focus:outline-none focus-visible:ring-2 ${SHEEN.has(item.rarity) ? "wow-sheen" : ""} ${isNew ? "wow-new" : ""} ${item.anniversary ? "wow-anniv" : ""}`}
                  style={{ width: size, height: size, color: col, ["--glow" as string]: col }}>
     <ItemIcon slot={item.slot} size={size} />
     {upgrade && <span className="absolute left-0.5 top-0 text-[11px] font-bold leading-none text-[#1eff00]" style={{ textShadow: "0 1px 1px #000" }} title="Verbesserung">▲</span>}
@@ -852,6 +866,7 @@ function LogLine({ e, linkable = true }: { e: Hero["log"][number]; linkable?: bo
     case "schrein": return <span style={{ color: "#6fd3e8" }}>Schrein entdeckt: {name("#6fd3e8")}{e.xp ? ` (+${e.xp} EP)` : ""}</span>;
     case "schatz": return <span style={{ color: "#ffd100" }}>Schatz gefunden: {name("#ffd100")}{e.xp ? ` (+${e.xp} EP)` : ""}</span>;
     case "truhe": return <span style={{ color: "#00aa00" }}>Ihr wählt aus der Truhe: {name(e.rarity ? rc(e.rarity) : "#fff")}.</span>;
+    case "jahrestag": return <span style={{ color: "#ffe9a8" }}>✦ {e.text.split(":")[0]}: {name(e.rarity ? rc(e.rarity) : "#fff")} – {e.text.split(" – ").slice(1).join(" – ")}</span>;
     default: return <span>{e.text}</span>;
   }
 }
@@ -950,5 +965,40 @@ export function HeroLogTicker({ data, onOpen }: { data: Hero; onOpen?: () => voi
         </ol>
       )}
     </div>
+  );
+}
+
+// --- Trophäenhalle: Punkte, Stufe, Vitrinen (Archiv + Erinnerungen in den Taschen) -----------
+export function HeroTrophyHall({ data, gear }: { data: Hero; gear: Gear }) {
+  const { bind, node } = useItemTip(gear);
+  const h = data.hall;
+  if (!h) return null;
+  const all = new Map([...data.inventory, ...(data.archive ?? [])].map((it) => [it.id, it] as const));
+  const pct = ((h.points % h.step) / h.step) * 100;
+  return (
+    <Card>
+      <CardTitle title="Trophäenhalle" sub={`Punkte je Gegenstand nach Seltenheit, je Grund einmal · alle ${h.step} Punkte eine Hallenstufe: +1 % Gold, +1 Taschenplatz`} />
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="font-display text-2xl font-bold" style={{ color: TIP_YELLOW }}>Stufe {h.level}</span>
+        <span className="text-sm tabular-nums">{h.points.toLocaleString("de-DE")} Punkte · nächste Stufe bei {h.next_at.toLocaleString("de-DE")}</span>
+        <span className="text-sm" style={{ color: "#1eff00" }}>+{h.gold_pct} % Gold · +{h.bag_slots} Taschenplätze</span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#0a0807]"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: TIP_YELLOW }} /></div>
+      <p className="mt-1 text-[11px] text-muted">{h.archived} im Archiv · Archivieren: Gegenstand antippen → „Ins Archiv legen“ (ab Episch oder Bestzeit).</p>
+      <div className="mt-3 space-y-3">
+        {h.cases.map((c) => (
+          <div key={c.key}>
+            <p className="mb-1 font-display text-[11px] uppercase tracking-wider text-muted">{c.label} · {c.items.length}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {c.items.map((id) => all.get(id)).filter(Boolean).map((it) => (
+                <span key={it!.id} className={it!.archived ? "opacity-90" : ""}><Slot item={it!} bind={bind(it!)} size={40} /></span>
+              ))}
+            </div>
+          </div>
+        ))}
+        {h.cases.length === 0 && <p className="text-sm text-muted">Noch keine Erinnerungsstücke – epische Beute und Bestzeiten landen hier.</p>}
+      </div>
+      {node}
+    </Card>
   );
 }

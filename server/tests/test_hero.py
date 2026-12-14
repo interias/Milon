@@ -317,8 +317,9 @@ def test_disenchant_upgrade_and_title(hero_db, monkeypatch):
     client.post("/hero/equip", json={"item_id": worn["id"]})
     assert client.post("/hero/disenchant", json={"item_id": worn["id"]}).status_code == 409  # angelegt
     assert client.post("/hero/upgrade", json={"item_id": keep["id"]}).status_code == 409  # kein Staub
+    junk = next(it for it in items[1:-1] if not it["archivable"])
     gained = sum(client.post("/hero/disenchant", json={"item_id": it["id"]}).json()["dust"]
-                 for it in items[1:-1] if it["slot"] != worn["slot"] or it["id"] != worn["id"])
+                 for it in items[1:-1] if not it["archivable"] and it["id"] != worn["id"])
     o = hero.overview(TODAY)
     assert o["dust"] == gained and junk["id"] not in {it["id"] for it in o["inventory"]}
     if gained >= 10:

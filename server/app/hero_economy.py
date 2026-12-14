@@ -73,6 +73,9 @@ def earnings(data: dict, start: date) -> list[tuple[date, int, str]]:
     for dg in data.get("world", {}).get("dungeons", []):
         if dg["cleared"] and date.fromisoformat(dg["cleared_on"]) >= start:
             out.append((date.fromisoformat(dg["cleared_on"]), dg["gold"] * GOLD, "Erkundung"))
+    hall = data.get("hall_gold", 1.0)  # Trophäenhalle: +1 % Gold je Hallenstufe
+    if hall != 1.0:
+        out = [(d, c if src == "Startkapital" else int(round(c * hall)), src) for d, c, src in out]
     return out
 
 

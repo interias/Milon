@@ -240,3 +240,52 @@ def test_festival_bonus_outside_cap_gold_and_tokens():
     assert ev["tokens"] == 4
     assert hero.set_bonus_text("des Winterhauchs")[0]["pieces"] == 2
     assert "%" in hero.set_bonus_text("des Herbstwinds")[0]["text"] and " %" in hero.set_bonus_text("des Herbstwinds")[0]["text"]
+
+
+def test_archive_trophy_hall_and_no_sale_of_memories(hero_db, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import hero as hero_api
+    _seeded(hero_db, monkeypatch)
+    o = hero.overview(TODAY)
+    keep = [it for it in o["inventory"] if it["archivable"]]
+    plain = [it for it in o["inventory"] if not it["archivable"]]
+    assert keep and plain
+    app = FastAPI()
+    app.include_router(hero_api.router)
+    client = TestClient(app)
+    epic = keep[0]
+    assert epic["price"] is None and epic["dust"] is None
+    assert client.post("/hero/sell", json={"item_id": epic["id"]}).status_code == 409
+    assert client.post("/hero/disenchant", json={"item_id": epic["id"]}).status_code == 409
+    assert client.post("/hero/archive", json={"item_id": plain[0]["id"]}).status_code == 409
+    hero.equip(epic["id"], TODAY)
+    assert client.post("/hero/archive", json={"item_id": epic["id"]}).status_code == 409  # angelegt
+    hero.unequip(epic["slot"])
+    assert client.post("/hero/archive", json={"item_id": epic["id"]}).status_code == 200
+    o2 = hero.overview(TODAY)
+    assert epic["id"] not in {it["id"] for it in o2["inventory"]}
+    assert [it["id"] for it in o2["archive"]] == [epic["id"]] and o2["hall"]["archived"] == 1
+    assert o2["hall"]["points"] == o["hall"]["points"]  # Archiviertes zählt weiter
+    assert client.post("/hero/equip", json={"item_id": epic["id"]}).status_code == 404
+    assert client.post("/hero/unarchive", json={"item_id": epic["id"]}).status_code == 200
+    assert epic["id"] in {it["id"] for it in hero.overview(TODAY)["inventory"]}
+    assert client.post("/hero/unarchive", json={"item_id": epic["id"]}).status_code == 404
+
+
+def test_hall_points_once_per_reason_and_levels():
+    inv = [{"id": "a", "rarity": "lila", "reason": "neue Bestzeit über 5 km", "date": "2026-10-01"},
+           {"id": "b", "rarity": "orange", "reason": "neue Bestzeit über 5 km", "date": "2026-10-02"},
+           {"id": "c", "rarity": "rot", "reason": "Marathon", "date": "2026-10-03", "source": "beute"},
+           {"id": "d", "rarity": "rot", "reason": "Ultra", "date": "2026-10-04", "source": "gipfel"},
+           {"id": "e", "rarity": "rot", "reason": "Everest", "date": "2026-10-05", "festival": "ostern"}]
+    hall = hero.trophy_hall(inv, [])
+    assert hall["points"] == 15 + 40 * 3 and hall["level"] == 1 and hall["gold_pct"] == 1 and hall["bag_slots"] == 1
+    assert {c["key"] for c in hall["cases"]} == {"bestzeit", "sonst", "gipfel", "saison"}
+
+
+def test_anniversary_glow_capped_and_log():
+    it = {"date": "2023-12-14"}
+    assert hero.glanz_years(it, date(2026, 12, 14)) == 3 and hero.glanz_years(it, date(2030, 1, 1)) == 3
+    assert hero.glanz_years({"date": "2025-12-15"}, date(2026, 12, 14)) == 0
+    assert hero._anniversary({"date": "2025-12-14"}, date(2026, 12, 14))
