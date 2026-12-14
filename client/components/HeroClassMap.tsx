@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import type { HeroClassChoice } from "@/lib/api";
 import type { HeroClassDetail, HeroClassPoint } from "@/lib/api";
 import { dm } from "@/lib/format";
 
@@ -82,6 +84,61 @@ export function ClassReading({ detail: d, affinity }: { detail: HeroClassDetail;
       {parts && <p className="text-[11px] text-muted">
         Schamane {d.shaman_ok ? "✓ wählbar" : "✗ nicht wählbar"} · Laufen {pct(parts.laufen)}, Rad {pct(parts.rad)}, Kraft {pct(parts.kraft)}
         {" "}(je ≥ 20 % nötig, bleibt bis unter 15 %)</p>}
+    </div>
+  );
+}
+
+/** Klasse wählen: Bonus je Klasse, ◆ = Neigung, Kosten (erste Wahl frei, 7 T Reue, danach Abklingzeit + Gold). */
+export function ClassChooser({ choice: c, onChoose }: { choice: HeroClassChoice; onChoose: (cls: string | null) => Promise<void> }) {
+  const [pick, setPick] = useState<string | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const gold = Math.floor(c.balance / 10000);
+  const cost = c.first ? "Die erste Wahl ist frei." : c.free ? `Gratis zurücknehmbar bis ${dm(c.reue_until!)}.`
+    : c.blocked ? `Abklingzeit bis ${dm(c.cooldown_until!)}.` : `Wechsel kostet ${c.gold} Gold (du hast ${gold}).`;
+  const paid = !c.free && !c.blocked;
+  async function go(cls: string | null) {
+    setBusy(true); setError(null);
+    try { await onChoose(cls); setPick(undefined); } catch (e) { setError(e instanceof Error ? e.message : "Fehlgeschlagen."); }
+    finally { setBusy(false); }
+  }
+  const label = (k: string | null) => (k ? CLASS_NAME[k] ?? k : "Der Natur folgen");
+  return (
+    <div className="space-y-2">
+      <p className="font-display text-[11px] uppercase tracking-wider text-muted">Klasse wählen</p>
+      <p className="text-[12px] text-muted">Die gewählte Klasse bestimmt Porträt, Farbe und Bonus ab heute; vergangene EP bleiben.
+        Klasse und Fokus zusammen höchstens +{Math.round(c.rules.role_cap * 100)} % je Einheit. {cost}
+        {c.chosen && c.chosen === c.affinity ? <> Wahl = Neigung: <b style={{ color: YELLOW }}>Resonanz</b>, {Math.round(c.rules.resonance * 100)} % Chance auf bessere Truhe.</> : null}</p>
+      {c.fit && c.fit.share != null && <div>
+        <div className="flex justify-between text-[11px] text-muted"><span>Passung · {c.fit.days} T (EP mit Klassenbonus)</span><span>{pct(c.fit.share)}</span></div>
+        <div className="h-1.5 overflow-hidden rounded bg-black/60"><div className="h-full" style={{ width: pct(c.fit.share), background: CLASS_COLOR[c.chosen!] }} /></div>
+      </div>}
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {c.options.map((o) => {
+          const active = c.chosen === o.key;
+          return <button key={o.key} type="button" disabled={busy || !o.available || active || c.blocked} onClick={() => setPick(o.key)}
+            aria-pressed={active}
+            className="rounded-md border p-2 text-left text-xs disabled:cursor-not-allowed hover:brightness-110"
+            style={{ borderColor: active || pick === o.key ? o.color : "var(--color-wow-edge)", opacity: o.available ? 1 : 0.45,
+                     background: active ? `${o.color}22` : undefined }}>
+            <b style={{ color: o.color }}>{o.label}</b>{o.affinity ? <span style={{ color: YELLOW }} title="Deine Neigung"> ◆</span> : null}
+            {active ? <span className="text-muted"> · gewählt</span> : null}
+            <span className="block text-muted">{o.available ? o.bonus : o.key === "moench" ? "Nur wenn deine Neigung Mönch ist." : "Braucht Lauf, Rad und Kraft je ≥ 20 %."}</span>
+          </button>;
+        })}
+      </div>
+      <button type="button" disabled={busy || c.chosen == null || c.blocked} onClick={() => setPick(null)}
+        className="w-full rounded-md border border-wow-edge p-2 text-left text-xs text-muted disabled:opacity-50 hover:brightness-110">
+        <b style={{ color: YELLOW }}>Der Natur folgen</b> – zeigt deine Neigung, ohne Bonus. Kostenlos, startet aber die Abklingzeit.
+        {c.chosen == null ? " · aktiv" : ""}</button>
+      {pick !== undefined && <div className="rounded-md border p-2 text-xs" style={{ borderColor: pick ? CLASS_COLOR[pick] : YELLOW }}>
+        <p><b>{label(pick)}</b> wählen? {paid && pick ? `Kostet ${c.gold} Gold. ` : ""}{c.free ? "" : `Danach ${c.rules.cooldown_days} Tage Abklingzeit.`}</p>
+        <div className="mt-1.5 flex gap-2">
+          <button type="button" disabled={busy} onClick={() => void go(pick)} className="rounded border px-2 py-1 font-semibold" style={{ borderColor: YELLOW, color: YELLOW }}>Sicher? Wählen</button>
+          <button type="button" disabled={busy} onClick={() => setPick(undefined)} className="rounded border border-wow-edge px-2 py-1 text-muted">Abbrechen</button>
+        </div>
+      </div>}
+      {error && <p role="alert" className="text-xs text-bad">{error}</p>}
     </div>
   );
 }

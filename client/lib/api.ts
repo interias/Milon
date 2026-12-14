@@ -349,6 +349,14 @@ export type HeroClassDetail = {
   raw?: string; candidate?: string; evaluated_on?: string | null; pending?: string | null; shaman_ok?: boolean;
   parts?: { laufen: number; rad: number; kraft: number };
 };
+export type HeroClassChoice = {
+  first: boolean; free: boolean; gold: number; reue_until: string | null; cooldown_until: string | null; blocked: boolean;
+  chosen: string | null; affinity: string; balance: number;
+  options: { key: string; label: string; color: string; bonus: string; available: boolean; affinity: boolean }[];
+  fit: { days: number; share: number | null } | null;
+  history: { from: string; value: string | null; gold: number }[];
+  rules: { reue_days: number; cooldown_days: number; prices: number[]; role_cap: number; resonance: number };
+};
 export type HeroClassPoint = { date: string; class: string; share: number | null; intensity?: number | null;
   raw?: string | null; pending?: string | null; live?: boolean };
 export type HeroItem = {
@@ -431,13 +439,14 @@ export type Hero = {
   hero: {
     level: number; title: string; xp: number; floor: number; next: number; progress: number;
     class: string; class_label: string; class_color: string; class_desc: string;
+    affinity?: string; affinity_label?: string; class_chosen?: string | null; class_choice?: HeroClassChoice | null;
     spec: string | null; spec_label: string | null; spec_desc: string;
     spec_scores: Record<string, number>; shares: { laufen: number; rad?: number; kraft: number; alltag: number };
     class_detail?: HeroClassDetail; class_history?: HeroClassPoint[];
     rested: number; rested_cap: number; week_xp: number;
     spec_auto: string | null; spec_chosen: string | null; title_chosen: string | null;
   };
-  xp_sources: Record<"laufen" | "kraft" | "alltag" | "erfolge" | "ruhebonus" | "buffs" | "fokus" | "talente" | "auftraege" | "bosse" | "instanzen" | "taeglich" | "event" | "duelle" | "erkundung" | "events" | "rad" | "gipfel" | "ausruestung", number>;
+  xp_sources: Record<"laufen" | "kraft" | "alltag" | "erfolge" | "ruhebonus" | "buffs" | "fokus" | "talente" | "auftraege" | "bosse" | "instanzen" | "taeglich" | "event" | "duelle" | "erkundung" | "events" | "rad" | "gipfel" | "ausruestung", number> & { klasse?: number };
   duels: { won: number; total: number;
     last: { date: string; km: number; pace: number; ef: number | null; twin_date: string; twin_km: number; twin_pace: number; twin_ef: number | null; won: boolean; xp: number } | null;
     shadows: { label: string; available: boolean; appears?: string | null; wins?: number; won?: boolean;
@@ -459,7 +468,7 @@ export type Hero = {
   companion: { species: string; name: string; stage: number; stage_label: string; streak: number; next_stage: number | null; mood: string; text: string };
   specs: { key: string; label: string; desc: string; focus: string; score: number | null }[];
   attributes: HeroAttribute[];
-  progression: { week: string; laufen: number; kraft: number; alltag: number; erfolge: number; ruhebonus: number; buffs: number; fokus: number; talente: number; auftraege: number; bosse: number; instanzen: number; taeglich: number; event: number; duelle: number; erkundung: number; events?: number; rad?: number; gipfel?: number; ausruestung?: number; xp: number; level: number }[];
+  progression: { week: string; laufen: number; kraft: number; alltag: number; erfolge: number; ruhebonus: number; buffs: number; fokus: number; talente: number; auftraege: number; bosse: number; instanzen: number; taeglich: number; event: number; duelle: number; erkundung: number; events?: number; rad?: number; gipfel?: number; ausruestung?: number; klasse?: number; xp: number; level: number }[];
   mythic?: HeroMythic | null;
   vault: { current: HeroVault; claimable: HeroVault[]; veteran: HeroVault | null };
   inventory: HeroItem[];
@@ -1018,6 +1027,7 @@ export const api = {
   heroOutfitUpdate: (id: number, body: { name?: string; season?: string | null; set_season?: boolean; resave?: boolean }) => put<{ outfit: HeroOutfit }>(`/hero/outfit/${id}`, body),
   heroOutfitDelete: (id: number) => send<{ deleted: number }>("DELETE", `/hero/outfit/${id}`),
   heroOutfitWear: (id: number) => post<{ equipped: Record<string, string>; missing: string[] }>(`/hero/outfit/${id}/wear`),
+  heroClass: (cls: string | null) => post<{ class: string | null; gold: number }>("/hero/class", { class: cls }),
   heroSpec: (spec: string | null) => post<{ spec: string | null }>("/hero/spec", { spec }),
   heroTalent: (row: number, choice: string | null) => post<{ row: number; choice: string | null }>("/hero/talent", { row, choice }),
   heroTitle: (key: string | null) => post<{ key: string | null }>("/hero/title", { key }),

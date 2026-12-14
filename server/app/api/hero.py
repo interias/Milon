@@ -25,6 +25,10 @@ class SpecInput(BaseModel):
     spec: str | None = Field(default=None, max_length=20)
 
 
+class ClassInput(BaseModel):
+    cls: str | None = Field(default=None, max_length=20, alias="class")
+
+
 class TalentInput(BaseModel):
     row: int = Field(ge=10, le=80)
     choice: str | None = Field(default=None, max_length=30)
@@ -291,6 +295,18 @@ def choose_spec(body: SpecInput) -> dict:
     except KeyError as exc:
         raise HTTPException(status_code=422, detail="Unbekannte Spezialisierung.") from exc
     return {"spec": body.spec}
+
+
+@router.post("/class")
+def choose_class(body: ClassInput) -> dict:
+    """Klasse wählen (null = der Natur folgen). 422 unbekannt, 409 Abklingzeit/Gold/nicht freigeschaltet."""
+    try:
+        entry = hero.choose_class(body.cls)
+    except KeyError as exc:
+        raise HTTPException(status_code=422, detail="Unbekannte Klasse.") from exc
+    except hero.hero_classes.ChoiceBlocked as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"class": entry["value"], "gold": entry.get("gold", 0) // hero.hero_classes.COPPER_PER_GOLD}
 
 
 @router.post("/talent")

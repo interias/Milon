@@ -466,7 +466,7 @@ def matches_spec(spec: str | None, run, week_index: int) -> bool:
             "strecke": (getattr(run, "distance_km", None) or 0) >= 10, "last": week_index >= 3}.get(spec or "", False)
 
 
-XP_KEYS = ["laufen", "kraft", "alltag", "erfolge", "ruhebonus", "buffs", "fokus", "talente", "auftraege", "bosse", "instanzen", "taeglich", "event", "duelle", "erkundung", "events", "rad", "gipfel", "ausruestung"]
+XP_KEYS = ["laufen", "kraft", "alltag", "erfolge", "ruhebonus", "buffs", "fokus", "talente", "auftraege", "bosse", "instanzen", "taeglich", "event", "duelle", "erkundung", "events", "rad", "gipfel", "ausruestung", "klasse"]
 EXTRA_KEY = {"auftrag": ("auftraege", "Auftrag"), "boss": ("bosse", "Boss besiegt:"), "instanz": ("instanzen", "Instanz"),
              "taeglich": ("taeglich", "Tagesaufgabe"), "event": ("event", "Event"), "duell": ("duelle", "Duell gewonnen:"), "erkundung": ("erkundung", "Gebiet entdeckt:"),
              "verlies": ("erkundung", "Verlies bezwungen:"), "abschnitt": ("erkundung", "Abschnitt bezwungen:"), "schrein": ("erkundung", "Schrein entdeckt:"), "schatz": ("erkundung", "Schatz gefunden:"),
@@ -634,8 +634,9 @@ class Mods:
 
     def __init__(self, buffs: dict[date, set[str]] | None = None, spec_hist: list[dict] | None = None,
                  talents: dict[int, list[dict]] | None = None, potions: dict[date, set[str]] | None = None,
-                 gear_hist: list[dict] | None = None):
+                 gear_hist: list[dict] | None = None, class_hist: list[dict] | None = None):
         self.buffs = buffs or {}
+        self.class_hist = class_hist or []  # gewählte Klasse, datiert (None = der Natur folgen)
         self.spec_hist = spec_hist or []
         self.talents = talents or {}
         self.potions = potions or {}
@@ -728,6 +729,13 @@ class Mods:
     def quest_extra(self, d: date) -> str | None:
         return QUEST_EXTRA.get(self.talent(40, d) or "")
 
+    def chosen_class(self, d: date) -> str | None:
+        return hero_classes.active(self.class_hist, d)
+
+    def class_pct(self, d: date, kind: str, unit, week: dict, focus_pct: float = 0.0) -> float:
+        """Klassenbonus der am Tag gewählten Klasse, zusammen mit dem Fokus unter dem Rollen-Deckel."""
+        return hero_classes.role_pct(hero_classes.bonus_pct(self.chosen_class(d), kind, unit, week), focus_pct)
+
     def focus(self, d: date, run, week_index: int) -> float:
         return FOCUS_PCT if matches_spec(_active(self.spec_hist, d), run, week_index) else 0.0
 
@@ -767,6 +775,11 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
     for d, pts, name in ach:
         ach_by_day.setdefault(min(d, today) if d else first, []).append((pts, name))
     mods = mods or Mods()
+    # Welche Arten gab es in der ISO-Woche? (Hybrid-/Schamanen-Bonus nur in gemischten Wochen)
+    week_kinds: dict[date, dict] = {}
+    for kind, by in (("lauf", by_day_runs), ("rad", by_day_rides), ("kraft", by_day_wo)):
+        for day in by:
+            week_kinds.setdefault(_monday(day), {})[kind] = True
     pool = 0.0
     week_runs: dict[date, int] = {}
     week_hard: dict[date, int] = {}
@@ -794,19 +807,22 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
             bonus = min(pool, xp)
             pool -= bonus
             tal = xp * mods.run_talent(d, r, lifted) if kind == "lauf" else 0.0  # Talente nennen ausdrücklich Läufe
-            buff, focus = xp * buff_pct, xp * mods.focus(d, r, week_runs[wk])
+            focus_pct = mods.focus(d, r, week_runs[wk])
+            buff, focus = xp * buff_pct, xp * focus_pct
+            cls_xp = xp * mods.class_pct(d, kind, r, week_kinds.get(wk, {}), focus_pct)
             # Ausrüstung wirkt nach der Halbierung, gedeckelt
             gear = xp * mods.gear_pct(d, kind, r, {"week_index": week_runs[wk], "focus": focus > 0,
                                                    "hard_index": week_hard.get(wk, 0) if hard else None})
             trained = True
             label = f"Lauf {r.distance_km:.1f} km" if kind == "lauf" else f"Radfahrt {r.dur_min:.0f} min"
-            entries.append({"date": d, "kind": kind, "xp": xp + buff + focus + tal + gear, "bonus": bonus, "ref": r.key,
+            entries.append({"date": d, "kind": kind, "xp": xp + buff + focus + tal + gear + cls_xp, "bonus": bonus, "ref": r.key,
                             "label": label})
             day_xp["laufen" if kind == "lauf" else "rad"] += xp
             day_xp["ausruestung"] += gear
             day_xp["ruhebonus"] += bonus
             day_xp["buffs"] += buff
             day_xp["fokus"] += focus
+            day_xp["klasse"] += cls_xp
             day_xp["talente"] += tal
         for w in by_day_wo.get(d, []):
             week_wo[wk] = week_wo.get(wk, 0) + 1
@@ -815,9 +831,11 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
             pool -= bonus
             buff, tal = xp * buff_pct, xp * mods.workout_talent(d, ran)
             gear = xp * mods.gear_pct(d, "kraft", w, {"week_index": week_wo[wk], "hard_index": None})
+            cls_xp = xp * mods.class_pct(d, "kraft", w, week_kinds.get(wk, {}))
             trained = True
             day_xp["ausruestung"] += gear
-            entries.append({"date": d, "kind": "kraft", "xp": xp + buff + tal + gear, "bonus": bonus, "ref": str(w.id),
+            day_xp["klasse"] += cls_xp
+            entries.append({"date": d, "kind": "kraft", "xp": xp + buff + tal + gear + cls_xp, "bonus": bonus, "ref": str(w.id),
                             "label": "eGym-Training" if getattr(w, "source", None) == "egym"
                             else f"Krafttraining {w.sets} Sätze"})
             day_xp["kraft"] += xp
@@ -826,9 +844,11 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
             day_xp["talente"] += tal
         everyday = step_xp(steps.get(d, 0)) + min(30.0, other.get(d, 0.0) * 0.5)
         if everyday:
-            entries.append({"date": d, "kind": "alltag", "xp": everyday, "bonus": 0.0, "ref": None,
+            cls_xp = everyday * mods.class_pct(d, "alltag", None, {})
+            entries.append({"date": d, "kind": "alltag", "xp": everyday + cls_xp, "bonus": 0.0, "ref": None,
                             "label": "Alltagsbewegung"})
             day_xp["alltag"] += everyday
+            day_xp["klasse"] += cls_xp
         for pts, name in ach_by_day.get(d, []):
             entries.append({"date": d, "kind": "erfolg", "xp": float(pts), "bonus": 0.0, "ref": None,
                             "label": f"Erfolg „{name}“", "name": name})
@@ -956,7 +976,9 @@ def class_history(daily, runs, today: date, rides: pd.DataFrame | None = None, w
 
 
 def _class_events(daily, runs, first: date, today: date, rides: pd.DataFrame | None = None,
-                  workouts: pd.DataFrame | None = None, replay: tuple[dict, list[dict]] | None = None) -> list[dict]:
+                  workouts: pd.DataFrame | None = None, replay: tuple[dict, list[dict]] | None = None,
+                  chosen: list[dict] | None = None) -> list[dict]:
+    """Wechsel der natürlichen Klasse; ist eine Klasse gewählt, heißt er „Neigung“ (die Anzeige bleibt)."""
     _, rep = replay or class_replay(daily, runs, today, rides, workouts)
     events, prev = [], None
     for p in rep:
@@ -964,7 +986,8 @@ def _class_events(daily, runs, first: date, today: date, rides: pd.DataFrame | N
         cur = (p["class"], spec)
         if prev is not None and cur != prev:
             label = CLASSES[p["class"]]["label"] + (f" ({SPECS[spec]['label']})" if spec else "")
-            events.append({"date": p["date"], "kind": "klasse", "text": f"Klassenwechsel: jetzt {label}", "name": label})
+            lead = "Neigung" if hero_classes.active(chosen or [], p["date"]) else "Klassenwechsel"
+            events.append({"date": p["date"], "kind": "klasse", "text": f"{lead}: jetzt {label}", "name": label})
         prev = cur
     return events
 
@@ -1300,7 +1323,8 @@ def stone_rarity(level: int) -> str | None:
 
 
 def vault_week(week: date, runs: pd.DataFrame, items: list[dict], sick: set[date], entries, today: date,
-               mods: Mods | None = None, stones: list[dict] | None = None, rides: pd.DataFrame | None = None) -> dict:
+               mods: Mods | None = None, stones: list[dict] | None = None, rides: pd.DataFrame | None = None,
+               resonance=None) -> dict:
     end = week + timedelta(days=6)
     n = int(((runs["day"] >= week) & (runs["day"] <= end)).sum()) if not runs.empty else 0
     # Fahrten ab 30 min zählen wie Läufe für die Slot-Schwellen; ihre Beute (Quelle „beute“) für die Qualität.
@@ -1322,6 +1346,9 @@ def vault_week(week: date, runs: pd.DataFrame, items: list[dict], sick: set[date
         # Mehr Läufe = mehr Auswahl (wie die Great Vault), Qualität = beste Leistung der Woche.
         rng = _rng("vault", week.isoformat(), i)
         bump = 1 if rng.random() < (mods or Mods()).vault_bonus(min(end, today)) else 0
+        # Resonanz (gewählte Klasse = Neigung am Wochenende): eigener Wurf, damit alte Truhen gleich bleiben
+        if i == 0 and resonance and resonance(end) and _rng("resonanz", week.isoformat()).random() < hero_classes.RESONANCE:
+            bump += 1
         rarity = RARITIES[min(RARITIES.index("orange"), (stone_base if i == 0 else base) + bump)]
         item = make_item(rng, rarity, datetime.combine(end, datetime.min.time()).replace(hour=8), None, level,
                          "truhe", f"Wochentruhe · Slot {i + 1}")
@@ -1341,16 +1368,16 @@ def veteran_chest(level: int, today: date) -> dict:
 
 
 def vault(runs, items, sick, entries, start: date, today: date, level: int, mods: Mods | None = None,
-          stones: list[dict] | None = None, rides: pd.DataFrame | None = None) -> dict:
+          stones: list[dict] | None = None, rides: pd.DataFrame | None = None, resonance=None) -> dict:
     claims = _claims()
     def with_claim(v):
         c = claims.get(v["week"])
         return {**v, "claimed_slot": c.slot if c else None}
-    current = with_claim(vault_week(_monday(today), runs, items, sick, entries, today, mods, stones, rides))
+    current = with_claim(vault_week(_monday(today), runs, items, sick, entries, today, mods, stones, rides, resonance))
     claimable = []
     w = _monday(start)
     while w < _monday(today):
-        v = with_claim(vault_week(w, runs, items, sick, entries, today, mods, stones, rides))
+        v = with_claim(vault_week(w, runs, items, sick, entries, today, mods, stones, rides, resonance))
         if v["claimed_slot"] is None and any(s["unlocked"] for s in v["slots"]):
             claimable.append(v)
         w += timedelta(days=7)
@@ -1372,7 +1399,7 @@ def claim(week: str, slot: int, today: date | None = None) -> dict:
         if monday.weekday() != 0 or monday < _monday(data["start"]) or monday >= _monday(today):
             raise ValueError("Diese Woche ist noch nicht abgeschlossen oder liegt vor dem Start.")
         chest = vault_week(monday, data["runs"], data["drops"], data["sick"], data["entries"], today, data["mods"],
-                           data.get("stones"), data.get("indoor"))
+                           data.get("stones"), data.get("indoor"), data.get("resonance"))
     picked = next((s for s in chest["slots"] if s["slot"] == slot), None)
     if picked is None or not picked["unlocked"]:
         raise ValueError("Slot nicht freigeschaltet.")
@@ -1575,7 +1602,7 @@ def gold_view(data: dict, today: date) -> dict:
 
 
 def _gold_spent() -> int:
-    return sum(p.price for p in _purchases())
+    return sum(p.price for p in _purchases()) + hero_classes.spent_copper(_history("class_history"))
 
 
 def _purchases() -> list[HeroPurchase]:
@@ -2282,6 +2309,56 @@ def companion(cls: str, data: dict, today: date, now: datetime | None = None) ->
             "mood": mood, "text": text}
 
 
+def class_choice(data: dict, cls: dict, gold: dict, today: date) -> dict:
+    """Wahl-Stand: Preis/Abklingzeit, wählbare Klassen mit Bonus, Passung der letzten 28 Tage."""
+    hist = data["class_hist"]
+    q = hero_classes.quote(hist, today)
+    shaman = bool(cls["detail"].get("shaman_ok"))
+    options = [{"key": k, "label": CLASSES[k]["label"], "color": CLASSES[k]["color"], "bonus": hero_classes.BONUS_TEXT[k],
+                "available": (k != "schamane" or shaman) and (k != "moench" or cls["class"] == "moench"),
+                "affinity": k == cls["class"]} for k in hero_classes.SELECTABLE]
+    return {**q, "chosen": hero_classes.active(hist, today), "affinity": cls["class"], "options": options,
+            "balance": gold["balance"], "fit": class_fit(data, today),
+            "history": [{**h, "gold": h.get("gold", 0) // hero_classes.COPPER_PER_GOLD} for h in hist],
+            "rules": {"reue_days": hero_classes.REUE_DAYS, "cooldown_days": hero_classes.COOLDOWN_DAYS,
+                      "prices": hero_classes.PRICES_G, "role_cap": hero_classes.ROLE_CAP,
+                      "resonance": hero_classes.RESONANCE}}
+
+
+def class_fit(data: dict, today: date, days: int = 28) -> dict | None:
+    """Passung: Anteil der Trainings-EP der letzten 28 Tage, auf die der Bonus der gewählten Klasse greift."""
+    chosen = hero_classes.active(data["class_hist"], today)
+    if not chosen:
+        return None
+    since = today - timedelta(days=days - 1)
+    week_kinds: dict[date, dict] = {}
+    for kind, df in (("lauf", data["runs"]), ("rad", data["indoor"]), ("kraft", data["workouts"])):
+        for d in (df["day"] if not df.empty else []):
+            week_kinds.setdefault(_monday(d), {})[kind] = True
+    total = fit = 0.0
+    for kind, df in (("lauf", data["runs"]), ("rad", data["indoor"]), ("kraft", data["workouts"])):
+        if df.empty:
+            continue
+        for u in df[df["day"] >= since].itertuples():
+            xp = run_xp(u) if kind != "kraft" else min(WORKOUT_XP_CAP, u.sets * SET_XP)
+            total += xp
+            pct = hero_classes.bonus_pct(chosen, kind, u, week_kinds.get(_monday(u.day), {}))
+            full = hero_classes.HYBRID_BONUS if chosen in ("druide", "paladin", "schamane") else hero_classes.BONUS
+            fit += xp * min(1.0, pct / full)
+    return {"days": days, "share": round(fit / total, 3) if total else None}
+
+
+def choose_class(value: str | None, today: date | None = None) -> dict:
+    """Wählt die Klasse (None = der Natur folgen); Bonus ab heute, vergangene EP bleiben."""
+    today = today or local_today()
+    data = _load(today)
+    cls = classify(data["book"]["daily"], data["runs"], today, data["indoor"], data["workouts"], data["class_replay"])
+    balance = gold_view(data, today)["balance"]
+    hist = hero_classes.change(data["class_hist"], value, today, cls["class"], bool(cls["detail"].get("shaman_ok")), balance)
+    _state_set("class_history", json.dumps(hist))
+    return hist[-1]
+
+
 def choose_spec(spec: str | None, today: date | None = None) -> None:
     """Wählt die Spezialisierung (None = automatisch nach Neigung); wirkt ab heute."""
     if spec is not None and spec not in SPECS:
@@ -2306,7 +2383,8 @@ def _load(today: date) -> dict:
     buffs = day_buffs(protein, target, sleep)
     spec_hist = _history("spec_history")
     talents = {lvl: _history(f"talent_{lvl}") for lvl, _, _ in TALENT_ROWS}
-    mods = Mods(buffs, spec_hist, talents, _safe(_potion_days, {}), _safe(_gear_history, []))
+    class_hist = _history("class_history")
+    mods = Mods(buffs, spec_hist, talents, _safe(_potion_days, {}), _safe(_gear_history, []), class_hist)
     start = start_date(today)
     base = {"runs": runs, "workouts": workouts, "steps": steps, "sick": sick, "protein": protein,
             "protein_target": target, "sleep": sleep, "indoor": indoor,
@@ -2425,6 +2503,12 @@ def _load(today: date) -> dict:
                                   f"Schatten: {d['twin_km']:.1f} km in {_pace(d['twin_pace'])}/km".replace(".", ",", 1)]
     total = sum(e["xp"] + e["bonus"] for e in book["entries"])
     level = level_for(total)["level"]
+    replay = _safe(lambda: class_replay(book["daily"], runs, today, indoor, workouts), ({}, []))
+    affinity_at = {p["date"]: p["class"] for p in replay[1]}
+
+    def resonance(end: date) -> bool:
+        chosen = hero_classes.active(class_hist, end)
+        return bool(chosen) and affinity_at.get(end) == chosen
     loot = _safe(lambda: drops(runs, book["entries"], start, mods), [])
     loot += _safe(lambda: ride_drops(indoor, book["entries"], start, mods), [])
     loot += _safe(lambda: quest_loot(weeks, book["entries"]), [])
@@ -2440,7 +2524,8 @@ def _load(today: date) -> dict:
             "rides": rides, "zwift_days": zwift_days, "climb": climb, "dragon": dragon, "dreams": dreams, "mount_hist": mount_hist, "mount_feed": mount_feed, "fed": fed,
             "mods": mods, "talents": talents, "quest_weeks": weeks, "bosses": bosses, "dungeons": dungeons, "daily": daily, "events": events, "duels": duels, "tips": tips, "world": world,
             "entries": book["entries"], "start": start, "level": level, "drops": loot, "total": total,
-            "stones": _safe(hero_keystone.results, [])}
+            "stones": _safe(hero_keystone.results, []), "class_hist": class_hist, "class_replay": replay,
+            "resonance": resonance}
 
 
 @cached
@@ -2449,7 +2534,7 @@ def overview(today: date | None = None) -> dict:
     data = _load(today)
     book, runs, entries = data["book"], data["runs"], data["entries"]
     lv = level_for(data["total"])
-    replay = class_replay(book["daily"], runs, today, data["indoor"], data["workouts"])
+    replay = data["class_replay"] if data["class_replay"][1] else class_replay(book["daily"], runs, today, data["indoor"], data["workouts"])
     cls = classify(book["daily"], runs, today, data["indoor"], data["workouts"], replay)
     chosen = _active(data["spec_hist"], today)
     spec = chosen or cls["spec"]
@@ -2479,7 +2564,13 @@ def overview(today: date | None = None) -> dict:
 
     log_events = _level_events(entries)
     first = min(book["daily"]) if book["daily"] else today
-    log_events += _safe(lambda: _class_events(book["daily"], runs, first, today, data["indoor"], replay=replay), [])
+    log_events += _safe(lambda: _class_events(book["daily"], runs, first, today, data["indoor"], replay=replay,
+                                              chosen=data["class_hist"]), [])
+    for h in data["class_hist"]:
+        label = CLASSES[h["value"]]["label"] if h["value"] else "Der Natur folgen"
+        cost = f" (−{h['gold'] // hero_classes.COPPER_PER_GOLD} Gold)" if h.get("gold") else ""
+        log_events.append({"date": date.fromisoformat(h["from"]), "kind": "klasse", "name": label,
+                           "text": f"Klasse gewählt: {label}{cost}" if h["value"] else f"Klassenwahl aufgehoben: {label}{cost}"})
     log_events += [{"date": e["date"], "kind": e["kind"], "text": e["label"] + f" (+{e['xp']:.0f} XP)",
                     "name": e["name"], "xp": round(e["xp"]), "tip": data["tips"].get((e["kind"], e["name"]))}
                    for e in entries if e["kind"] in ("auftrag", "boss", "instanz", "event", "duell", "erkundung", "verlies", "abschnitt", "schrein", "schatz", "spontan", "gipfel", "drache")]
@@ -2525,13 +2616,18 @@ def overview(today: date | None = None) -> dict:
     log_events.sort(key=lambda e: e["date"], reverse=True)
 
     week_xp = sum(e["xp"] + e["bonus"] for e in entries if e["date"] >= week_start)
+    chosen_class = hero_classes.active(data["class_hist"], today)
+    shown = chosen_class or cls["class"]
+    gold_now = gold_view(data, today)
     result = {
         "today": today.isoformat(),
         "start": data["start"].isoformat(),
         "hero": {
             **lv,
-            "class": cls["class"], "class_label": CLASSES[cls["class"]]["label"],
-            "class_color": CLASSES[cls["class"]]["color"], "class_desc": CLASSES[cls["class"]]["desc"],
+            "class": shown, "class_label": CLASSES[shown]["label"],
+            "class_color": CLASSES[shown]["color"], "class_desc": CLASSES[shown]["desc"],
+            "affinity": cls["class"], "affinity_label": CLASSES[cls["class"]]["label"], "class_chosen": chosen_class,
+            "class_choice": _safe(lambda: class_choice(data, cls, gold_now, today), None),
             "spec": spec, "spec_label": SPECS[spec]["label"] if spec else None,
             "spec_desc": SPECS[spec]["desc"] if spec else "Mindestens 4 Läufe in 90 Tagen nötig.",
             "spec_auto": cls["spec"], "spec_chosen": chosen,
@@ -2543,11 +2639,11 @@ def overview(today: date | None = None) -> dict:
         "xp_sources": {k: round(v) for k, v in book["totals"].items()},
         "progression": progression(entries, book["daily"]),
         "buffs": buffs_today(data, today, book["pool"], chosen),
-        "companion": companion(cls["class"], data, today),
+        "companion": companion(shown, data, today),
         "specs": [{"key": k, **v, "focus": FOCUS_TEXT[k], "score": cls["spec_scores"].get(k)} for k, v in SPECS.items()],
         "attributes": attributes(runs, data["workouts"], data["steps"], data["sick"], today, data["indoor"]),
         "vault": vault(runs, data["drops"], data["sick"], entries, data["start"], today, data["level"], data["mods"],
-                       data.get("stones"), data["indoor"]),
+                       data.get("stones"), data["indoor"], data.get("resonance")),
         "mythic": _safe(lambda: hero_keystone.rating(data.get("stones")), None),
         "talents": talents_view(data["mods"], lv["level"], today),
         "quests": data["quest_weeks"][-1] if data["quest_weeks"] else None,
@@ -2572,7 +2668,7 @@ def overview(today: date | None = None) -> dict:
         "hall": hall,
         "equipment": equipment,
         "dust": dust_balance(_item_mods()),
-        "gold": gold_view(data, today),
+        "gold": gold_now,
         "bags": {"capacity": cap, "backpack": hero_economy.BACKPACK, "max_bags": hero_economy.MAX_BAGS,
                  "used": used_bags, "spare": [b for b in bags if b not in used_bags]},
         "sets": [{**st, "bonuses": [{**b, "active": st["equipped"] >= b["pieces"]} for b in set_bonus_text(st["suffix"])]}

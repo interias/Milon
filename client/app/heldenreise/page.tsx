@@ -163,7 +163,7 @@ export default function Heldenreise() {
       <h1 className="mb-3 font-display text-xl font-bold sm:hidden" style={{ color: "#ffd100" }}>Heldenreise</h1>
       {err ? <ApiError error={err} /> : !hero ? <Loading /> : (
         <div className="space-y-4">
-          <HeroHeader data={hero} onSpec={async (spec) => { await api.heroSpec(spec); await load(); }} onTitle={() => setTitles(true)} fromXp={visit?.fromXp} />
+          <HeroHeader data={hero} onSpec={async (spec) => { await api.heroSpec(spec); await load(); }} onClass={async (cls) => { await api.heroClass(cls); await load(); }} onTitle={() => setTitles(true)} fromXp={visit?.fromXp} />
           {visit && !welcomeDone && <WelcomeBack news={visit.news} gained={visit.gained} onClose={() => setWelcomeDone(true)} />}
           {titles && <HeroTitleChooser data={hero} onChoose={async (key) => { await api.heroTitle(key); await load(); }} onClose={() => setTitles(false)} />}
           <LevelUpBanner level={hero.hero.level} title={hero.hero.title} />
