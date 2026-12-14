@@ -10,6 +10,7 @@ import { Dialog } from "@/components/Dialog";
 import { de, dm } from "@/lib/format";
 import { RuleEditor } from "@/components/StrengthRule";
 import { Info } from "@/components/Info";
+import { TrendBadge } from "@/components/RunningMoreAnalyses";
 
 const PERIODS = [["1m", "1 Monat"], ["3m", "3 Monate"], ["12m", "12 Monate"], ["all", "Gesamt"]];
 const METRICS = {
@@ -59,6 +60,11 @@ export default function ExerciseDetailPage() {
     <header className="mb-5">
       <Link href="/training/kraft" className="text-xs font-semibold text-accent hover:underline">← Kraft</Link>
       <h1 className="mt-1 break-words font-display text-2xl font-extrabold tracking-tight">{name} <Info className="align-middle">{data?.muscle ? `${data.muscle} · ` : ""}Entwicklung je Trainingstag</Info></h1>
+      {data?.trend && <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <TrendBadge t={data.trend} />
+        {data.trend.pct_per_month != null && <span className="tabular-nums">{data.trend.pct_per_month > 0 ? "+" : ""}{de(data.trend.pct_per_month, 1)} % pro Monat <span className="text-muted">± {de(data.trend.ci ?? 0, 1)}</span></span>}
+        <Info>Steigung der letzten 3 Monate aus {data.trend.n} Trainingstagen mit {data.trend.reps_from}–{data.trend.reps_to} Wdh. (ähnlich wie zuletzt), 95-%-Intervall. „Kein belastbarer Trend“, solange die Spanne die Null einschließt.</Info>
+      </p>}
     </header>
     <div className="mb-4 flex flex-wrap gap-1" aria-label="Zeitraum">
       {PERIODS.map(([key, label]) => <button key={key} type="button" aria-pressed={period === key} onClick={() => setPeriod(key)} className={`rounded border px-3 py-2 text-xs font-semibold ${period === key ? "border-accent bg-accent text-white" : "border-line text-muted"}`}>{label}</button>)}

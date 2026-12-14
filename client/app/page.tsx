@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { api, type BodySummary, type StandardizedHr, type RunningFitnessData, type StrengthIndex, type Consistency, type ActiveKcal, type ActiveKcalDay } from "@/lib/api";
+import { api, type BodySummary, type StandardizedHr, type RunningFitnessData, type StrengthTrend, type Consistency, type ActiveKcal, type ActiveKcalDay } from "@/lib/api";
 import { Card, CardTitle, PageTitle, WhenVisible } from "@/components/ui";
 import { Info } from "@/components/Info";
 import { Heatmap } from "@/components/Heatmap";
@@ -29,7 +29,7 @@ function useResource<T>(load: () => Promise<T>): Resource<T> {
   }, [load]);
   return state;
 }
-const loadStrength = () => api.strengthIndex("3m");
+const loadStrength = () => api.strengthTrend("3m");
 const loadActiveKcal = () => api.activeKcal(14);
 const kcalSplit = (d: ActiveKcalDay) => ([["Alltag", d.everyday], ["Laufen", d.run], ["Rad", d.ride], ["Laufband", d.walkpad], ["Gym", d.gym]] as const)
   .filter(([, kcal]) => kcal > 0).map(([label, kcal]) => `${label} ${de0(kcal)}`).join(" · ") || "keine Aktivität";
@@ -131,7 +131,7 @@ function Trends({ weightRevision }: { weightRevision: number }) {
   const body = useResource<BodySummary>(loadBody);
   const running = useResource<StandardizedHr>(api.runStandardizedHr);
   const fitness = useResource<RunningFitnessData>(api.runFitness);
-  const strength = useResource<StrengthIndex>(loadStrength);
+  const strength = useResource<StrengthTrend>(loadStrength);
   const activeKcal = useResource<ActiveKcal>(loadActiveKcal);
   const b = body.data;
   const runPoints = running.data?.pace_series?.find((s) => s.pace_seconds === 360)?.points ?? [];
@@ -140,8 +140,8 @@ function Trends({ weightRevision }: { weightRevision: number }) {
   // Compare only supported points from the same sensor segment near eight weeks earlier.
   const priorRun = run ? runPoints.filter((p) => p.hr != null && p.segment_id === run.segment_id && stamp(p.month) <= stamp(run.month) - 56 * 86400000 && stamp(p.month) >= stamp(run.month) - 63 * 86400000).at(-1) : null;
   const vo2 = fitness.data?.points?.filter((p) => p.vo2_eq != null).at(-1);
-  const index = strength.data;
-  const lastStrength = index?.series?.at(-1)?.week;
+  const kt = strength.data?.headline;
+  const ktRel = strength.data?.relative;
   const kcal = activeKcal.data;
   const kcalDay = kcal?.today ?? kcal?.latest;
   const kcalPrev = kcal?.series.filter((p) => !p.provisional).at(-1);
@@ -172,11 +172,12 @@ function Trends({ weightRevision }: { weightRevision: number }) {
             currentRun?.hr == null && "Aktuell nicht auswertbar; letzter verfügbarer Wert.",
             vo2 ? `Eigenes VO₂eq: ${de(vo2.vo2_eq, 1)} ml/kg/min · vorläufige Schätzung, ${dm(vo2.date)}` : "Eigenes VO₂-Äquivalent noch nicht verfügbar."]}
           empty={<StateNote resource={running} empty="Noch keine ausreichend gestützte Schätzung bei 6:00 /km." />} />
-        <KpiTile title="Kraft" subtitle="Gesamtstärke · Basis 100" href="/training/kraft"
-          value={index?.value != null ? de0(index.value) : null} unit="Index"
-          change={index?.window_delta_pct == null ? "Kein Vergleich" : `${signed(index.window_delta_pct, 1)} % in 3 Monaten`}
-          meta={<>{lastStrength ? `Bis Woche vom ${dm(lastStrength)}` : "Datenstand fehlt"} · {index?.cohort_size} Übungen</>}
-          details={[`${index?.cohort_size} Übungen · ${index?.groups} Muskelgruppen`, "Basis 100 = Trainingsstart"]}
+        <KpiTile title="Kraft" subtitle="Gesamtstärke · letzte 3 Monate" href="/training/kraft"
+          value={kt?.pct != null ? signed(kt.pct, 1) : null} unit="%"
+          change={kt?.pct == null ? "Zu wenig Daten" : `± ${de(kt.ci ?? 0, 1)} % · ${kt.label}`}
+          meta={<>{kt ? `${kt.exercises} Übungen` : "–"}{ktRel?.pct != null ? <> · je kg {signed(ktRel.pct, 1)} %</> : null}</>}
+          details={["Änderung mit 95-%-Spanne aus allen Trainingstagen · „stärker“ nur, wenn die Spanne die Null ausschließt",
+            strength.data?.cut ? "Cut läuft: Ziel ist, die Kraft je kg zu halten" : null]}
           empty={<StateNote resource={strength} empty="Noch nicht genügend vergleichbare Kraftdaten." />} />
       </div>
   </>;

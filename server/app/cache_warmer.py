@@ -28,7 +28,7 @@ URLS = [
     # Übersicht
     "/hero", "/metrics/overview/history", "/metrics/week?offset=0", "/metrics/week/today",
     "/metrics/activity/day-badge", "/metrics/body/summary", "/metrics/body/tdee",
-    "/metrics/running/standardized-hr", "/metrics/running/fitness", "/metrics/strength/index?period=3m",
+    "/metrics/running/standardized-hr", "/metrics/running/fitness", "/metrics/strength/trend?period=3m",
     "/metrics/activity/active-kcal?days=14", "/metrics/activity/consistency?days=0",
     # Woche
     "/metrics/activity/journal?offset=0", "/metrics/endurance/fitness?days=60",

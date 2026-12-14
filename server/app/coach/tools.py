@@ -2,7 +2,7 @@
 Dieselbe metrics/-Schicht wie REST/Snapshot - das LLM ruft gezielt, was es fuer eine Frage braucht."""
 from __future__ import annotations
 
-from ..metrics import achievements, body, composition, health, nutrition, run_analysis, run_fitness_service, running, strength
+from ..metrics import achievements, body, composition, health, nutrition, run_analysis, run_fitness_service, running, strength, strength_trend
 
 
 def _thin(items: list, n: int = 16) -> list:
@@ -147,10 +147,11 @@ TOOLS = [
     _fn("get_cycling_volume", "Wochen-Radvolumen (km) + Anzahl Fahrten der letzten N Wochen (exercise_type 4).",
         {"weeks": {"type": "integer", "description": "Default 12"}}),
     _fn("get_forecast", "30-Tage-Gewichtsprognose aus linearem Trend. Datenstand beachten."),
-    _fn("get_strength_index", "Gesamtstärke-Index (wöchentlich aufgelöst, driftfrei am Monats-Backbone "
-        "verankert, Basis 100 = Trainingsstart): aktueller Wert, Δ über den Zeitraum, Trend "
-        "(steigt/stagniert/faellt) + Treiber-/Bremse-Übungen.",
-        {"period": {"type": "string", "description": "1m|3m|6m|12m|all (seit Trainingsstart), Default 3m"}}),
+    _fn("get_strength_index", "Kraft-Trend mit Spanne: Änderung über den Zeitraum in % ± 95-%-Intervall aus allen "
+        "Trainingstagen (bester Satz je Übung, Muskelgruppen gleich gewichtet, nur ähnliche Wdh. ±3), absolut und "
+        "je kg Körpergewicht, je Muskelgruppe, Kilo-Vergleich je aktueller Übung, Anteil nahe Bestform. "
+        "Nur bei significant=true als echten Trend deuten; im Cut ist das Ziel, die Kraft je kg zu halten.",
+        {"period": {"type": "string", "description": "1m|3m|6m|12m, Default 3m"}}),
     _fn("get_strength_energy", "Zusammenhang Gesamtstärke ↔ Energiebilanz (TDEE/Defizit), wöchentlich "
         "aligned. corr_index_deficit beschreibt den Zusammenhang der Niveaus; corr_change_deficit "
         "den der Indexänderung gegenüber der vorherigen verfügbaren Woche mit der Energiebilanz. "
@@ -271,7 +272,8 @@ def dispatch(name: str, args: dict):
     if name == "get_forecast":
         return {"weight": body.weight_forecast()}
     if name == "get_strength_index":
-        return strength.strength_index(str(args.get("period", "3m")))
+        p = str(args.get("period", "3m"))
+        return strength_trend.coach_view(p if p in strength_trend.PERIODS else "3m")
     if name == "get_strength_energy":
         r = strength.strength_energy()
         if r:  # Reihen für den Coach ausdünnen (token-sparsam), Kennzahlen behalten
