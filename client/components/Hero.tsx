@@ -5,7 +5,7 @@ import type { Achievement, Hero, HeroAttribute, HeroBuff, HeroItem, HeroVault, R
 import { Card, CardTitle } from "@/components/ui";
 import { Dialog } from "@/components/Dialog";
 import { de0, dm } from "@/lib/format";
-import { CLASS_COLOR, CLASS_NAME, ClassMap, ClassReading } from "@/components/HeroClassMap";
+import { CLASS_COLOR, CLASS_NAME, ClassChooser, ClassMap, ClassReading } from "@/components/HeroClassMap";
 import { AttributeRadar, HeroFigure } from "@/components/HeroVisuals";
 import { Companion, HeroScene, SoundToggle } from "@/components/HeroLife";
 import { play } from "@/lib/hero-sound";
@@ -337,13 +337,14 @@ function SpecChooser({ data, onChoose, onClose }: { data: Hero; onChoose: (spec:
 }
 
 /** Warum diese Klasse? Regel, Klassenkarte, Abstand zur Nachbarklasse und Wechsel der letzten Wochen. */
-function ClassBreakdown({ data, onClose }: { data: Hero; onClose: () => void }) {
+function ClassBreakdown({ data, onClose, onClass }: { data: Hero; onClose: () => void; onClass?: (cls: string | null) => Promise<void> }) {
   const h = data.hero;
   const d = h.class_detail;
   const hist = h.class_history ?? [];
+  const affinity = h.affinity ?? h.class;
   const col = (k: string) => (["krieger", "todesritter"].includes(k) ? "kraft" : ["jaeger", "schurke"].includes(k) ? "ausdauer" : "hybrid");
   return (
-    <Dialog title={`Warum ${h.class_label}?`} onClose={onClose}>
+    <Dialog title={h.class_chosen ? `Klasse ${h.class_label}` : `Warum ${h.class_label}?`} onClose={onClose}>
       {!d ? <p className="text-sm text-muted">{h.class_desc}</p> : <div className="space-y-4 text-sm">
         <p className="text-muted">Die Klasse folgt deinen <b className="text-ink">Trainings-EP der letzten 90 Tage</b> ({dm(d.from)}–{dm(d.to)}):
           links–rechts, wie viel aus Ausdauer (Laufen + Rad) statt Kraft kommt; unten–oben, wie hart du trainierst. Alltag zählt nur für den Mönch.</p>
@@ -351,12 +352,13 @@ function ClassBreakdown({ data, onClose }: { data: Hero; onClose: () => void }) 
         {d.monk_reason ? <p className="rounded-md border px-3 py-2" style={{ borderColor: CLASS_COLOR.moench }}>
           <b style={{ color: CLASS_COLOR.moench }}>Mönch</b>, weil: {d.monk_reason}.</p> : null}
 
-        <ClassMap detail={d} history={hist} affinity={h.class} />
-        <ClassReading detail={d} affinity={h.class} />
+        <ClassMap detail={d} history={hist} affinity={affinity} chosen={h.class_chosen} />
+        <ClassReading detail={d} affinity={affinity} />
+        {h.class_choice && onClass && <ClassChooser choice={h.class_choice} onChoose={onClass} />}
 
         {d.endurance_share != null && <p className="text-[12px]">
-          {col(h.class) !== "ausdauer" && d.to_jaeger_xp ? <> Bis zur Ausdauer-Spalte (Jäger/Schurke) fehlen ≈ {de0(d.to_jaeger_xp)} EP Ausdauer (≈ {de0(d.to_jaeger_xp / 2.4)} min lockeres Laufen).</> : null}
-          {col(h.class) !== "kraft" && d.to_krieger_xp ? <> Bis zur Kraft-Spalte (Krieger/Todesritter) fehlen ≈ {de0(d.to_krieger_xp)} EP Kraft (≈ {de0(d.to_krieger_xp / 6)} Arbeitssätze).</> : null}
+          {col(affinity) !== "ausdauer" && d.to_jaeger_xp ? <> Bis zur Ausdauer-Spalte (Jäger/Schurke) fehlen ≈ {de0(d.to_jaeger_xp)} EP Ausdauer (≈ {de0(d.to_jaeger_xp / 2.4)} min lockeres Laufen).</> : null}
+          {col(affinity) !== "kraft" && d.to_krieger_xp ? <> Bis zur Kraft-Spalte (Krieger/Todesritter) fehlen ≈ {de0(d.to_krieger_xp)} EP Kraft (≈ {de0(d.to_krieger_xp / 6)} Arbeitssätze).</> : null}
           <span className="text-muted"> Ältere Tage fallen nach 90 Tagen heraus — das verschiebt die Werte auch ohne neues Training.</span></p>}
 
         <div>
@@ -383,7 +385,7 @@ function ClassBreakdown({ data, onClose }: { data: Hero; onClose: () => void }) 
   );
 }
 
-export function HeroHeader({ data, onSpec, onTitle, fromXp }: { data: Hero; onSpec: (spec: string | null) => Promise<void>; onTitle: () => void; fromXp?: number | null }) {
+export function HeroHeader({ data, onSpec, onClass, onTitle, fromXp }: { data: Hero; onSpec: (spec: string | null) => Promise<void>; onClass?: (cls: string | null) => Promise<void>; onTitle: () => void; fromXp?: number | null }) {
   const [choosing, setChoosing] = useState(false);
   const [details, setDetails] = useState(false);
   const [why, setWhy] = useState(false);
@@ -406,8 +408,9 @@ export function HeroHeader({ data, onSpec, onTitle, fromXp }: { data: Hero; onSp
         </div>
         <div className="min-w-0 flex-1">
           <h2 className="pr-9 text-2xl font-bold leading-none sm:pr-0 sm:text-3xl" style={{ color: h.class_color, textShadow: "0 2px 6px #000" }}>
-            <button type="button" onClick={() => setWhy(true)} title="Warum diese Klasse?" className="decoration-dotted underline-offset-4 hover:underline">{h.class_label}</button>
-            <button type="button" onClick={() => setWhy(true)} aria-label="Warum diese Klasse?" className="ml-2 align-middle text-xs font-normal underline decoration-dotted underline-offset-4" style={{ color: "var(--wow-gold-soft)", textShadow: "none" }}>warum?</button></h2>
+            <button type="button" onClick={() => setWhy(true)} title={h.affinity && h.affinity !== h.class ? `Gewählt: ${h.class_label} · Neigung ◆ ${h.affinity_label}` : `${h.class_label} · deine Neigung ◆`} className="decoration-dotted underline-offset-4 hover:underline">{h.class_label}</button>
+            <button type="button" onClick={() => setWhy(true)} aria-label="Klasse: warum und wählen" className="ml-2 align-middle text-xs font-normal underline decoration-dotted underline-offset-4" style={{ color: "var(--wow-gold-soft)", textShadow: "none" }}>{h.class_chosen ? "wählen" : "warum?"}</button>
+            {h.affinity && h.affinity !== h.class ? <span className="ml-2 align-middle text-xs font-normal" style={{ color: CLASS_COLOR[h.affinity], textShadow: "none" }} title="Deine Neigung aus den Daten">◆ {h.affinity_label}</span> : null}</h2>
           <p className="mt-1 font-display text-sm" style={{ color: "var(--wow-gold-soft)" }}>
             <button type="button" onClick={onTitle} className="underline decoration-dotted underline-offset-4" title="Titel wählen">&lt;{h.title_chosen ?? h.title}&gt;</button> · Stufe {h.level}
           </p>
@@ -464,7 +467,7 @@ export function HeroHeader({ data, onSpec, onTitle, fromXp }: { data: Hero; onSp
         </div>
       </div>
       {choosing && <SpecChooser data={data} onChoose={onSpec} onClose={() => setChoosing(false)} />}
-      {why && <ClassBreakdown data={data} onClose={() => setWhy(false)} />}
+      {why && <ClassBreakdown data={data} onClose={() => setWhy(false)} onClass={onClass} />}
     </Card>
   );
 }
@@ -864,7 +867,7 @@ export function HeroLog({ data, listClass = "max-h-96" }: { data: Hero; listClas
 
 export function HeroRules({ data }: { data: Hero }) {
   const x = data.xp_sources;
-  const rows: [string, number][] = [["Laufen", x.laufen], ["Rad", x.rad ?? 0], ["Kraft", x.kraft], ["Alltag", x.alltag], ["Erfolge", x.erfolge], ["Ausgeruht-Bonus", x.ruhebonus], ["Buffs", x.buffs], ["Fokus", x.fokus], ["Talente", x.talente], ["Aufträge", x.auftraege], ["Bosse", x.bosse], ["Instanzen", x.instanzen], ["Tagesaufgaben", x.taeglich], ["Events", x.event], ["Duelle", x.duelle], ["Erkundung", x.erkundung], ["Ereignisse", x.events ?? 0], ["Gipfel", x.gipfel ?? 0], ["Ausrüstung", x.ausruestung ?? 0]];
+  const rows: [string, number][] = [["Laufen", x.laufen], ["Rad", x.rad ?? 0], ["Kraft", x.kraft], ["Alltag", x.alltag], ["Erfolge", x.erfolge], ["Ausgeruht-Bonus", x.ruhebonus], ["Buffs", x.buffs], ["Fokus", x.fokus], ["Talente", x.talente], ["Aufträge", x.auftraege], ["Bosse", x.bosse], ["Instanzen", x.instanzen], ["Tagesaufgaben", x.taeglich], ["Events", x.event], ["Duelle", x.duelle], ["Erkundung", x.erkundung], ["Ereignisse", x.events ?? 0], ["Gipfel", x.gipfel ?? 0], ["Ausrüstung", x.ausruestung ?? 0], ["Klasse", x.klasse ?? 0]];
   return (
     <Card>
       <CardTitle title="Woher deine EP stammen" sub={`Gesamt ${de0(data.hero.xp)} EP seit Beginn deiner Daten`} />

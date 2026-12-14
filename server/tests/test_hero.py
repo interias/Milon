@@ -668,3 +668,28 @@ def test_summary_is_a_small_slice_of_the_overview(monkeypatch):
     assert s["vault"] == {"current": {"runs": 2, "slots": [{"threshold": 1}, {"threshold": 4}]}, "claimable": 1, "veteran": False}
     assert s["event"] == {"name": "Herbstfest", "tokens": 3, "goal": 12}
     assert "inventory" not in s
+
+
+def test_choose_class_api_shows_choice_and_keeps_affinity(hero_db, monkeypatch):
+    with Session(hero_db) as session:
+        session.add(hero.HeroState(key="start", value="2026-09-01"))
+        for i in range(12):
+            add_run(session, datetime(2026, 9, 1, 7) + timedelta(days=3 * i))
+        session.commit()
+    monkeypatch.setattr(hero, "local_today", lambda: TODAY)
+    app = FastAPI()
+    app.include_router(hero_api.router)
+    client = TestClient(app)
+    before = hero.overview(TODAY)
+    assert before["hero"]["class"] == before["hero"]["affinity"] and before["hero"]["class_chosen"] is None
+    assert client.post("/hero/class", json={"class": "magier"}).status_code == 422
+    assert client.post("/hero/class", json={"class": "schamane"}).status_code == 409   # keine Fahrten, keine Kraft
+    r = client.post("/hero/class", json={"class": "druide"})
+    assert r.status_code == 200 and r.json() == {"class": "druide", "gold": 0}
+    o = hero.overview(TODAY)
+    h = o["hero"]
+    assert h["class"] == "druide" and h["affinity"] == before["hero"]["affinity"] and h["class_chosen"] == "druide"
+    assert h["class_choice"]["reue_until"] == "2026-10-22" and h["class_choice"]["free"]
+    assert o["xp_sources"]["klasse"] == 0                  # heute keine Einheit, vergangene EP bleiben
+    assert sum(o["xp_sources"].values()) == sum(before["xp_sources"].values())
+    assert any(e["text"] == "Klasse gewählt: Druide" for e in o["log"])

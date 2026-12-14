@@ -201,3 +201,134 @@ def replay(stats: dict[date, dict], today: date) -> list[dict]:
 def affinity(rep: list[dict]) -> dict | None:
     """Letzte Auswertung (Stand der natürlichen Neigung)."""
     return rep[-1] if rep else None
+
+
+# --- Wahl, Bonus, Umskillen (Paket 3) --------------------------------------------------------
+BONUS = 0.10              # reine Klassen auf passende Einheiten
+HYBRID_BONUS = 0.06       # Druide, Paladin, Schamane
+ROLE_CAP = 0.15           # Klasse + Fokus zusammen je Einheit (Ausrüstung hat ihren eigenen Deckel)
+RESONANCE = 0.15          # Wahl = Neigung: Chance auf +1 Qualität für Slot 1 der Wochentruhe
+REUE_DAYS = 7             # so lange ist eine Wahl gratis zurücknehmbar
+COOLDOWN_DAYS = 28        # danach Abklingzeit ab dem letzten Wechsel …
+PRICES_G = [10, 20, 50]   # … und Gold je bezahltem Wechsel
+PRICE_DECAY_DAYS = 90     # je 90 Tage ohne Wechsel eine Preisstufe tiefer
+COPPER_PER_GOLD = 10_000
+SELECTABLE = ["krieger", "todesritter", "druide", "paladin", "jaeger", "schurke", "schamane", "moench"]
+
+BONUS_TEXT = {
+    "krieger": "+10 % EP auf Kraftsätze mit RPE ≤ 9",
+    "todesritter": "+10 % EP auf Kraftsätze mit RPE ≥ 9,5",
+    "druide": "+6 % EP auf Läufe/Fahrten in Zone 1–2 und Kraftsätze RPE ≤ 9, in Wochen mit Kraft und Ausdauer",
+    "paladin": "+6 % EP auf Läufe/Fahrten in Zone 3–4 und Kraftsätze RPE ≥ 9,5, in Wochen mit Kraft und Ausdauer",
+    "jaeger": "+10 % EP auf Läufe und Fahrten in Zone 1–2",
+    "schurke": "+10 % EP auf Läufe und Fahrten in Zone 3–4",
+    "moench": "+10 % EP auf Alltagsbewegung",
+    "schamane": "+6 % EP auf alle Einheiten in Wochen mit Lauf, Fahrt und Kraft",
+}
+
+
+class ChoiceBlocked(Exception):
+    """Wahl gerade nicht möglich (Abklingzeit, zu wenig Gold, Klasse nicht freigeschaltet)."""
+
+
+def _zone(unit):
+    z = getattr(unit, "zone", None)
+    return None if z is None or pd.isna(z) else int(z)
+
+
+def _hard_frac(unit) -> float:
+    sets = float(getattr(unit, "sets", 0) or 0)
+    hard = float(getattr(unit, "hard_sets", 0) or 0)
+    return min(1.0, hard / sets) if sets > 0 else 0.0
+
+
+def bonus_pct(cls: str | None, kind: str, unit, week: dict) -> float:
+    """Klassenbonus (Anteil) für eine Einheit. kind: lauf | rad | kraft | alltag.
+    week: {"lauf", "rad", "kraft"} = gab es diese Art in der ISO-Woche (für Hybride und Schamane)."""
+    if not cls:
+        return 0.0
+    endurance = kind in ("lauf", "rad")
+    z = _zone(unit) if endurance else None
+    hard = _hard_frac(unit) if kind == "kraft" else 0.0
+    both = week.get("kraft") and (week.get("lauf") or week.get("rad"))
+    if cls == "krieger":
+        return BONUS * (1 - hard) if kind == "kraft" else 0.0
+    if cls == "todesritter":
+        return BONUS * hard if kind == "kraft" else 0.0
+    if cls == "jaeger":
+        return BONUS if endurance and z is not None and z <= 1 else 0.0
+    if cls == "schurke":
+        return BONUS if endurance and z is not None and z >= 2 else 0.0
+    if cls in ("druide", "paladin"):
+        if not both:
+            return 0.0
+        if kind == "kraft":
+            return HYBRID_BONUS * ((1 - hard) if cls == "druide" else hard)
+        if endurance and z is not None and (z <= 1) == (cls == "druide"):
+            return HYBRID_BONUS
+        return 0.0
+    if cls == "schamane":
+        return HYBRID_BONUS if kind in ("lauf", "rad", "kraft") and week.get("lauf") and week.get("rad") and week.get("kraft") else 0.0
+    if cls == "moench":
+        return BONUS if kind == "alltag" else 0.0
+    return 0.0
+
+
+def role_pct(class_pct: float, focus_pct: float) -> float:
+    """Klassenanteil, der neben dem Fokus noch unter den Rollen-Deckel passt."""
+    return max(0.0, min(class_pct, ROLE_CAP - focus_pct))
+
+
+def active(hist: list[dict], d: date):
+    value = None
+    for h in hist:
+        if h["from"] <= d.isoformat():
+            value = h["value"]
+    return value
+
+
+def quote(hist: list[dict], today: date) -> dict:
+    """Was kostet ein Wechsel heute? first = erste Wahl, reue = gratis Rücknahme, sonst Abklingzeit + Gold."""
+    if not hist:
+        return {"first": True, "free": True, "gold": 0, "reue_until": None, "cooldown_until": None, "blocked": False}
+    last = hist[-1]
+    anchor = date.fromisoformat(last.get("anchor", last["from"]))
+    reue_until = anchor + timedelta(days=REUE_DAYS - 1)
+    cooldown_until = date.fromisoformat(last["from"]) + timedelta(days=COOLDOWN_DAYS)
+    if today <= reue_until:
+        return {"first": False, "free": True, "gold": 0, "reue_until": reue_until.isoformat(),
+                "cooldown_until": None, "blocked": False}
+    paid = sum(1 for h in hist if h.get("gold", 0) > 0)
+    decay = (today - date.fromisoformat(last["from"])).days // PRICE_DECAY_DAYS
+    tier = max(0, paid - decay)
+    return {"first": False, "free": False, "gold": PRICES_G[min(tier, len(PRICES_G) - 1)],
+            "reue_until": None, "cooldown_until": cooldown_until.isoformat(), "blocked": today < cooldown_until}
+
+
+def change(hist: list[dict], value: str | None, today: date, affinity: str, shaman_ok: bool,
+           balance_copper: int) -> list[dict]:
+    """Neue Historie nach einem Wechsel. KeyError = unbekannt, ChoiceBlocked = gerade nicht möglich."""
+    if value is not None and value not in SELECTABLE:
+        raise KeyError(value)
+    if value == "schamane" and not shaman_ok:
+        raise ChoiceBlocked("Schamane braucht Laufen, Rad und Kraft mit je mindestens 20 % deiner Trainings-EP.")
+    if value == "moench" and affinity != "moench":
+        raise ChoiceBlocked("Mönch kannst du nur wählen, wenn deine Neigung Mönch ist.")
+    if active(hist, today) == value and hist:
+        raise ChoiceBlocked("Diese Klasse ist schon gewählt.")
+    q = quote(hist, today)
+    if q["blocked"]:
+        raise ChoiceBlocked(f"Abklingzeit bis {q['cooldown_until']}.")
+    gold = 0 if q["free"] or value is None else q["gold"] * COPPER_PER_GOLD
+    if gold > balance_copper:
+        raise ChoiceBlocked(f"Zu wenig Gold: {q['gold']} g nötig.")
+    anchor = hist[-1].get("anchor", hist[-1]["from"]) if hist and q["free"] and not q["first"] else today.isoformat()
+    same_day = [h for h in hist if h["from"] == today.isoformat()]
+    keep_gold = sum(h.get("gold", 0) for h in same_day)  # am selben Tag ersetzt: bereits Bezahltes bleibt bezahlt
+    out = [h for h in hist if h["from"] != today.isoformat()]
+    out.append({"from": today.isoformat(), "value": value, "gold": gold + keep_gold, "anchor": anchor})
+    return out
+
+
+def spent_copper(hist: list[dict]) -> int:
+    return sum(int(h.get("gold", 0)) for h in hist)

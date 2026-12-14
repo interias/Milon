@@ -116,3 +116,93 @@ def test_day_stats_counts_hard_minutes_and_sets():
     wo = pd.DataFrame([{"day": SUNDAY, "sets": 20, "hard_sets": 12}])
     s = hc.day_stats({SUNDAY: {"laufen": 100.0, "kraft": 120.0, "alltag": 0.0}}, runs, None, wo)[SUNDAY]
     assert (s["end_min"], s["hard_min"], s["sets"], s["hard_sets"], s["sessions"]) == (70.0, 20.0, 20.0, 12.0, 4)
+
+
+# --- Paket 3: Wahl, Bonus, Umskillen --------------------------------------------------------
+from types import SimpleNamespace as NS  # noqa: E402
+
+import pandas as pd  # noqa: E402
+import pytest  # noqa: E402
+
+from app import hero  # noqa: E402
+
+BOTH = {"lauf": True, "kraft": True}
+
+
+def test_bonus_only_on_matching_sessions():
+    easy, hard = NS(zone=1), NS(zone=3)
+    lift = NS(sets=20, hard_sets=5)
+    assert hc.bonus_pct("jaeger", "lauf", easy, {}) == 0.10 and hc.bonus_pct("jaeger", "rad", hard, {}) == 0
+    assert hc.bonus_pct("schurke", "rad", hard, {}) == 0.10 and hc.bonus_pct("schurke", "lauf", NS(zone=None), {}) == 0
+    assert hc.bonus_pct("krieger", "kraft", lift, {}) == pytest.approx(0.075)   # 15 von 20 Sätzen RPE ≤ 9
+    assert hc.bonus_pct("todesritter", "kraft", lift, {}) == pytest.approx(0.025)
+    assert hc.bonus_pct("druide", "lauf", easy, {"lauf": True}) == 0              # nur in Doppelwochen
+    assert hc.bonus_pct("druide", "lauf", easy, BOTH) == 0.06
+    assert hc.bonus_pct("paladin", "lauf", hard, BOTH) == 0.06 and hc.bonus_pct("paladin", "lauf", easy, BOTH) == 0
+    assert hc.bonus_pct("schamane", "kraft", lift, BOTH) == 0
+    assert hc.bonus_pct("schamane", "kraft", lift, {**BOTH, "rad": True}) == 0.06
+    assert hc.bonus_pct("moench", "alltag", None, {}) == 0.10 and hc.bonus_pct(None, "lauf", easy, {}) == 0
+
+
+def test_role_cap_keeps_class_plus_focus_at_15():
+    assert hc.role_pct(0.10, 0.10) == pytest.approx(0.05)
+    assert hc.role_pct(0.06, 0.0) == 0.06
+    assert hc.role_pct(0.10, 0.20) == 0
+
+
+def test_respec_first_free_reue_cooldown_and_prices():
+    d0 = date(2026, 12, 14)
+    h = hc.change([], "jaeger", d0, "jaeger", False, 0)
+    assert h == [{"from": "2026-12-14", "value": "jaeger", "gold": 0, "anchor": "2026-12-14"}]
+    h = hc.change(h, "druide", d0 + timedelta(days=6), "jaeger", False, 0)    # Reue: gratis
+    assert h[-1]["gold"] == 0 and h[-1]["anchor"] == "2026-12-14"
+    with pytest.raises(hc.ChoiceBlocked):                                       # nach Reue: Abklingzeit ab letztem Wechsel
+        hc.change(h, "jaeger", d0 + timedelta(days=10), "jaeger", False, 10**9)
+    q = hc.quote(h, d0 + timedelta(days=6 + 28))
+    assert not q["blocked"] and q["gold"] == 10
+    with pytest.raises(hc.ChoiceBlocked):
+        hc.change(h, "jaeger", d0 + timedelta(days=34), "jaeger", False, 9 * hc.COPPER_PER_GOLD)
+    h = hc.change(h, "jaeger", d0 + timedelta(days=34), "jaeger", False, 10 * hc.COPPER_PER_GOLD)
+    assert h[-1]["gold"] == 10 * hc.COPPER_PER_GOLD and hc.spent_copper(h) == 10 * hc.COPPER_PER_GOLD
+    assert hc.quote(h, d0 + timedelta(days=34 + 28))["gold"] == 20
+    assert hc.quote(h, d0 + timedelta(days=34 + 90))["gold"] == 10           # 90 T ohne Wechsel: eine Stufe tiefer
+    h2 = hc.change(h, None, d0 + timedelta(days=34 + 28), "jaeger", False, 0)  # Natur folgen: gratis, setzt Abklingzeit
+    assert h2[-1]["gold"] == 0 and hc.active(h2, d0 + timedelta(days=70)) is None
+
+
+def test_special_classes_need_their_condition():
+    d0 = date(2026, 12, 14)
+    with pytest.raises(hc.ChoiceBlocked):
+        hc.change([], "schamane", d0, "jaeger", False, 0)
+    assert hc.change([], "schamane", d0, "jaeger", True, 0)[-1]["value"] == "schamane"
+    with pytest.raises(hc.ChoiceBlocked):
+        hc.change([], "moench", d0, "jaeger", False, 0)
+    with pytest.raises(KeyError):
+        hc.change([], "magier", d0, "jaeger", False, 0)
+
+
+def _runs(days):
+    df = pd.DataFrame([{"external_id": f"r{i}", "started_at": pd.Timestamp(d) + pd.Timedelta(hours=7),
+                        "distance_km": 6.0, "dur_min": 40.0, "zone": 1} for i, d in enumerate(days)])
+    df["day"] = df["started_at"].dt.date
+    df["key"] = df["external_id"]
+    return df
+
+
+def test_chosen_class_pays_only_from_its_date():
+    days = [date(2026, 12, 1) + timedelta(days=2 * i) for i in range(7)]
+    runs = _runs(days)
+    empty = pd.DataFrame(columns=["id", "started_at", "sets", "day"])
+    end = date(2026, 12, 14)
+    plain = hero.ledger(runs, empty, {}, {}, set(), [], end)
+    mods = hero.Mods(class_hist=[{"from": "2026-12-09", "value": "jaeger", "gold": 0, "anchor": "2026-12-09"}])
+    chosen = hero.ledger(runs, empty, {}, {}, set(), [], end, mods)
+    before = lambda b: sum(e["xp"] + e["bonus"] for e in b["entries"] if e["date"] < date(2026, 12, 9))  # noqa: E731
+    assert before(plain) == before(chosen)                       # Vergangenheit bleibt
+    assert chosen["totals"]["klasse"] == pytest.approx(0.10 * sum(  # 3 Läufe ab 09.12. (09., 11., 13.)
+        e["xp"] for e in plain["entries"] if e["date"] >= date(2026, 12, 9)))
+    # Fokus (Ausdauer, +10 %) + Klasse (+10 %) → zusammen höchstens +15 %
+    both = hero.ledger(runs, empty, {}, {}, set(), [], end, hero.Mods(
+        spec_hist=[{"from": "2026-12-01", "value": "ausdauer"}], class_hist=mods.class_hist))
+    assert both["totals"]["klasse"] == pytest.approx(0.05 * sum(
+        e["xp"] for e in plain["entries"] if e["date"] >= date(2026, 12, 9)))
