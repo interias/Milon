@@ -1,6 +1,6 @@
 "use client";
 
-import { PageTitle } from "@/components/ui";
+import { PageTitle, Disclosure } from "@/components/ui";
 import { DayPlanEditor, DayPlanHistory, TodayPlan } from "@/components/DayPlan";
 
 export default function TagesablaufPage() {
@@ -8,6 +8,6 @@ export default function TagesablaufPage() {
     <PageTitle title="Mein Tag" sub="Dein Werktag als Plan — und was die Uhr davon gesehen hat." />
     <TodayPlan onPage />
     <DayPlanHistory />
-    <DayPlanEditor />
+    <Disclosure className="mt-4" title="Vorlagen bearbeiten" hint="Blöcke je Tagesart"><DayPlanEditor /></Disclosure>
   </div>;
 }

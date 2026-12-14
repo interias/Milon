@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, type WeekPlan, type WeekToday } from "@/lib/api";
-import { Kpi, Loading, ApiError, PageTitle } from "@/components/ui";
+import { api, type WeekPlan } from "@/lib/api";
+import { Kpi, Loading, ApiError, PageTitle, More, Disclosure } from "@/components/ui";
 import { Warnings } from "@/components/BikePlan";
-import { TodayHero, WeekDays, WeekLegend } from "@/components/WeekPlan";
+import { WeekDays, WeekLegend, WeekTotalsLine } from "@/components/WeekPlan";
 import { WeeklyReview } from "@/components/WeeklyReview";
 import { Info } from "@/components/Info";
 import { de, de0, dm } from "@/lib/format";
@@ -18,8 +18,6 @@ export default function Woche() {
   const [err, setErr] = useState<string | null>(null);
   const [planning, setPlanning] = useState(false);
   const [revision, setRevision] = useState(0);
-  const [today, setToday] = useState<WeekToday | null>(null);
-  useEffect(() => { api.weekToday().then(setToday).catch(() => setToday(null)); }, [revision]);
 
   useEffect(() => {
     let alive = true;
@@ -35,7 +33,6 @@ export default function Woche() {
 
   return <>
     <PageTitle title="Mein Wochenplan" sub={sub} />
-    {today && <TodayHero data={today} />}
 
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <button type="button" onClick={() => setOffset(offset - 1)} disabled={offset <= -52} aria-label="Woche zurück" className="rounded-md border border-line px-2 py-1 text-sm">‹</button>
@@ -46,11 +43,26 @@ export default function Woche() {
         ))}
       </div>
       <button type="button" onClick={() => setOffset(offset + 1)} disabled={offset >= 8} aria-label="Woche vor" className="rounded-md border border-line px-2 py-1 text-sm">›</button>
-      {offset !== 0 && SEGMENTS.every(([o]) => o !== offset) && <button type="button" onClick={() => setOffset(0)} className="text-xs text-accent underline underline-offset-4">Heute</button>}
+      {offset !== 0 && SEGMENTS.every(([o]) => o !== offset) && <button type="button" onClick={() => setOffset(0)} className="text-xs text-accent underline underline-offset-4">Diese Woche</button>}
+      {offset === 0 && <Link href="/" className="ml-auto text-xs font-semibold text-accent">Heute →</Link>}
     </div>
 
     {err ? <ApiError error={err} /> : !data || !t ? <Loading /> : <>
       {data.plan?.goal && <p className="-mt-2 mb-3 text-xs text-muted">Ziel der Woche: {data.plan.goal}</p>}
+      <WeekTotalsLine totals={t} label={offset === 0 ? "Diese Woche" : future ? "Geplant" : "Woche"} />
+
+      {data.warnings.length > 0 && <div className="mt-3"><Warnings items={data.warnings} /></div>}
+      <div className="mb-2 mt-4 flex flex-wrap items-baseline justify-between gap-2">
+        <span className="flex items-center gap-1 text-xs text-muted">Farben<Info><WeekLegend /></Info></span>
+        <span className="flex items-center gap-3 text-xs">
+          {offset >= 0 && <button type="button" aria-pressed={planning} onClick={() => setPlanning(!planning)}
+            className={`rounded-md border px-3 py-1 font-semibold ${planning ? "border-accent bg-accent text-white" : "border-accent text-accent"}`}>{planning ? "Fertig" : "Planen"}</button>}
+          {planning && offset >= 0 && <Info>Offene Einheiten auf einen anderen Tag ziehen oder per „verschieben auf“ umlegen (belegter Tag = tauschen); Kraft je Tag festlegen. Hinweise zu den Regeln aktualisieren sich sofort.</Info>}
+          <Link href="/plan/rad" className="text-accent">Rad-Plan →</Link><Link href="/training/kraft" className="text-accent">Kraft →</Link>
+        </span>
+      </div>
+      <WeekDays data={data} planning={planning && offset >= 0} onChanged={() => setRevision((r) => r + 1)} />
+      <More label="Wochensumme im Detail">
       <section aria-label="Wochensumme" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {t.cardio_planned && !t.bike_planned
           ? <Kpi label="Cardio" sub="Lauf oder Rad, Plätze Sa/So" value={future ? String(t.cardio_planned) : `${t.cardio_done}/${t.cardio_planned}`} unit={future ? "geplant" : "im Soll"}
@@ -64,20 +76,9 @@ export default function Woche() {
         <Kpi label="Lauf & Form" sub={data.form ? `Form am ${dm(data.form.date)}` : "ohne Puls-Last"} value={data.form ? de0(data.form.tsb) : "–"} unit="TSB"
           delta={`${de(t.run_km, 1)} km in ${t.runs} ${t.runs === 1 ? "Lauf" : "Läufen"}`} deltaKind="muted" />
       </section>
-
-      {data.warnings.length > 0 && <div className="mt-3"><Warnings items={data.warnings} /></div>}
-      <div className="mb-2 mt-4 flex flex-wrap items-baseline justify-between gap-2">
-        <WeekLegend />
-        <span className="flex items-center gap-3 text-xs">
-          {offset >= 0 && <button type="button" aria-pressed={planning} onClick={() => setPlanning(!planning)}
-            className={`rounded-md border px-3 py-1 font-semibold ${planning ? "border-accent bg-accent text-white" : "border-accent text-accent"}`}>{planning ? "Fertig" : "Planen"}</button>}
-          {planning && offset >= 0 && <Info>Offene Einheiten auf einen anderen Tag ziehen oder per „verschieben auf“ umlegen (belegter Tag = tauschen); Kraft je Tag festlegen. Hinweise zu den Regeln aktualisieren sich sofort.</Info>}
-          <Link href="/plan/rad" className="text-accent">Rad-Plan →</Link><Link href="/training/kraft" className="text-accent">Kraft →</Link>
-        </span>
-      </div>
-      <WeekDays data={data} planning={planning && offset >= 0} onChanged={() => setRevision((r) => r + 1)} />
+      </More>
     </>}
 
-    <div className="mt-6"><WeeklyReview /></div>
+    <Disclosure className="mt-4" title="Wochenjournal" hint="Rückblick dieser Woche mit Vergleich"><WeeklyReview /></Disclosure>
   </>;
 }

@@ -929,3 +929,9 @@ Schlankes Zwei-Container-Setup für **Docker Desktop** (verifiziert lauffähig, 
 - **Ernährung** (`/koerper/ernaehrung`): Heute gegessen, Protein, Energiebilanz (nur hier ganz), **ein** Verlauf mit Umschalter Kalorien/Protein/KH/Fett (lädt nur die gewählte Reihe; `MacroTrend` wird auf der Seite nicht mehr benutzt), Lebensmittel und Mahlzeiten als `Disclosure`.
 - **Fotos** (`/koerper/fotos`): Vergleich zuerst, darunter nur die 2 neuesten Einträge, „Alle Einträge zeigen (n)“ für den Rest.
 - **Gemessen (375 px):** Gewicht 3.593 → 2.486 px / 9 → 6 Anfragen · Ernährung 4.121 → 2.019 / 10 → 5 · Fotos 5.743 → 1.770 / 3 API + 6 statt 9 Fotos. Kein Querüberlauf.
+
+## Phase 2 des Umbauplans, Schritt 3c (2026-12-14) — Plan + Einstellungen
+- **Woche** (`/plan/woche`): Wochenwahl, eine Summenzeile (`WeekTotalsLine` mit `label`), dann die Tageszeilen; Farb-Legende im ⓘ, Kennzahl-Kacheln unter „Wochensumme im Detail“, Wochenjournal als `Disclosure`. `TodayHero` ist entfernt (steht als „Heute dran“ auf der Startseite, Link „Heute →“).
+- **Tag** (`/plan/tag`): Vorlagen-Editor als `Disclosure` „Vorlagen bearbeiten“.
+- **Einstellungen:** Sprung-Chips oben + Akkordeon in der Reihenfolge Körper & Ziele → Training (Puls-Zonen, FTP, Laufband) → Coach (Ziele + KI-Anbieter) → Wetter → Automatik & Datenquellen (`SourceStatus`) → Zugänge. Anker `#set-koerper|training|coach|wetter|automatik|zugaenge` öffnen den Abschnitt. Ein „Speichern“ für alles bleibt unten.
+- **Gemessen (375 px):** Woche 2.691 → 1.641 px / 5 → 2 Anfragen · Tag 1.189 → 1.206 / 4 → 3 · Einstellungen 4.887 → 812 / 3 → 3. Kein Querüberlauf.
