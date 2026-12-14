@@ -206,3 +206,46 @@ def test_chosen_class_pays_only_from_its_date():
         spec_hist=[{"from": "2026-12-01", "value": "ausdauer"}], class_hist=mods.class_hist))
     assert both["totals"]["klasse"] == pytest.approx(0.05 * sum(
         e["xp"] for e in plain["entries"] if e["date"] >= date(2026, 12, 9)))
+
+
+# --- Paket 4: Klassenaufträge ---------------------------------------------------------------
+from app import hero_quests  # noqa: E402
+
+WEEK = date(2026, 12, 21)
+
+
+def _data(runs=(), rides=(), workouts=(), steps=None):
+    def frame(rows, cols):
+        df = pd.DataFrame(list(rows), columns=cols)
+        return df
+    r = frame(runs, ["day", "dur_min", "zone", "distance_km"])
+    r["started_at"] = pd.to_datetime(r["day"]) if len(r) else pd.Series(dtype="datetime64[ns]")
+    return {"runs": r, "indoor": frame(rides, ["day", "dur_min", "zone"]),
+            "workouts": frame(workouts, ["day", "sets", "hard_sets", "mid_sets"]), "steps": steps or {},
+            "sick": set(), "protein": {}, "protein_target": None, "sleep": {}}
+
+
+def test_class_quest_only_from_introduction_and_seeded_per_class():
+    assert hero_quests.class_quest(WEEK - timedelta(days=7), "jaeger") is None
+    assert hero_quests.class_quest(WEEK, None) is None
+    q = hero_quests.class_quest(WEEK, "jaeger")
+    assert q in hero_quests.CLASS_POT["jaeger"] and q == hero_quests.class_quest(WEEK, "jaeger")
+    assert all(hero_quests.CLASS_POT[c] for c in ("jaeger", "schurke", "krieger", "todesritter", "druide", "paladin", "schamane", "moench"))
+
+
+def test_class_quest_progress_and_completion():
+    d = _data(runs=[(WEEK, 45.0, 1, 7.0), (WEEK + timedelta(days=2), 20.0, 3, 4.0)],
+              rides=[(WEEK + timedelta(days=1), 60.0, 0)],
+              workouts=[(WEEK + timedelta(days=3), 20, 12, 6)])
+    end = WEEK + timedelta(days=6)
+    assert hero_quests.class_progress("jaeger_locker", WEEK, end, d) == 2
+    assert hero_quests.class_progress("jaeger_grund", WEEK, end, d) == 105
+    assert hero_quests.class_progress("schurke_tempo", WEEK, end, d) == 20
+    assert hero_quests.class_progress("todesritter_versagen", WEEK, end, d) == 12
+    assert hero_quests.class_progress("krieger_saetze", WEEK, end, d) == 6
+    assert hero_quests.class_progress("schamane_mix", WEEK, end, d) == 3
+    assert hero_quests.class_progress("druide_mix", WEEK, WEEK + timedelta(days=2), d) == 1  # noch kein Kraft
+    wk = hero_quests.week_quests(WEEK, None, None, d, end, "schamane")
+    cq = [q for q in wk["quests"] if q["category"] == "klasse"]
+    assert len(wk["quests"]) == 4 and cq[0]["id"] == "schamane_mix" and cq[0]["done_on"] == "2026-12-24"
+    assert len(hero_quests.week_quests(WEEK, None, None, d, end, None)["quests"]) == 3

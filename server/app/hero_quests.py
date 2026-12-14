@@ -5,6 +5,8 @@ vierten). Die Lauf-Aufträge sind nach der Spezialisierung gewichtet. Ab ENDURAN
 Lauf-Topf zusätzlich Ausdauer-Aufträge (Minuten bzw. Zonen-Minuten, Lauf ODER Indoor-Fahrt) — erst
 ab dann, damit die geseedete Auswahl früherer Wochen unverändert bleibt. Ab 3 Krankheitstagen
 halbieren sich die Ziele. Jeder Auftrag gibt EP am Tag der Erfüllung; alle erfüllt → Beute.
+Ab CLASS_QUESTS_FROM kommt ein 4. Auftrag „Klasse“ aus dem Topf der am Montag gewählten Klasse dazu
+(Klassen 2.0); er zählt wie die anderen zur Auftragsbeute.
 """
 from __future__ import annotations
 
@@ -42,6 +44,26 @@ SPEC_LAUF = {"ausdauer": ["locker2", "locker2", "km20"], "tempo": ["tempo1", "te
              "strecke": ["lang1", "lang1", "km20"], "last": ["laeufe3", "laeufe3", "km20"]}
 ALL_LAUF = [k for k, v in QUESTS.items() if v[0] == "lauf"]
 CATS = {c: [k for k, v in QUESTS.items() if v[0] == c] for c in ("lauf", "kraft", "pflege")}
+
+
+# Klassenaufträge: (Titel, Ziel-Beschreibung, Ziel, Einheit); Fortschritt kumuliert über die Woche
+CLASS_QUESTS_FROM = date(2026, 12, 21)  # Montag nach der Einführung (keine Rückwirkung)
+CLASS_QUESTS = {
+    "jaeger_locker": ("Pfad des Jägers", "Läufe oder Fahrten in Zone 1–2 ab 40 min", 3, "Einheiten"),
+    "jaeger_grund": ("Fährte lesen", "Minuten in Zone 1–2, Lauf oder Rad", 120, "min"),
+    "schurke_tempo": ("Aus dem Schatten", "Minuten in Zone 3–4, Lauf oder Rad", 20, "min"),
+    "schurke_hart": ("Doppelklinge", "Harte Läufe oder Fahrten (Zone 3–4)", 2, "Einheiten"),
+    "krieger_saetze": ("Schild und Schwert", "Sätze mit RPE 7–9", 30, "Sätze"),
+    "krieger_kraft": ("Waffenmeister", "Krafttrainings", 3, "Trainings"),
+    "todesritter_versagen": ("Frostgriff", "Sätze mit RPE ≥ 9,5", 15, "Sätze"),
+    "todesritter_kraft": ("Runenklinge", "Krafttrainings mit mind. 5 Sätzen RPE ≥ 9,5", 2, "Trainings"),
+    "druide_mix": ("Im Einklang", "Krafttraining und 60 min Zone 1–2 in einer Woche", 2, "Teile"),
+    "paladin_mix": ("Heiliger Zorn", "20 min Zone 3–4 und 10 Sätze RPE ≥ 9,5 in einer Woche", 2, "Teile"),
+    "schamane_mix": ("Ruf der Elemente", "Lauf, Fahrt und Krafttraining in einer Woche", 3, "Teile"),
+    "moench_schritte": ("Weg der Stille", "Schritte", 70000, "Schritte"),
+}
+CLASS_POT = {c: [k for k in CLASS_QUESTS if k.startswith(c + "_")] for c in
+             ("jaeger", "schurke", "krieger", "todesritter", "druide", "paladin", "schamane", "moench")}
 
 
 def _rng(*parts) -> random.Random:
@@ -107,7 +129,62 @@ def _daily_values(qid: str, week: date, d: date, data: dict) -> float:
     return 0.0
 
 
-def week_quests(week: date, spec: str | None, extra: str | None, data: dict, today: date) -> dict:
+def _endurance(data: dict, week: date, d: date) -> pd.DataFrame:
+    """Läufe und Indoor-Fahrten von Montag bis d (dur_min, zone)."""
+    frames = []
+    for df in (data["runs"], data.get("indoor")):
+        if df is not None and not df.empty:
+            frames.append(df[(df["day"] >= week) & (df["day"] <= d)][["dur_min", "zone"]])
+    if not frames:
+        return pd.DataFrame(columns=["dur_min", "zone"])
+    both = pd.concat(frames, ignore_index=True)
+    both["zone"] = pd.to_numeric(both["zone"], errors="coerce")
+    return both
+
+
+def class_progress(qid: str, week: date, d: date, data: dict) -> float:
+    """Kumulierter Fortschritt eines Klassenauftrags von Montag bis d."""
+    end = _endurance(data, week, d)
+    easy, hard = end[end["zone"] <= 1], end[end["zone"] >= 2]
+    wo = data["workouts"]
+    wo = wo[(wo["day"] >= week) & (wo["day"] <= d)] if not wo.empty else wo
+    col = lambda c: float(wo[c].fillna(0).sum()) if not wo.empty and c in wo else 0.0  # noqa: E731
+    if qid == "jaeger_locker":
+        return float((easy["dur_min"] >= 40).sum())
+    if qid == "jaeger_grund":
+        return float(easy["dur_min"].sum())
+    if qid == "schurke_tempo":
+        return float(hard["dur_min"].sum())
+    if qid == "schurke_hart":
+        return float(len(hard))
+    if qid == "krieger_saetze":
+        return col("mid_sets")
+    if qid == "krieger_kraft":
+        return float(len(wo))
+    if qid == "todesritter_versagen":
+        return col("hard_sets")
+    if qid == "todesritter_kraft":
+        return float((wo["hard_sets"].fillna(0) >= 5).sum()) if not wo.empty and "hard_sets" in wo else 0.0
+    if qid == "druide_mix":
+        return min(1.0, float(len(wo))) + min(1.0, float(easy["dur_min"].sum()) / 60)
+    if qid == "paladin_mix":
+        return min(1.0, float(hard["dur_min"].sum()) / 20) + min(1.0, col("hard_sets") / 10)
+    if qid == "schamane_mix":
+        runs, rides = data["runs"], data.get("indoor")
+        has = lambda df: df is not None and not df.empty and bool(((df["day"] >= week) & (df["day"] <= d)).any())  # noqa: E731
+        return float(has(runs)) + float(has(rides)) + min(1.0, float(len(wo)))
+    if qid == "moench_schritte":
+        return float(sum(v for k, v in data["steps"].items() if week <= k <= d))
+    return 0.0
+
+
+def class_quest(week: date, cls: str | None) -> str | None:
+    if not cls or week < CLASS_QUESTS_FROM or not CLASS_POT.get(cls):
+        return None
+    return _rng("classquest", week.isoformat(), cls).choice(CLASS_POT[cls])
+
+
+def week_quests(week: date, spec: str | None, extra: str | None, data: dict, today: date, cls: str | None = None) -> dict:
     sick = sum(1 for i in range(7) if week + timedelta(days=i) in data["sick"])
     halved = sick >= 3
     out = []
@@ -125,6 +202,22 @@ def week_quests(week: date, spec: str | None, extra: str | None, data: dict, tod
                 done_on = d
         out.append({"id": qid, "category": cat, "title": title, "goal": goal, "target": target, "unit": unit,
                     "progress": round(min(total, target), 1), "done": done_on is not None,
+                    "done_on": done_on.isoformat() if done_on else None, "xp": QUEST_XP})
+    cq = class_quest(week, cls)
+    if cq:
+        title, goal, target, unit = CLASS_QUESTS[cq]
+        if halved:
+            target = max(1, math.ceil(target / 2))
+        total, done_on = 0.0, None
+        for i in range(7):
+            d = week + timedelta(days=i)
+            if d > today:
+                break
+            total = class_progress(cq, week, d, data)
+            if done_on is None and total >= target:
+                done_on = d
+        out.append({"id": cq, "category": "klasse", "class": cls, "title": title, "goal": goal, "target": target,
+                    "unit": unit, "progress": round(min(total, target), 1), "done": done_on is not None,
                     "done_on": done_on.isoformat() if done_on else None, "xp": QUEST_XP})
     all_done = all(q["done"] for q in out)
     return {"week": week.isoformat(), "quests": out, "halved": halved, "sick_days": sick,

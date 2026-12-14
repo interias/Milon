@@ -237,7 +237,7 @@ def _workouts() -> pd.DataFrame:
     df = _read(f"SELECT w.id, w.started_at, w.source, CASE WHEN w.source = '{egym.SOURCE}' THEN {egym.HERO_SETS} "
                "ELSE COUNT(ws.id) END AS sets, "
                f"CASE WHEN w.source = '{egym.SOURCE}' THEN 0 ELSE SUM(CASE WHEN ws.rpe >= {hero_classes.HARD_RPE} THEN 1 ELSE 0 END) "
-               "END AS hard_sets FROM workouts w "
+               "END AS hard_sets, SUM(CASE WHEN ws.rpe >= 7 AND ws.rpe <= 9 THEN 1 ELSE 0 END) AS mid_sets FROM workouts w "
                "LEFT JOIN workout_sets ws ON ws.workout_id = w.id AND ws.set_type = 'normal' "
                "WHERE w.started_at IS NOT NULL GROUP BY w.id", parse_dates=["started_at"])
     if not df.empty:
@@ -2393,7 +2393,8 @@ def _load(today: date) -> dict:
     w = _monday(start)
     while w <= _monday(today):
         weeks.append(_safe(lambda w=w: hero_quests.week_quests(
-            w, _active(spec_hist, w), mods.quest_extra(min(w + timedelta(days=6), today)), base, today), None))
+            w, _active(spec_hist, w), mods.quest_extra(min(w + timedelta(days=6), today)), base, today,
+            hero_classes.active(class_hist, w)), None))
         w += timedelta(days=7)
     weeks = [x for x in weeks if x]
     extra = [(date.fromisoformat(q["done_on"]), q["xp"], q["title"], "auftrag") for wk in weeks for q in wk["quests"] if q["done"]]
@@ -2456,7 +2457,7 @@ def _load(today: date) -> dict:
     for f in mount_feed:
         fed[f["mount"]] = fed.get(f["mount"], 0.0) + f["km"]
     tips: dict[tuple[str, str], list[str]] = {}
-    cat = {"lauf": "Laufen", "ausdauer": "Ausdauer", "kraft": "Kraft", "pflege": "Pflege"}
+    cat = {"lauf": "Laufen", "ausdauer": "Ausdauer", "kraft": "Kraft", "pflege": "Pflege", "klasse": "Klasse"}
     for wk in weeks:
         for q in wk["quests"]:
             tips[("auftrag", q["title"])] = [f"Wochenauftrag · {cat.get(q['category'], q['category'])}",
