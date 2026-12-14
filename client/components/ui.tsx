@@ -1,4 +1,6 @@
-import React from "react";
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
 import { Info } from "./Info";
 
 /** Eindeutige Beschriftung fürs ⓘ (Screenreader hört sonst überall „Mehr Infos“). */
@@ -127,14 +129,35 @@ export function RangeSwitch<T extends string | number>({ value, options, onChang
   );
 }
 
-/** Eingeklappte Nebeninfos einer Karte: sichtbar bleiben nur die Kernzahlen, der Rest liegt hinter „Mehr“. */
+/**
+ * Eingeklappte Nebeninfos einer Karte: sichtbar bleiben nur die Kernzahlen, der Rest liegt hinter „Mehr“.
+ * Der Inhalt wird erst beim ersten Öffnen eingehängt — Karten darin laden ihre Daten also erst dann.
+ */
 export function More({ label = "Mehr", className = "mt-3", children }: { label?: string; className?: string; children: React.ReactNode }) {
+  const [seen, setSeen] = useState(false);
   return (
-    <details className={`group ${className}`}>
+    <details className={`group ${className}`} onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) setSeen(true); }}>
       <summary className="inline-flex cursor-pointer list-none items-center gap-1 py-1 text-xs font-semibold text-accent [&::-webkit-details-marker]:hidden">
         {label} <span className="transition-transform group-open:rotate-180">▾</span>
       </summary>
-      <div className="mt-2">{children}</div>
+      <div className="mt-2">{seen ? children : null}</div>
     </details>
   );
+}
+
+/** Hängt den Inhalt erst ein, wenn er in die Nähe des Bildschirms kommt (Karten weiter unten laden später). */
+export function WhenVisible({ minHeight = 120, className = "", children }: { minHeight?: number; className?: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || shown) return;
+    if (typeof IntersectionObserver === "undefined") { setShown(true); return; }
+    // Erst nach dem ersten Aufbau beobachten: solange die Karten darüber noch laden, ist die Seite kurz
+    // und alles wäre „in Sicht“.
+    const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { setShown(true); io.disconnect(); } }, { rootMargin: "150px" });
+    const timer = window.setTimeout(() => io.observe(el), 900);
+    return () => { window.clearTimeout(timer); io.disconnect(); };
+  }, [shown]);
+  return <div ref={ref} className={className} style={shown ? undefined : { minHeight }}>{shown ? children : null}</div>;
 }

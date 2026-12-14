@@ -3,22 +3,19 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { api, type BodySummary, type StandardizedHr, type RunningFitnessData, type StrengthIndex, type Consistency, type ActiveKcal, type ActiveKcalDay } from "@/lib/api";
-import { Card, CardTitle, PageTitle } from "@/components/ui";
+import { Card, CardTitle, PageTitle, WhenVisible } from "@/components/ui";
 import { Info } from "@/components/Info";
 import { Heatmap } from "@/components/Heatmap";
 import { Dialog } from "@/components/Dialog";
-import { CheckIn, CHECKINS_CHANGED } from "@/components/CheckIn";
+import { CHECKINS_CHANGED } from "@/components/CheckIn";
 import { HeroWidget } from "@/components/HeroWidget";
 import { WeatherCard } from "@/components/WeatherCard";
-import { TodayKcal } from "@/components/TodayKcal";
-import { TodaySteps } from "@/components/TodaySteps";
-import { CutCockpit, WeighNote } from "@/components/CutCockpit";
-import { YesterdayCheck } from "@/components/YesterdayCheck";
-import { TodayPlan } from "@/components/DayPlan";
-import { WeekLine } from "@/components/WeekPlan";
+import { TodayBalance } from "@/components/TodayBalance";
+import { CutCockpit } from "@/components/CutCockpit";
+import { TodayTasks } from "@/components/TodayTasks";
+import { TodayFocus } from "@/components/DayPlan";
 import { DayBadgeCard } from "@/components/DayBadge";
 import { DailyWeighCard } from "@/components/ScaleWeigh";
-import type { WeekPlan, WeekToday } from "@/lib/api";
 import { de, de0, dm } from "@/lib/format";
 
 type Resource<T> = { data: T | null; loading: boolean; error: boolean };
@@ -105,29 +102,37 @@ function ConsistencyHistory({ data, fit = false }: { data: Consistency; fit?: bo
   const days = fit ? (capacity ? data.days.slice(-capacity) : []) : data.days;
   return <div ref={container} className="min-w-0">
     <Heatmap days={days} />
-    {days.length > 0 && <p className="mt-3 flex items-center gap-1.5 text-xs text-muted"><span>{days.filter((d) => d.trained).length} Trainingstage</span><Info>{dm(days[0].date)}–{dm(days.at(-1)!.date)} · {days.filter((d) => d.trained).length} Trainingstage · {days.filter((d) => d.level >= 1).length} aktive Tage{days.some((d) => d.sick) ? ` · ${days.filter((d) => d.sick).length} Krankheitstage` : ""} · aktiv ab Training oder {de0(data.step_goal / 2)} Schritten</Info></p>}
+    {days.length > 0 && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><span>{days.filter((d) => d.trained).length} Trainingstage</span><Info>{dm(days[0].date)}–{dm(days.at(-1)!.date)} · {days.filter((d) => d.trained).length} Trainingstage · {days.filter((d) => d.level >= 1).length} aktive Tage{days.some((d) => d.sick) ? ` · ${days.filter((d) => d.sick).length} Krankheitstage` : ""} · aktiv ab Training oder {de0(data.step_goal / 2)} Schritten</Info></p>}
   </div>;
 }
 
 export default function Overview() {
   const [weightRevision, setWeightRevision] = useState(0);
+  return <>
+    <PageTitle title="Heute" sub="Was heute dran ist, deine Tagesbilanz und die Trends" />
+    {/* Tagesaufgaben: Wiegen als Karte (Waage geht dort in Bereitschaft), Check-in/Gestern als Chips; verschwinden, wenn erledigt. */}
+    <DailyWeighCard className="mb-4" onSaved={() => setWeightRevision((value) => value + 1)} />
+    <TodayTasks />
+    <div className="grid gap-4 xl:grid-cols-3">
+      <div className="min-w-0 xl:col-span-2"><TodayFocus /><TodayBalance weighRevision={weightRevision} />
+        <WeatherCard /><CutCockpit revision={weightRevision} /></div>
+      {/* Trends 2×2 (Desktop rechts gestapelt); laden erst, wenn sie in Sicht kommen. */}
+      <WhenVisible minHeight={200} className="min-w-0"><Trends weightRevision={weightRevision} /></WhenVisible>
+    </div>
+    <WhenVisible minHeight={120} className="mt-4"><HeroWidget /></WhenVisible>
+    <WhenVisible minHeight={280} className="mt-4"><ConsistencyCard /></WhenVisible>
+    <WhenVisible minHeight={140}><DayBadgeCard /></WhenVisible>
+  </>;
+}
+
+/** Trends: Aktivität · Körper · Laufen · Kraft (Wert + Veränderung, Tipp → Bereich). */
+function Trends({ weightRevision }: { weightRevision: number }) {
   const loadBody = useCallback(() => api.bodySummary(), [weightRevision]); // eslint-disable-line react-hooks/exhaustive-deps
   const body = useResource<BodySummary>(loadBody);
   const running = useResource<StandardizedHr>(api.runStandardizedHr);
   const fitness = useResource<RunningFitnessData>(api.runFitness);
   const strength = useResource<StrengthIndex>(loadStrength);
   const activeKcal = useResource<ActiveKcal>(loadActiveKcal);
-  const [checkinRevision, setCheckinRevision] = useState(0);
-  const loadConsistency = useCallback(() => api.activityConsistency(0), [checkinRevision]);
-  const consistency = useResource<Consistency>(loadConsistency);
-  const [sickOpen, setSickOpen] = useState(false);
-  useEffect(() => {
-    const bump = () => setCheckinRevision((n) => n + 1);
-    window.addEventListener(CHECKINS_CHANGED, bump);
-    return () => window.removeEventListener(CHECKINS_CHANGED, bump);
-  }, []);
-  const [yearOpen, setYearOpen] = useState(false);
-
   const b = body.data;
   const runPoints = running.data?.pace_series?.find((s) => s.pace_seconds === 360)?.points ?? [];
   const run = runPoints.filter((p) => p.hr != null).at(-1);
@@ -137,26 +142,14 @@ export default function Overview() {
   const vo2 = fitness.data?.points?.filter((p) => p.vo2_eq != null).at(-1);
   const index = strength.data;
   const lastStrength = index?.series?.at(-1)?.week;
-  const c = consistency.data;
   const kcal = activeKcal.data;
   const kcalDay = kcal?.today ?? kcal?.latest;
   const kcalPrev = kcal?.series.filter((p) => !p.provisional).at(-1);
-
   return <>
-    <PageTitle title="Übersicht" sub="Deine Entwicklung auf einen Blick" />
-    {/* Tagesaufgaben: Wiegen + Check-in nebeneinander; jede verschwindet sofort, wenn erledigt. */}
-    <div className="flex flex-wrap gap-4 [&>*]:mb-4 [&>*]:min-w-[min(100%,20rem)] [&>*]:flex-1">
-      <DailyWeighCard onSaved={() => setWeightRevision((value) => value + 1)} />
-      <CheckIn hideWhenDone className="" />
-      <YesterdayCheck />
-    </div>
-    <div className="grid gap-4 xl:grid-cols-3">
-      <div className="min-w-0 xl:col-span-2"><TodayPlan /><WeighNote revision={weightRevision} /><TodayKcal first /><TodaySteps />
-        <CutCockpit revision={weightRevision} /><WeatherCard /></div>
       <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 xl:flex xl:flex-col">
         <KpiTile title="Aktivität" subtitle={kcal?.today ? "Aktive Kalorien heute" : "Aktive Kalorien"} href="/koerper/alltag"
           value={kcalDay ? de0(kcalDay.total) : null} unit="kcal"
-          change={kcal?.avg7 != null ? `Ø ${de0(kcal.avg7)} kcal/Tag (${kcal.avg7_days} T)` : "Noch kein Mittel"}
+          change={kcal?.avg7 != null ? `Ø ${kcal.avg7_days} T: ${de0(kcal.avg7)}` : "Noch kein Mittel"}
           meta={<>{kcalDay ? kcalSplit(kcalDay) : ""} · {kcalDay?.provisional ? "heute bisher" : kcalDay ? dm(kcalDay.date) : ""}</>}
           details={[kcalDay?.provisional && kcalPrev && `Gestern: ${de0(kcalPrev.total)} kcal (${kcalSplit(kcalPrev)})`,
             kcalPrev?.garmin != null && `Zum Vergleich Garmin gestern: ${de0(kcalPrev.garmin)} kcal`,
@@ -165,7 +158,7 @@ export default function Overview() {
           empty={<StateNote resource={activeKcal} empty="Noch keine Aktivitätsdaten." />} />
         <KpiTile title="Körper" subtitle="Gewicht · 7-Tage-Mittel" href="/koerper"
           value={b?.weight_avg7 != null ? de(b.weight_avg7, 1) : null} unit="kg"
-          change={b?.weight_delta7 == null ? "Kein Vergleich" : `${signed(b.weight_delta7, 2)} kg ggü. Mittel vor 7 Tagen`}
+          change={b?.weight_delta7 == null ? "Kein Vergleich" : `${signed(b.weight_delta7, 2)} kg zu vor 7 T`}
           meta={<>{b?.weight_date ? `Stand ${dm(b.weight_date)}` : "Messdatum fehlt"} · {b?.weight_days7}/7 Messtage</>}
           details={[b?.weight_delta7 != null && b.previous_weight_days7 < 7 && `Vorheriges Fenster: ${b.previous_weight_days7}/7 Messtage`,
             "Neutral bewertet · Körperziel noch offen"]}
@@ -186,43 +179,36 @@ export default function Overview() {
           details={[`${index?.cohort_size} Übungen · ${index?.groups} Muskelgruppen`, "Basis 100 = Trainingsstart"]}
           empty={<StateNote resource={strength} empty="Noch nicht genügend vergleichbare Kraftdaten." />} />
       </div>
-    </div>
-    <div className="mt-4"><HeroWidget /></div>
+  </>;
+}
 
-    <Card className="mt-4">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+/** Konsistenz: Heatmap (passend zur Breite), Serie, Krankheitstage. */
+function ConsistencyCard() {
+  const [checkinRevision, setCheckinRevision] = useState(0);
+  const loadConsistency = useCallback(() => api.activityConsistency(0), [checkinRevision]); // eslint-disable-line react-hooks/exhaustive-deps
+  const consistency = useResource<Consistency>(loadConsistency);
+  const [sickOpen, setSickOpen] = useState(false);
+  const [yearOpen, setYearOpen] = useState(false);
+  useEffect(() => {
+    const bump = () => setCheckinRevision((n) => n + 1);
+    window.addEventListener(CHECKINS_CHANGED, bump);
+    return () => window.removeEventListener(CHECKINS_CHANGED, bump);
+  }, []);
+  const c = consistency.data;
+  return <>
+    <Card>
+      <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
         <CardTitle title="Konsistenz" sub="Training und Schritte · Zeitraum passend zur verfügbaren Breite" />
         {c && <p className="text-sm"><strong>{c.streak >= c.total - (c.days.at(-1)?.level === 0 ? 1 : 0) ? "≥ " : ""}{c.streak}</strong> <span className="text-xs text-muted">Tage aktive Serie</span></p>}
       </div>
       {c ? <><ConsistencyHistory data={c} fit />
-        <div className="mt-3 flex flex-wrap gap-x-5">
-          <button className="py-1 text-xs font-semibold text-accent" onClick={() => setYearOpen(true)}>Gesamten Zeitraum ansehen →</button>
-          {!sickOpen && <button className="py-1 text-xs font-semibold text-sick-ink" onClick={() => setSickOpen(true)}>Krankheitstage eintragen</button>}
+        <div className="mt-1 flex flex-wrap gap-x-5">
+          <button className="py-1 text-xs font-semibold text-accent" onClick={() => setYearOpen(true)}>Ganzer Zeitraum →</button>
+          {!sickOpen && <button className="py-1 text-xs font-semibold text-sick-ink" onClick={() => setSickOpen(true)}>Krank eintragen</button>}
         </div>
         {sickOpen && <SickDaysForm onDone={() => setSickOpen(false)} />}</> : <StateNote resource={consistency} />}
     </Card>
 
-    <WeekCard />
-    <DayBadgeCard />
-
     {yearOpen && c && <Dialog title="Konsistenz · gesamter Zeitraum" onClose={() => setYearOpen(false)}><ConsistencyHistory data={c} /></Dialog>}
   </>;
-}
-
-// Kompakte Wochenzeile; Details, Plan und Rückblick auf /woche.
-function WeekCard() {
-  const [week, setWeek] = useState<WeekPlan | null>(null);
-  const [today, setToday] = useState<WeekToday | null>(null);
-  useEffect(() => {
-    api.week(0).then(setWeek).catch(() => setWeek(null));
-    api.weekToday().then(setToday).catch(() => setToday(null));
-  }, []);
-  return (
-    <Card className="mt-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {week ? <WeekLine data={week} today={today} /> : <p className="text-sm text-muted">Woche wird geladen …</p>}
-        <Link href="/plan/woche" className="text-sm font-semibold text-accent">Wochenplan →</Link>
-      </div>
-    </Card>
-  );
 }

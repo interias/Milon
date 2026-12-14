@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api, type CutChain, type CutChainDay, type CutCockpit as Cockpit, type WeighComment } from "@/lib/api";
 import { Card, CardTitle, More } from "@/components/ui";
 import { de, de0, dm } from "@/lib/format";
+import { Info } from "@/components/Info";
 
 const DOT: Record<CutChainDay["state"], string> = {
   hit: "bg-accent", miss: "bg-bad/40", pause: "bg-sick", open: "border border-line bg-surface",
@@ -70,11 +71,7 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
   if (!c || !c.active) return null;
   const share = Math.min(1, c.day / c.days_total);
   return <Card className="mb-4 min-w-0">
-    <CardTitle title={<>Cut-Cockpit <span className="ml-1 rounded bg-accent/10 px-1.5 py-0.5 text-xs font-medium text-accent">{c.phase.name}</span></>} sub={<>
-      <p>Seit {dm(c.start)}: Defizit = Verbrauch des Tages − Gegessenes (Verbrauchsmodell), nur abgeschlossene Tage. 1 kg Fett ≈ 7.700 kcal, ein Paket Butter (250 g) ≈ 1.850 kcal.</p>
-      <p className="mt-1">Prognose: Gewicht beim Meilenstein (fettfreie Masse aus der letzten Taillenmessung bleibt) ÷ {c.rate_source === "gemessen" ? "dein gemessenes Tempo der letzten 4 Wochen" : "das geplante Tempo (dein gemessenes fehlt noch: 10 Wiegungen über 14 Tage)"}.</p>
-      <p className="mt-1">Serien: Krankheitstage pausieren alle, Erhaltungstage die Kalorien-Serie. Kalorien zählen erst, wenn der Tag vorbei ist.</p>
-    </>} />
+
 
     {c.reminders.length > 0 && <div className="mb-3 space-y-2">
       {c.reminders.map((r) => <Link key={r.key} href={r.href} className="flex items-start justify-between gap-3 rounded-card border border-warn/40 bg-warn/10 px-3 py-2 text-sm hover:border-warn">
@@ -83,20 +80,18 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
       </Link>)}
     </div>}
 
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-      <p className="font-display text-2xl font-extrabold">Tag {c.day} <span className="text-sm font-normal text-muted">/ {c.days_total}</span></p>
-      <p className="text-sm tabular-nums">{c.weight_lost != null ? <strong>{c.weight_lost > 0 ? "−" : c.weight_lost < 0 ? "+" : "±"}{de(Math.abs(c.weight_lost), 1)} kg</strong> : "–"}
-        <span className="text-muted"> · {de(c.fat_kg, 1)} kg Fett · {de(c.butter, 1)} 🧈</span></p>
-    </div>
-    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line" role="img" aria-label={`Tag ${c.day} von ${c.days_total}`}>
-      <div className="h-full rounded-full bg-accent" style={{ width: `${share * 100}%` }} />
-    </div>
-
-    <div className="mt-3 grid grid-cols-4 gap-1.5">
-      <Chain chain={c.chains.protein} /><Chain chain={c.chains.steps} /><Chain chain={c.chains.kcal} />
-      {c.chains.sleep && <Chain chain={c.chains.sleep} />}
-    </div>
-
+    <p className="flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums">
+      <span className="font-display font-semibold">Cut</span>
+      <strong className="font-display text-lg">Tag {c.day}<span className="text-xs font-normal text-muted">/{c.days_total}</span></strong>
+      <span>{c.weight_lost != null ? <strong>{c.weight_lost > 0 ? "−" : c.weight_lost < 0 ? "+" : "±"}{de(Math.abs(c.weight_lost), 1)} kg</strong> : "–"}</span>
+      <span className="text-muted">· {de(c.fat_kg, 1)} kg Fett · {de(c.butter, 1)} 🧈</span>
+      <span className="text-muted" title="Serien: Protein · Schritte · Kalorien · Schlaf">· 🔥 {[c.chains.protein, c.chains.steps, c.chains.kcal, c.chains.sleep].filter(Boolean).map((ch) => ch!.streak).join("·")}</span>
+      <Info label="Infos zum Cut"><p className="font-semibold text-ink">{c.phase.name}</p>
+      <p>Seit {dm(c.start)}: Defizit = Verbrauch des Tages − Gegessenes (Verbrauchsmodell), nur abgeschlossene Tage. 1 kg Fett ≈ 7.700 kcal, ein Paket Butter (250 g) ≈ 1.850 kcal.</p>
+      <p className="mt-1">Prognose: Gewicht beim Meilenstein (fettfreie Masse aus der letzten Taillenmessung bleibt) ÷ {c.rate_source === "gemessen" ? "dein gemessenes Tempo der letzten 4 Wochen" : "das geplante Tempo (dein gemessenes fehlt noch: 10 Wiegungen über 14 Tage)"}.</p>
+      <p className="mt-1">Serien: Krankheitstage pausieren alle, Erhaltungstage die Kalorien-Serie. Kalorien zählen erst, wenn der Tag vorbei ist.</p>
+    </Info>
+    </p>
     {c.strength.available && c.strength.warn && <p className="mt-3 rounded-card border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">
       <span className="font-semibold">🛡 Kraftwächter:</span> {c.strength.text}
     </p>}
@@ -106,7 +101,17 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
       {c.hunger.tips.map((t) => <p key={t} className="mt-1 text-muted">{t}</p>)}
     </div>}
 
-    <More label="Prognose & mehr">
+    <More label="Serien, Prognose & mehr">
+    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line" role="img" aria-label={`Tag ${c.day} von ${c.days_total}`}>
+      <div className="h-full rounded-full bg-accent" style={{ width: `${share * 100}%` }} />
+    </div>
+
+    <div className="mt-3 grid grid-cols-4 gap-1.5">
+      <Chain chain={c.chains.protein} /><Chain chain={c.chains.steps} /><Chain chain={c.chains.kcal} />
+      {c.chains.sleep && <Chain chain={c.chains.sleep} />}
+    </div>
+
+      <div className="mt-3" />
       <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-3">
         <p><span className="text-muted">Gewicht (Trend)</span><br />{c.weight_now != null ? `jetzt ${de(c.weight_now, 1)} kg` : "–"}</p>
         <p><span className="text-muted">Defizit</span><br />{de0(c.deficit_kcal)} kcal in {c.deficit_days} Tagen</p>

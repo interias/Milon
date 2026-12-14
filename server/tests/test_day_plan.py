@@ -19,6 +19,7 @@ def _db(tmp_path, monkeypatch):
     monkeypatch.setattr(day_plan, "_sessions", lambda d: [])
     monkeypatch.setattr(day_plan, "_steps", lambda d: None)
     monkeypatch.setattr(day_plan, "_weather_noon", lambda d: None)
+    monkeypatch.setattr(day_plan, "_set_gym", lambda d, p: None)  # never write the real week plan
 
 
 def test_kind_follows_week_plan_choice_and_weekend():
@@ -82,3 +83,22 @@ def test_custom_template_validation_and_reset():
     t = day_plan.save_template("ruhe", [{"start": "6:00", "end": "7:30", "title": "Deep Work", "kind": "deep"}])
     assert t["custom"] and t["blocks"][0]["start"] == "06:00"
     assert day_plan.save_template("ruhe", None)["custom"] is False
+
+
+def test_week_plan_is_the_one_truth_for_todays_training(monkeypatch):
+    """B2: a chosen day kind sets the times; the training comes from the week plan and the choice writes it back."""
+    gym = {MON: "ok"}
+    monkeypatch.setattr(day_plan, "_gym_program", lambda d: gym.get(d))
+    monkeypatch.setattr(day_plan, "_set_gym", lambda d, p: gym.__setitem__(d, p) if p else gym.pop(d, None))
+    monkeypatch.setattr(day_plan, "_due_program", lambda: "uk")
+    # A run template on a planned gym day still names the gym program in its training block.
+    p = day_plan.plan(MON, now=datetime(2026, 12, 14, 7, 0))
+    assert p["program"] == "ok" and "Gym · Oberkörper (Milon OK)" in [b["title"] for b in p["blocks"]]
+    # Choosing "lauf" drops the gym day from the week plan, choosing "gym" adds the due program.
+    day_plan.choose(MON, "lauf")
+    assert MON not in gym and day_plan.plan(MON, now=datetime(2026, 12, 14, 7, 0))["program"] is None
+    tue = date(2026, 12, 15)
+    day_plan.choose(tue, "gym")
+    assert gym[tue] == "uk"
+    titles = [b["title"] for b in day_plan.plan(tue, now=datetime(2026, 12, 15, 7, 0))["blocks"]]
+    assert "Gym · Unterkörper (Milon UK)" in titles and "Ausloggen & los zum Gym" in titles

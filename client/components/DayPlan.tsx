@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { api, type DayPlan, type DayPlanBlock, type DayPlanCheck, type DayPlanDay, type DayPlanKind, type DayPlanTemplate } from "@/lib/api";
+import { api, type DayPlan, type DayPlanBlock, type DayPlanCheck, type DayPlanDay, type DayPlanKind, type DayPlanTemplate, type WeekItem, type WeekToday } from "@/lib/api";
+import { Item, TODAY_STATUS, WeekTotalsLine } from "@/components/WeekPlan";
 import { Card, CardTitle, More } from "@/components/ui";
-import { dm } from "@/lib/format";
+import { de, de0, dm } from "@/lib/format";
 import { pollVisible } from "@/lib/poll";
 
 const KIND_BAR: Record<string, string> = {
@@ -164,6 +165,84 @@ export function TodayPlan({ onPage = false }: { onPage?: boolean }) {
       {timeline}
     </details>
     <GoalBalance checks={plan.checks} />
+  </Card>;
+}
+
+/** Startknopf je offener Einheit: Kraft in Milon loggen, Rad als .zwo. */
+function StartAction({ it }: { it: WeekItem }) {
+  if ((it.type === "gym" || it.type === "home") && (it.variant || it.program))
+    return <Link href={`/training/kraft/training?start=plan:${it.variant ?? it.program}`} className="btn btn-primary btn-sm shrink-0">Starten</Link>;
+  return null;
+}
+
+/**
+ * „Heute dran“ (Übersicht): EINE Wahrheit fürs heutige Training = der Wochenplan (B2).
+ * Der Tagesplan liefert nur Uhrzeiten („Als Nächstes“, Tagesbalken) und die Ziele; die Tagesart-Wahl
+ * schreibt den Kraft-Tag in den Wochenplan zurück, deshalb lädt eine Wahl beide neu.
+ */
+export function TodayFocus() {
+  const [plan, setPlan] = useState<DayPlan | null>(null);
+  const [today, setToday] = useState<WeekToday | null>(null);
+  const [clock, setClock] = useState(() => new Date());
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => {
+    api.dayPlan().then(setPlan).catch(() => setPlan(null));
+    api.weekToday().then(setToday).catch(() => setToday(null));
+  }, []);
+  useEffect(() => {
+    const tick = setInterval(() => setClock(new Date()), 30_000);
+    const stop = pollVisible(load, 10 * 60_000);
+    return () => { clearInterval(tick); stop(); };
+  }, [load]);
+  if (!plan && !today) return <Card className="mb-4 min-w-0"><CardTitle title="Heute dran" /><div className="h-24 animate-pulse rounded bg-line/40" aria-hidden /></Card>;
+  const at = nowMinutes(clock);
+  const next = plan ? locate(plan.blocks, at).next : null;
+  const lights = plan?.blocks.find((b) => b.kind === "sleep");
+  const toLights = lights ? minutes(lights.start) - at : null;
+  async function pick(kind: DayPlanKind | null) {
+    if (!plan) return;
+    setBusy(true);
+    try { setPlan(await api.dayPlanChoose(plan.date, kind)); api.weekToday().then(setToday).catch(() => {}); } finally { setBusy(false); }
+  }
+  const open = today?.open ?? [];
+  const done = today?.done ?? [];
+  return <Card className="mb-4 min-w-0">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <CardTitle title={<>Heute dran{today && <span className="font-normal text-muted"> · {today.weekday} {dm(today.date)}</span>}</>} sub={<>
+        <p>Training aus deinem Wochenplan. Die Tagesart ({plan?.kind_label ?? "–"}: {plan?.reason ?? "–"}) stellt nur die Uhrzeiten; wählst du sie, ändert sich der Kraft-Tag im Wochenplan mit.</p>
+        {today?.headline && <p className="mt-1">Briefing: {today.headline}</p>}
+        <p className="mt-1">Die Uhrzeiten sind Vorgaben; die Ziele zählen nur, ob es passiert ist.</p>
+      </>} />
+      {today && <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${today.status === "done" ? "border-good text-good" : today.status === "sick" ? "border-sick-ink text-sick-ink" : "border-line text-muted"}`}>{TODAY_STATUS[today.status]}</span>}
+    </div>
+    {toLights != null && toLights <= 30 && toLights > -45 && <p className="mb-3 rounded-card bg-ink px-3 py-2 text-sm font-semibold text-white" role="status">
+      🌙 {toLights > 0 ? `Licht aus in ${toLights} min` : "Licht aus — jetzt."}</p>}
+    {next && <p className="mb-2 text-sm"><span className="text-muted">Als Nächstes · in {span(next.start - at)}:</span> <span className="font-semibold">{next.b.start} {next.b.title}</span></p>}
+    {today?.adjustments.map((a) => <p key={a} className="mb-1.5 rounded border border-accent/30 bg-accent/5 px-2 py-1 text-xs">↻ {a}</p>)}
+    {open.length > 0 && <div className="grid gap-1.5 md:grid-cols-2">{open.map((it, i) => <div key={i} className="flex items-start gap-2">
+      <div className="min-w-0 flex-1"><Item it={it} /></div><StartAction it={it} /></div>)}</div>}
+    {open.length === 0 && today && <p className="text-sm text-muted">{today.status === "sick" ? "Krank — heute zählt nur Erholung." : today.status === "rest" ? "Heute steht kein Training im Plan." : "Alles für heute erledigt ✓"}</p>}
+    {done.length > 0 && <p className="mt-1.5 truncate text-xs text-muted">Erledigt: {done.map((it) => it.title).join(" · ")}</p>}
+    {plan && <GoalChips checks={plan.checks} />}
+    <More label="Ganzer Tag & Woche">
+      {plan && plan.kind !== "wochenende" && <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Tagesart heute">
+        <span className="text-muted">Tagesart:</span>
+        {WEEKDAY_KINDS.map((k) => <button key={k} type="button" disabled={busy} aria-pressed={plan.kind === k} onClick={() => void pick(k)}
+          className={`rounded-full border px-2.5 py-1 ${plan.kind === k ? "border-accent bg-accent text-white" : "border-line hover:border-accent"}`}>{SHORT[k]}</button>)}
+        {plan.chosen && <button type="button" disabled={busy} onClick={() => void pick(null)} className="text-muted underline underline-offset-4">automatisch</button>}
+      </div>}
+      {plan && <DayBar blocks={plan.blocks} at={at} />}
+      {plan && <Timeline blocks={plan.blocks} at={at} isToday />}
+      {plan && <GoalBalance checks={plan.checks} />}
+      {done.length > 0 && <div className="mt-3 grid gap-1.5 md:grid-cols-2">{done.map((it, i) => <Item key={i} it={it} />)}</div>}
+      {today && <div className="mt-3 border-t border-line pt-2"><WeekTotalsLine totals={today.week.totals} />
+        <p className="text-[11px] text-muted">{[today.context.sleep_h != null ? `Schlaf ${de(today.context.sleep_h, 1)} h` : null,
+          today.context.energy != null ? `Energie ${today.context.energy}/5` : null, today.form ? `Form ${de0(today.form.tsb)}` : null].filter(Boolean).join(" · ")}</p></div>}
+      <div className="mt-2 flex flex-wrap gap-x-4 text-xs">
+        <Link href="/plan/woche" className="text-accent underline underline-offset-4">Wochenplan →</Link>
+        <Link href="/plan/tag" className="text-accent underline underline-offset-4">Verlauf & Vorlagen →</Link>
+      </div>
+    </More>
   </Card>;
 }
 
