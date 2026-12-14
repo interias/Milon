@@ -119,7 +119,7 @@ export default function Overview() {
       {/* Trends 2×2 (Desktop rechts gestapelt); laden erst, wenn sie in Sicht kommen. */}
       <WhenVisible minHeight={200} className="min-w-0"><Trends weightRevision={weightRevision} /></WhenVisible>
     </div>
-    <WhenVisible minHeight={120} className="mt-4"><HeroWidget /></WhenVisible>
+    <WhenVisible minHeight={44} className="mt-4"><HeroWidget /></WhenVisible>
     <WhenVisible minHeight={280} className="mt-4"><ConsistencyCard /></WhenVisible>
     <WhenVisible minHeight={140}><DayBadgeCard /></WhenVisible>
   </>;
