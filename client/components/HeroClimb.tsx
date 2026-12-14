@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { Hero } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
 import { de0, dm } from "@/lib/format";
@@ -95,17 +96,24 @@ export function HeroClimbCard({ data }: { data: Hero }) {
 
 // --- Traumreiche: Zwift-Welten, Routen und Höhenmeter ------------------------------------
 export function HeroDreamsCard({ data }: { data: Hero }) {
+  const [all, setAll] = useState(false);
+  const [open, setOpen] = useState(false);  // Welten-Liste erst auf Wunsch
   const d = data.dreams;
   if (!d?.worlds) return null;
   const visited = new Map(d.worlds.map((w) => [w.world, w]));
   const top = d.route_tiers[d.route_tiers.length - 1];
-  const rows = [...d.known.map((n) => visited.get(n) ?? { world: n, known: true, rides: 0, route_count: 0, routes: [], km: 0, hm: 0, first_on: "", last_on: "" }),
-                ...d.worlds.filter((w) => !w.known)];
+  const every = [...d.known.map((n) => visited.get(n) ?? { world: n, known: true, rides: 0, route_count: 0, routes: [], km: 0, hm: 0, first_on: "", last_on: "" }),
+                 ...d.worlds.filter((w) => !w.known)];
+  const unseen = every.filter((w) => w.rides === 0).length;
+  const rows = all ? every : every.filter((w) => w.rides > 0);  // unbesuchte Welten erst auf Wunsch
   return (
     <Card>
       <CardTitle title="Traumreiche"
                  sub={`Zwift-Welten und Routen aus deinen Fahrten · ${d.visited_known}/${d.known_total} Welten${d.all_worlds ? " · Traumwandler!" : ""} · Erfolge in der Kategorie Traumreiche`} />
-      <ul className="grid gap-2 @3xl:grid-cols-2">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="text-[11px] font-semibold text-wow-gold">
+        {open ? "Welten zuklappen ▴" : `Welten zeigen · ${every.length - unseen} besucht ▾`}</button>
+      {open && <>
+      <ul className="mt-2 grid gap-2 @3xl:grid-cols-2">
         {rows.map((w) => {
           const on = w.rides > 0;
           return (
@@ -124,6 +132,9 @@ export function HeroDreamsCard({ data }: { data: Hero }) {
           );
         })}
       </ul>
+      {unseen > 0 && <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 text-[11px] font-semibold text-wow-gold">
+        {all ? "Unbesuchte ausblenden ▴" : `${unseen} unbesuchte Welten zeigen ▾`}</button>}
+      </>}
       <p className="mb-1 mt-3 font-display text-[11px] uppercase tracking-wider text-muted">Zwift-Höhenmeter · {de0(d.total_hm)} Hm</p>
       <div className="flex flex-wrap gap-1.5">
         {d.hm_tiers.map((t) => (

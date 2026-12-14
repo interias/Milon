@@ -2448,6 +2448,14 @@ def companion(cls: str, data: dict, today: date, now: datetime | None = None) ->
             "mood": mood, "text": text}
 
 
+def companions(active: str, history: list[dict], chosen: list[dict]) -> list[dict]:
+    """Alle Begleiter (einer je Klasse) für die Sammlung: aktiv = Klasse jetzt; begegnet = die Klasse war schon
+    einmal deine (Sonntags-Verlauf der Neigung oder gewählt)."""
+    met = {p["class"] for p in history} | {h["value"] for h in chosen if h.get("value")} | {active}
+    return [{"class": c, "class_label": CLASSES[c]["label"], "class_color": CLASSES[c]["color"], "species": sp, "name": name,
+             "active": c == active, "met": c in met} for c, (sp, name) in PETS.items()]
+
+
 def class_choice(data: dict, cls: dict, gold: dict, today: date) -> dict:
     """Wahl-Stand: Preis/Abklingzeit, wählbare Klassen mit Bonus, Passung der letzten 28 Tage."""
     hist = data["class_hist"]
@@ -2793,6 +2801,7 @@ def overview(today: date | None = None) -> dict:
     chosen_class = hero_classes.active(data["class_hist"], today)
     shown = chosen_class or cls["class"]
     gold_now = gold_view(data, today)
+    cls_hist = _safe(lambda: class_history(book["daily"], runs, today, data["indoor"], replay=replay), [])
     result = {
         "today": today.isoformat(),
         "start": data["start"].isoformat(),
@@ -2807,7 +2816,7 @@ def overview(today: date | None = None) -> dict:
             "spec_desc": SPECS[spec]["desc"] if spec else "Mindestens 4 Läufe bzw. 4 Krafttrainings in 90 Tagen nötig.",
             "spec_auto": cls["spec"], "spec_chosen": chosen,
             "spec_scores": cls["spec_scores"], "shares": cls["shares"], "class_detail": cls["detail"],
-            "class_history": _safe(lambda: class_history(book["daily"], runs, today, data["indoor"], replay=replay), []),
+            "class_history": cls_hist,
             "rested": round(book["pool"]), "rested_cap": REST_CAP, "week_xp": round(week_xp),
             "title_chosen": title_name,
         },
@@ -2815,6 +2824,7 @@ def overview(today: date | None = None) -> dict:
         "progression": progression(entries, book["daily"]),
         "buffs": buffs_today(data, today, book["pool"], chosen),
         "companion": companion(shown, data, today),
+        "companions": _safe(lambda: companions(shown, cls_hist, data["class_hist"]), []),
         "specs": [{"key": k, **v, "focus": FOCUS_TEXT[k], "score": cls["spec_scores"].get(k),
                    "available": v["family"] in fams} for k, v in SPECS.items()],
         "attributes": attributes(runs, data["workouts"], data["steps"], data["sick"], today, data["indoor"]),

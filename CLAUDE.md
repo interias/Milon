@@ -774,6 +774,11 @@ Schlankes Zwei-Container-Setup für **Docker Desktop** (verifiziert lauffähig, 
 - **Eingeklappt:** Instanzen zeigen die letzten 3 („Alle n zeigen“), das Expeditionsbuch startet zugeklappt (Zusammenfassung + „Aufklappen“, auch im Expeditionsmodus).
 - **Gemessen (Tab-Fläche):** 375 px 8.451 → 1.171 (Heute & Woche) / 2.294 (Kämpfe) / 1.840 (Welt); 1024 px 7.020 → 1.025 / 2.136 / 1.883.
 
+## Heldenreise: Sammlung verdichtet, Begleiter sichtbar (2026-12-14)
+- **Begleiter & Reittiere** in einer Karte (`HeroMounts` in `components/HeroDuels.tsx`): oben alle 8 Begleiter (einer je Klasse, `hero.companions()` → `/hero` `companions[{class, class_label, class_color, species, name, active, met}]`; aktiv = angezeigte Klasse mit Wachstumsstufe, begegnet = Klasse war schon deine (Sonntags-Verlauf oder gewählt), sonst grau), darunter die Reittiere wie bisher. Vorher war nur der aktuelle Begleiter neben der Figur zu sehen. Test `tests/test_hero_collection.py`.
+- **Eingeklappt:** Trophäenhalle-Vitrinen hinter „Vitrinen zeigen“ (Stufe, Punkte, Balken bleiben offen); Traumreiche zeigt die Zusammenfassung, Welten-Liste auf Knopfdruck (unbesuchte nochmals getrennt); Erfolgs-Kategorien waren schon zu, Zeilen etwas dichter.
+- **Gemessen (Tab-Fläche):** 375 px 3.426 → 2.472 px, 1024 px 3.162 → 2.237 px (gut die Hälfte davon sind die Erfolge).
+
 ## Kraft: Herleitung der Gesamtstärke (2026-12-14)
 - `strength_index().derivation`: Monatskette (`chain[{month, raw, shown}]`), letzter Monatsschritt je Übung (Gewicht, e1RM vorher/nachher, Δ, gedeckelt, Beitrag, Faktor), Basismonat des Δ. UI: Knopf „So wird gerechnet“ auf `/kraft` → `components/StrengthIndexDerivation.tsx` (6 Schritte mit deinen Zahlen). Test `test_index_derivation_recomputes_the_shown_numbers`.
 - **MTS Incline Press = Brust (2026-12-14, User-Entscheid):** `_muscle_group` kennt „incline press“/„chest press“ (vorher „Sonstige“, eigene Gruppe mit vollem Gewicht). Folge: Index 124 → 126, 3M +3,9 → +5,8 %, 12M +6,9 → +8,1 %, Gesamt +24,3 → +25,7 %. Kein Übungsname fällt mehr unter „Sonstige“. „schrägbank“ bewusst kein Stichwort (Schrägbank-Curl = Bizeps).
