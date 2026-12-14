@@ -347,6 +347,7 @@ export type HeroItem = {
   lucky?: boolean; run_km?: number; ride_min?: number; claimed_at?: string; equipped?: boolean;
   set?: string | null; upgrades?: number; upgrade_cost?: number | null; dust?: number; price?: number; mail?: boolean;
   effect?: string | null; set_bonus?: HeroSetBonus[]; set_worn?: number; festival?: string; vintage?: number;
+  archivable?: boolean; archived?: boolean; glanz?: number; anniversary?: boolean;
 };
 export type HeroOutfit = { id: number; name: string; slots: Record<string, string>; season: string | null; season_label: string | null };
 export type HeroSetBonus = { pieces: number; text: string; active?: boolean };
@@ -466,6 +467,9 @@ export type Hero = {
   bags: { capacity: number; backpack: number; max_bags: number; used: HeroBag[]; spare: HeroBag[] };
   sets: { name: string; suffix: string; owned: number; equipped: number; color: string; bonus: string | null; bonuses?: HeroSetBonus[] }[];
   gear_cap?: number;
+  archive?: HeroItem[];
+  hall?: { points: number; level: number; next_at: number; step: number; gold_pct: number; bag_slots: number; archived: number;
+    points_table: Record<Rarity, number>; cases: { key: string; label: string; items: string[] }[] };
   festival?: { key: string; name: string; glyph: string; suffix: string; scene: string; year: number; start: string; end: string;
     units: number; earned: string[]; total: number; next_at: number | null; next_slot: string | null; worn: number; bonus: boolean; scene_on: boolean; rule: string } | null;
   outfits?: HeroOutfit[]; outfit_seasons?: Record<string, string>;
@@ -473,7 +477,7 @@ export type Hero = {
   titles: { key: string; name: string; condition: string; value: number; target: number; earned: boolean; chosen: boolean }[];
   reputation: { key: string; name: string; source: string; value: number; standing: string; rank: number; floor: number; next: number | null; progress: number }[];
   ilvl_avg: number | null;
-  log: { date: string; kind: "level" | "klasse" | "erfolg" | "beute" | "truhe" | "auftrag" | "boss" | "instanz" | "event" | "duell" | "reittier" | "tasche" | "erkundung" | "verlies" | "abschnitt" | "schrein" | "schatz" | "fahrt" | "gipfel" | "drache"; text: string; rarity?: Rarity; name?: string; level?: number; km?: number; xp?: number; item_id?: string; tip?: string[] | null }[];
+  log: { date: string; kind: "level" | "klasse" | "erfolg" | "beute" | "truhe" | "auftrag" | "boss" | "instanz" | "event" | "duell" | "reittier" | "tasche" | "erkundung" | "verlies" | "abschnitt" | "schrein" | "schatz" | "fahrt" | "gipfel" | "drache" | "jahrestag"; text: string; rarity?: Rarity; name?: string; level?: number; km?: number; xp?: number; item_id?: string; tip?: string[] | null }[];
   rules: { runs_full_xp: number; workouts_full_xp: number; rest_per_day: number; vault_thresholds: number[] };
 };
 export type PaceDetail = {
@@ -1008,6 +1012,8 @@ export const api = {
   heroTitle: (key: string | null) => post<{ key: string | null }>("/hero/title", { key }),
   heroMount: (key: string | null) => post<{ key: string | null }>("/hero/mount", { key }),
   heroSell: (itemId: string) => post<{ gold: number }>("/hero/sell", { item_id: itemId }),
+  heroArchive: (itemId: string) => post<{ item_id: string; archived: boolean }>("/hero/archive", { item_id: itemId }),
+  heroUnarchive: (itemId: string) => post<{ item_id: string; archived: boolean }>("/hero/unarchive", { item_id: itemId }),
   heroBuy: (kind: "listing" | "potion", ref: string) => post<{ kind: string; price: number }>("/hero/buy", { kind, ref }),
   heroDrink: (key: string) => post<{ key: string }>("/hero/drink", { key }),
   heroWorldTiles: (x0: number, y0: number, x1: number, y1: number, px: number) =>

@@ -95,6 +95,7 @@ class HeroItemMod(SQLModel, table=True):
     upgrades: int = 0
     sold: bool = False
     gold: int = 0  # Verkaufserlös in Kupfer
+    archived: bool = False  # in der Trophäenhalle: kein Taschenplatz, nicht anlegbar bis „herausholen“
 
 
 class HeroPurchase(SQLModel, table=True):
@@ -1395,21 +1396,54 @@ def dust_balance(mods: dict[str, HeroItemMod]) -> int:
     return sum(m.dust for m in mods.values() if m.disenchanted) - spent
 
 
-def _inventory(drops_: list[dict], claims: dict[str, HeroClaim]) -> list[dict]:
+# --- Archiv, Trophäenhalle, Jahrestag ----------------------------------------------------
+HALL_POINTS = {"grau": 0, "weiss": 1, "gruen": 2, "blau": 3, "lila": 5, "orange": 15, "rot": 40}
+HALL_STEP = 100        # je 100 Punkte eine Hallenstufe
+HALL_GOLD_PCT = 0.01   # je Hallenstufe +1 % Gold
+GLANZ_ILVL = 4         # Jahresglanz je vollem Jahr seit dem Gegenstand-Datum
+GLANZ_MAX_YEARS = 3
+
+
+def archivable(item: dict) -> bool:
+    """Ab Episch oder mit Bestzeit-/Bestwert-Grund: nicht verkauf-/entzauberbar, nur archivierbar."""
+    return RARITIES.index(item["rarity"]) >= RARITIES.index("lila") or \
+        any(w in (item.get("reason") or "") for w in ("Bestzeit", "Bestwert"))
+
+
+def glanz_years(item: dict, today: date) -> int:
+    d = date.fromisoformat(item["date"][:10])
+    years = today.year - d.year - ((today.month, today.day) < (d.month, d.day))
+    return max(0, min(GLANZ_MAX_YEARS, years))
+
+
+def _anniversary(item: dict, today: date) -> bool:
+    d = date.fromisoformat(item["date"][:10])
+    return (d.month, d.day) == (today.month, today.day) and today.year > d.year
+
+
+def _inventory(drops_: list[dict], claims: dict[str, HeroClaim], archived: bool = False) -> list[dict]:
+    """Taschen-Inventar; archived=True liefert stattdessen die archivierten Gegenstände."""
     claimed = [{**(it := json.loads(c.item_json)), "flavor": flavor(it["rarity"], it["source"]),
                 "claimed_at": c.claimed_at.isoformat()} for c in claims.values()]
     claimed += [json.loads(p.payload) for p in _purchases() if p.kind == "item"]
     mods = _item_mods()
+    today = local_today()
     out = []
     for it in drops_ + claimed:
         m = mods.get(it["id"])
         if m and (m.disenchanted or m.sold):
             continue
+        if bool(m and m.archived) != archived:
+            continue
         ups = m.upgrades if m else 0
         suffix = _set_suffix(it)
-        out.append({**it, "set": suffix, "effect": affix_text({"set": suffix}), "set_bonus": set_bonus_text(suffix), "upgrades": ups, "ilvl": it["ilvl"] + UPGRADE_ILVL * ups,
-                    "upgrade_cost": upgrade_cost(ups) if ups < MAX_UPGRADES else None, "dust": DUST[it["rarity"]],
-                    "price": hero_economy.sell_price({**it, "ilvl": it["ilvl"] + UPGRADE_ILVL * ups})})
+        keep = archivable(it)
+        out.append({**it, "set": suffix, "effect": affix_text({"set": suffix}), "set_bonus": set_bonus_text(suffix),
+                    "archivable": keep, "archived": archived, "glanz": GLANZ_ILVL * glanz_years(it, today),
+                    "anniversary": _anniversary(it, today), "upgrades": ups, "ilvl": it["ilvl"] + UPGRADE_ILVL * ups,
+                    "upgrade_cost": upgrade_cost(ups) if ups < MAX_UPGRADES and not archived else None,
+                    "dust": None if keep else DUST[it["rarity"]],
+                    "price": None if keep else hero_economy.sell_price({**it, "ilvl": it["ilvl"] + UPGRADE_ILVL * ups})})
     return sorted(out, key=lambda it: (it["date"], it["ilvl"]), reverse=True)
 
 
@@ -1421,9 +1455,72 @@ def _find_item(item_id: str) -> dict:
     return item
 
 
+def _set_archived(item_id: str, value: bool) -> dict:
+    with Session(engine) as session:
+        row = session.get(HeroItemMod, item_id) or HeroItemMod(item_id=item_id)
+        row.archived = value
+        session.add(row)
+        session.commit()
+    return {"item_id": item_id, "archived": value}
+
+
+def archive(item_id: str) -> dict:
+    """Legt einen nicht angelegten Erinnerungs-Gegenstand ins Archiv. KeyError/ValueError bei Ungültigem."""
+    item = _find_item(item_id)
+    if _equipment().get(item["slot"]) == item_id:
+        raise ValueError("Angelegte Gegenstände erst ablegen.")
+    if not item["archivable"]:
+        raise ValueError("Ins Archiv kommen nur epische und bessere Gegenstände oder Bestzeiten.")
+    return _set_archived(item_id, True)
+
+
+def unarchive(item_id: str) -> dict:
+    """Holt einen Gegenstand aus dem Archiv zurück in die Taschen."""
+    if not any(it["id"] == item_id for it in _inventory(_load(local_today())["drops"], _claims(), archived=True)):
+        raise KeyError(item_id)
+    return _set_archived(item_id, False)
+
+
+def trophy_hall(inventory: list[dict], archive_: list[dict]) -> dict:
+    """Punkte aus allen besessenen + archivierten Gegenständen (je verschiedenem Grund einmal, höchste Seltenheit),
+    Hallenstufe je HALL_STEP Punkte (+1 % Gold, +1 Taschenplatz), Vitrinen nach Herkunft."""
+    best: dict[str, int] = {}
+    for it in inventory + archive_:
+        key = it.get("reason") or it["id"]
+        best[key] = max(best.get(key, 0), HALL_POINTS[it["rarity"]])
+    points = sum(best.values())
+    level = points // HALL_STEP
+
+    def case(it: dict) -> str:
+        if it.get("festival"):
+            return "saison"
+        if any(w in (it.get("reason") or "") for w in ("Bestzeit", "Bestwert")):
+            return "bestzeit"
+        if it.get("source") == "gipfel":
+            return "gipfel"
+        if it.get("source") in ("verlies", "instanz") or str(it["id"]).startswith(("map:", "dungeon:")):
+            return "verlies"
+        if it.get("source") in ("boss", "drache"):
+            return "boss"
+        return "sonst"
+    labels = {"bestzeit": "Bestzeiten", "gipfel": "Gipfel", "verlies": "Verliese & Instanzen", "saison": "Saison-Jahrgänge",
+              "boss": "Bosse", "sonst": "Weitere Schätze"}
+    shown = [it for it in archive_ + inventory if it.get("archived") or archivable(it)]
+    cases = []
+    for key, label in labels.items():
+        items = sorted((it for it in shown if case(it) == key), key=lambda it: it["date"], reverse=True)
+        if items:
+            cases.append({"key": key, "label": label, "items": [it["id"] for it in items]})
+    return {"points": points, "level": level, "next_at": (level + 1) * HALL_STEP, "step": HALL_STEP,
+            "gold_pct": round(level * HALL_GOLD_PCT * 100), "bag_slots": level, "points_table": HALL_POINTS,
+            "archived": len(archive_), "cases": cases}
+
+
 def disenchant(item_id: str) -> int:
     """Zerlegt einen nicht angelegten Gegenstand in Arkanstaub. KeyError/ValueError bei Ungültigem."""
     item = _find_item(item_id)
+    if item["archivable"]:
+        raise ValueError("Erinnerungsstücke (ab Episch oder Bestzeit) werden nicht zerlegt – lege sie ins Archiv.")
     if _equipment().get(item["slot"]) == item_id:
         raise ValueError("Angelegte Gegenstände können nicht entzaubert werden.")
     with Session(engine) as session:
@@ -1437,6 +1534,8 @@ def disenchant(item_id: str) -> int:
 def sell(item_id: str) -> int:
     """Verkauft einen nicht angelegten Gegenstand an den Händler; liefert den Erlös in Kupfer."""
     item = _find_item(item_id)
+    if item["archivable"]:
+        raise ValueError("Erinnerungsstücke (ab Episch oder Bestzeit) werden nicht verkauft – lege sie ins Archiv.")
     if _equipment().get(item["slot"]) == item_id:
         raise ValueError("Angelegte Gegenstände können nicht verkauft werden.")
     with Session(engine) as session:
@@ -1509,6 +1608,9 @@ def buy(kind: str, ref: str, today: date | None = None) -> dict:
     """Kauft ein Angebot (kind='listing', ref=idx) oder einen Trank (kind='potion', ref=key)."""
     today = today or local_today()
     data = _load(today)
+    claims = _claims()
+    hall = trophy_hall(_inventory(data["drops"], claims), _inventory(data["drops"], claims, archived=True))
+    data["hall_gold"] = 1 + hall["level"] * HALL_GOLD_PCT  # wie in overview, sonst weicht der Kontostand ab
     balance = gold_view(data, today)["balance"]
     week = today - timedelta(days=today.weekday())
     if kind == "potion":
@@ -2339,7 +2441,11 @@ def overview(today: date | None = None) -> dict:
     inventory = [{**it, "equipped": worn.get(it["slot"]) == it["id"]} for it in _inventory(data["drops"], claims)]
     bags = _safe(lambda: hero_economy.bag_drops(data), [])
     bags += [json.loads(p.payload) for p in _safe(_purchases, []) if p.kind == "bag"]
+    archive_ = _safe(lambda: _inventory(data["drops"], claims, archived=True), [])
+    hall = trophy_hall(inventory, archive_)
+    data["hall_gold"] = 1 + hall["level"] * HALL_GOLD_PCT
     cap, used_bags = hero_economy.capacity(bags)
+    cap += hall["bag_slots"]
     loose = sorted((it for it in inventory if not it["equipped"]), key=lambda it: (it["date"], it["id"]))
     mail_ids = {it["id"] for it in loose[cap:]}
     inventory = [{**it, "mail": it["id"] in mail_ids} for it in inventory]
@@ -2388,6 +2494,16 @@ def overview(today: date | None = None) -> dict:
                                "text": f"[{m['name']}] trabte {km} km", "name": m["name"],
                                "tip": [f"Reittier {m['glyph']} · Stufe {m['level']}", f"Radfahrt: {km} km",
                                        f"Gefüttert insgesamt: {str(m['ride_km']).replace('.', ',')} km"]})
+    for it in inventory + archive_:  # Jahrestag: „Vor einem Jahr: [Gegenstand] – Grund“
+        d = date.fromisoformat(it["date"][:10])
+        for n in range(1, today.year - d.year + 1):
+            try:
+                at = d.replace(year=d.year + n)
+            except ValueError:  # 29.02.
+                at = date(d.year + n, 2, 28)
+            if at <= today:
+                log_events.append({"date": at, "kind": "jahrestag", "rarity": it["rarity"], "name": it["name"],
+                                   "item_id": it["id"], "text": f"Vor {'einem Jahr' if n == 1 else f'{n} Jahren'}: {it['name']} – {it['reason']}"})
     log_events.sort(key=lambda e: e["date"], reverse=True)
 
     week_xp = sum(e["xp"] + e["bonus"] for e in entries if e["date"] >= week_start)
@@ -2434,6 +2550,8 @@ def overview(today: date | None = None) -> dict:
         "world": data["world"],
         "potions": _safe(lambda: potions_view(today), []),
         "inventory": inventory,
+        "archive": archive_,
+        "hall": hall,
         "equipment": equipment,
         "dust": dust_balance(_item_mods()),
         "gold": gold_view(data, today),

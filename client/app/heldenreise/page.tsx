@@ -14,7 +14,7 @@ import { HeroClimbCard, HeroDreamsCard } from "@/components/HeroClimb";
 import { HeroDragonCard } from "@/components/HeroDragon";
 import { HeroWorld } from "@/components/HeroWorld";
 import { PageTitle, Loading, ApiError } from "@/components/ui";
-import { HeroBags, HeroCharacter, HeroHeader, HeroLinkContext, HeroLog, HeroLogTicker, HeroPurse, HeroRules, HeroVaultCard, Icon, LootReveal, type Gear } from "@/components/Hero";
+import { HeroTrophyHall, HeroBags, HeroCharacter, HeroHeader, HeroLinkContext, HeroLog, HeroLogTicker, HeroPurse, HeroRules, HeroVaultCard, Icon, LootReveal, type Gear } from "@/components/Hero";
 import { HeroChronicle, LevelUpBanner } from "@/components/HeroVisuals";
 import { HeroQuestLog, HeroTalentTree } from "@/components/HeroTalents";
 import { HeroDungeons, HeroRaid } from "@/components/HeroBosses";
@@ -84,6 +84,8 @@ export default function Heldenreise() {
     disenchant: async (itemId) => { await api.heroDisenchant(itemId); play("chest"); await load(); },
     upgrade: async (itemId) => { await api.heroUpgrade(itemId); play("loot", "lila"); await load(); },
     sell: async (itemId) => { await api.heroSell(itemId); play("loot", "weiss"); await load(); },
+    archive: async (itemId) => { await api.heroArchive(itemId); play("chest"); await load(); },
+    unarchive: async (itemId) => { await api.heroUnarchive(itemId); play("equip"); await load(); },
     dust: hero?.dust ?? 0,
     dragging, setDragging,
     isNew: (id) => !!seen && !seen.has(id),
@@ -222,6 +224,7 @@ export default function Heldenreise() {
                   </div>
                 </>}
                 {tab === "sammlung" && <>
+                  <HeroTrophyHall data={hero} gear={gear} />
                   <HeroMounts data={hero} onChoose={async (key) => { await api.heroMount(key); play("equip"); await load(); }} />
                   <HeroDreamsCard data={hero} />
                   <HeroMythic data={hero} />
