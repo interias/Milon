@@ -61,6 +61,19 @@ class HeroEquip(SQLModel, table=True):
     equipped_at: datetime
 
 
+class HeroEquipHistory(SQLModel, table=True):
+    """Anlege-Historie: Stand eines Platzes am Ende eines Tages (letzter Stand des Tages gilt).
+    item_json = Abbild des Gegenstands beim Anlegen (Name, Set, Seltenheit, Grund), damit das EP-Buch
+    die Beute nicht vorher kennen muss — die Beute entsteht erst aus dem EP-Buch."""
+    __tablename__ = "hero_equip_history"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    day: date = Field(index=True)
+    slot: str
+    item_id: Optional[str] = None
+    item_json: Optional[str] = None
+
+
 class HeroItemMod(SQLModel, table=True):
     """Entzaubert (Staub gutgeschrieben) oder aufgewertet (je +4 Stufen) — je Gegenstand."""
     __tablename__ = "hero_item_mods"
@@ -444,7 +457,7 @@ def matches_spec(spec: str | None, run, week_index: int) -> bool:
             "strecke": (getattr(run, "distance_km", None) or 0) >= 10, "last": week_index >= 3}.get(spec or "", False)
 
 
-XP_KEYS = ["laufen", "kraft", "alltag", "erfolge", "ruhebonus", "buffs", "fokus", "talente", "auftraege", "bosse", "instanzen", "taeglich", "event", "duelle", "erkundung", "events", "rad", "gipfel"]
+XP_KEYS = ["laufen", "kraft", "alltag", "erfolge", "ruhebonus", "buffs", "fokus", "talente", "auftraege", "bosse", "instanzen", "taeglich", "event", "duelle", "erkundung", "events", "rad", "gipfel", "ausruestung"]
 EXTRA_KEY = {"auftrag": ("auftraege", "Auftrag"), "boss": ("bosse", "Boss besiegt:"), "instanz": ("instanzen", "Instanz"),
              "taeglich": ("taeglich", "Tagesaufgabe"), "event": ("event", "Event"), "duell": ("duelle", "Duell gewonnen:"), "erkundung": ("erkundung", "Gebiet entdeckt:"),
              "verlies": ("erkundung", "Verlies bezwungen:"), "abschnitt": ("erkundung", "Abschnitt bezwungen:"), "schrein": ("erkundung", "Schrein entdeckt:"), "schatz": ("erkundung", "Schatz gefunden:"),
@@ -452,15 +465,49 @@ EXTRA_KEY = {"auftrag": ("auftraege", "Auftrag"), "boss": ("bosse", "Boss besieg
              "drache": ("bosse", "Speckdrache:")}
 
 
+GEAR_CAP = 0.10  # alle Ausrüstungs-Boni zusammen höchstens +10 % Trainings-EP je Einheit
+
+
+def gear_effects(items: dict[str, dict], d: date, kind: str, unit, ctx: dict) -> list[tuple[str, float]]:
+    """Wirkungen der am Tag d angelegten Gegenstände auf eine Einheit (kind lauf|rad|kraft):
+    [(Beschreibung, Anteil)]. ctx: week_index (Ausdauer-Einheit der Woche), hard_index (harte Einheit der Woche)."""
+    return []
+
+
 class Mods:
-    """Zeitabhängige Wirkungen auf Trainings-EP: Daten-Buffs und gewählte Spezialisierung."""
+    """Zeitabhängige Wirkungen auf Trainings-EP: Daten-Buffs, gewählte Spezialisierung, Ausrüstung."""
 
     def __init__(self, buffs: dict[date, set[str]] | None = None, spec_hist: list[dict] | None = None,
-                 talents: dict[int, list[dict]] | None = None, potions: dict[date, set[str]] | None = None):
+                 talents: dict[int, list[dict]] | None = None, potions: dict[date, set[str]] | None = None,
+                 gear_hist: list[dict] | None = None):
         self.buffs = buffs or {}
         self.spec_hist = spec_hist or []
         self.talents = talents or {}
         self.potions = potions or {}
+        # [{day, slot, item}] — item = Abbild oder None (abgelegt); je Tag und Platz der letzte Stand
+        self.gear_hist = sorted(gear_hist or [], key=lambda h: h["day"])
+        self._gear_cache: dict[date, dict[str, dict]] = {}
+
+    def gear(self, d: date) -> dict[str, dict]:
+        """Am Tag d angelegte Gegenstände je Platz (Stand am Tagesende, nie etwas vor dem Anlegetag)."""
+        if d not in self._gear_cache:
+            worn: dict[str, dict] = {}
+            for h in self.gear_hist:
+                if h["day"] > d:
+                    break
+                if h["item"]:
+                    worn[h["slot"]] = h["item"]
+                else:
+                    worn.pop(h["slot"], None)
+            self._gear_cache[d] = worn
+        return self._gear_cache[d]
+
+    def gear_pct(self, d: date, kind: str, unit, ctx: dict | None = None) -> float:
+        """Summe der Ausrüstungs-Boni für eine Einheit, gedeckelt auf GEAR_CAP."""
+        worn = self.gear(d)
+        if not worn:
+            return 0.0
+        return min(GEAR_CAP, sum(p for _, p in gear_effects(worn, d, kind, unit, ctx or {})))
 
     def refill(self, d: date) -> float:
         return 120.0 if "erholung" in self.potions.get(d, set()) else 0.0
@@ -543,6 +590,7 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
     mods = mods or Mods()
     pool = 0.0
     week_runs: dict[date, int] = {}
+    week_hard: dict[date, int] = {}
     week_wo: dict[date, int] = {}
     totals = {k: 0.0 for k in XP_KEYS}
     daily: dict[date, dict] = {}
@@ -559,17 +607,24 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
             sessions = sorted(sessions + [("rad", r) for r in by_day_rides[d]], key=lambda s: s[1].started_at)
         for kind, r in sessions:
             week_runs[wk] = week_runs.get(wk, 0) + 1
+            hard = r.zone is not None and pd.notna(r.zone) and r.zone >= 2
+            if hard:
+                week_hard[wk] = week_hard.get(wk, 0) + 1
             # Fahrt = Lauf-Formel: 2 EP/min × Zonenfaktor (Zone aus Leistung, sonst Puls)
             xp = run_xp(r) * (1.0 if week_runs[wk] <= RUNS_FULL_XP else 0.5)
+            # Ausrüstung wirkt nach der Halbierung, gedeckelt
+            gear = xp * mods.gear_pct(d, kind, r, {"week_index": week_runs[wk],
+                                                   "hard_index": week_hard.get(wk, 0) if hard else None})
             bonus = min(pool, xp)
             pool -= bonus
             tal = xp * mods.run_talent(d, r, lifted) if kind == "lauf" else 0.0  # Talente nennen ausdrücklich Läufe
             buff, focus = xp * buff_pct, xp * mods.focus(d, r, week_runs[wk])
             trained = True
             label = f"Lauf {r.distance_km:.1f} km" if kind == "lauf" else f"Radfahrt {r.dur_min:.0f} min"
-            entries.append({"date": d, "kind": kind, "xp": xp + buff + focus + tal, "bonus": bonus, "ref": r.key,
+            entries.append({"date": d, "kind": kind, "xp": xp + buff + focus + tal + gear, "bonus": bonus, "ref": r.key,
                             "label": label})
             day_xp["laufen" if kind == "lauf" else "rad"] += xp
+            day_xp["ausruestung"] += gear
             day_xp["ruhebonus"] += bonus
             day_xp["buffs"] += buff
             day_xp["fokus"] += focus
@@ -580,8 +635,10 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
             bonus = min(pool, xp)
             pool -= bonus
             buff, tal = xp * buff_pct, xp * mods.workout_talent(d, ran)
+            gear = xp * mods.gear_pct(d, "kraft", w, {"week_index": week_wo[wk], "hard_index": None})
             trained = True
-            entries.append({"date": d, "kind": "kraft", "xp": xp + buff + tal, "bonus": bonus, "ref": str(w.id),
+            day_xp["ausruestung"] += gear
+            entries.append({"date": d, "kind": "kraft", "xp": xp + buff + tal + gear, "bonus": bonus, "ref": str(w.id),
                             "label": "eGym-Training" if getattr(w, "source", None) == "egym"
                             else f"Krafttraining {w.sets} Sätze"})
             day_xp["kraft"] += xp
@@ -1442,7 +1499,51 @@ def _equipment() -> dict[str, str]:
         return {e.slot: e.item_id for e in session.exec(select(HeroEquip)).all()}
 
 
-def _set_slot(session: Session, slot: str, item_id: str | None) -> None:
+_SNAPSHOT_KEYS = ("id", "name", "set", "slot", "rarity", "reason", "source", "date")
+
+
+def _snapshot(item: dict) -> str:
+    return json.dumps({k: item.get(k) for k in _SNAPSHOT_KEYS}, ensure_ascii=False)
+
+
+def _record(session: Session, slot: str, item: dict | None, day: date | None = None) -> None:
+    """Schreibt den Stand eines Platzes in die Anlege-Historie; je Tag und Platz gilt der letzte."""
+    day = day or local_today()
+    row = session.exec(select(HeroEquipHistory).where(HeroEquipHistory.day == day,
+                                                      HeroEquipHistory.slot == slot)).first()
+    row = row or HeroEquipHistory(day=day, slot=slot)
+    row.item_id, row.item_json = (item["id"], _snapshot(item)) if item else (None, None)
+    session.add(row)
+
+
+def _gear_history() -> list[dict]:
+    with Session(engine) as session:
+        rows = session.exec(select(HeroEquipHistory).order_by(HeroEquipHistory.day, HeroEquipHistory.id)).all()
+    out = []
+    for r in rows:
+        try:
+            item = json.loads(r.item_json) if r.item_json else None
+        except ValueError:
+            item = None
+        out.append({"day": r.day, "slot": r.slot, "item": item})
+    return out
+
+
+def _seed_gear_history(equipment: dict[str, dict], today: date) -> bool:
+    """Einmalig: die Ausrüstung von vor der Anlege-Historie gilt ab heute (keine Wirkung davor)."""
+    if not equipment:
+        return False
+    with Session(engine) as session:
+        if session.exec(select(HeroEquipHistory)).first() is not None:
+            return False
+        for slot, item in equipment.items():
+            _record(session, slot, item, today)
+        session.commit()
+    return True
+
+
+def _set_slot(session: Session, slot: str, item_id: str | None, item: dict | None = None) -> None:
+    _record(session, slot, item if item_id else None)
     row = session.get(HeroEquip, slot)
     if item_id is None:
         if row is not None:
@@ -1461,7 +1562,7 @@ def equip(item_id: str, today: date | None = None) -> dict:
     if item is None:
         raise KeyError(item_id)
     with Session(engine) as session:
-        _set_slot(session, item["slot"], item_id)
+        _set_slot(session, item["slot"], item_id, item)
         session.commit()
     return item
 
@@ -1482,7 +1583,7 @@ def equip_best(today: date | None = None) -> dict[str, str]:
             best[it["slot"]] = it
     with Session(engine) as session:
         for slot, it in best.items():
-            _set_slot(session, slot, it["id"])
+            _set_slot(session, slot, it["id"], it)
         session.commit()
     return {slot: it["id"] for slot, it in best.items()}
 
@@ -1742,7 +1843,7 @@ def _load(today: date) -> dict:
     buffs = day_buffs(protein, target, sleep)
     spec_hist = _history("spec_history")
     talents = {lvl: _history(f"talent_{lvl}") for lvl, _, _ in TALENT_ROWS}
-    mods = Mods(buffs, spec_hist, talents, _safe(_potion_days, {}))
+    mods = Mods(buffs, spec_hist, talents, _safe(_potion_days, {}), _safe(_gear_history, []))
     start = start_date(today)
     base = {"runs": runs, "workouts": workouts, "steps": steps, "sick": sick, "protein": protein,
             "protein_target": target, "sleep": sleep, "indoor": indoor,
@@ -1897,6 +1998,7 @@ def overview(today: date | None = None) -> dict:
     mail_ids = {it["id"] for it in loose[cap:]}
     inventory = [{**it, "mail": it["id"] in mail_ids} for it in inventory]
     equipment = {it["slot"]: it for it in inventory if it["equipped"]}
+    _safe(lambda: _seed_gear_history(equipment, today), False)
     stats = _hero_stats(data, inventory, lv["level"], book["totals"])
     chosen_title = _state_get("title") or None
     title_list = hero_social.titles(stats, chosen_title)
