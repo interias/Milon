@@ -59,3 +59,32 @@ test('set bonus flags follow the worn pieces', () => {
   assert.equal(h.equipment.kopf.set_worn, 2);
   assert.deepEqual(h.sets[0].bonuses.map((b) => b.active), [true, false]);
 });
+
+const { toolAction, applyRemove } = require('../lib/hero-gear.ts');
+const loot = (id, rarity, extra = {}) => ({ id, slot: 'kopf', ilvl: 100, name: id, rarity, price: 500, dust: 5, archivable: false, ...extra });
+const bagHero = () => ({
+  inventory: [loot('g', 'gruen'), loot('o', 'orange'), loot('m', 'lila', { archivable: true, price: null, dust: null }), loot('w', 'blau', { equipped: true })],
+  equipment: {}, ilvl_avg: null, sets: [], dust: 10,
+  gold: { balance: 1000, earned: 1000, sold: 0, spent: 0, week: 0, sources: {}, rates: {} },
+});
+
+test('tool click: worn and memory items are locked, legendary asks, the rest goes at once', () => {
+  const h = bagHero();
+  const by = (id) => h.inventory.find((it) => it.id === id);
+  assert.equal(toolAction(by('g'), 'sell'), 'go');
+  assert.equal(toolAction(by('o'), 'disenchant'), 'confirm');
+  assert.equal(toolAction(by('m'), 'sell'), 'memory');
+  assert.equal(toolAction({ ...by('g'), archived: true }, 'disenchant'), 'memory');
+  assert.equal(toolAction(by('w'), 'disenchant'), 'equipped');
+});
+
+test('selling adds gold, disenchanting adds dust, locked items stay', () => {
+  const sold = applyRemove(bagHero(), 'g', 'sell');
+  assert.equal(sold.inventory.some((it) => it.id === 'g'), false);
+  assert.equal(sold.gold.balance, 1500);
+  assert.equal(sold.gold.sold, 500);
+  const de = applyRemove(bagHero(), 'g', 'disenchant');
+  assert.equal(de.dust, 15);
+  assert.equal(applyRemove(bagHero(), 'm', 'sell').inventory.length, 4);
+  assert.equal(applyRemove(bagHero(), 'w', 'disenchant').inventory.length, 4);
+});
