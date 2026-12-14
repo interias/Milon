@@ -277,3 +277,27 @@ def test_strength_focus_pays_from_its_date():
     mods = hero.Mods(spec_hist=[{"from": "2026-12-11", "value": "ober"}])
     book = hero.ledger(empty, wo, {}, {}, set(), [], date(2026, 12, 14), mods)
     assert book["totals"]["fokus"] == pytest.approx(0.10 * (120 + 60))   # 11.12. voll, 13.12. = 4. Training der Woche (halb)
+
+
+# --- Paket 6: Meisterschaft ----------------------------------------------------------------
+def test_mastery_counts_matching_xp_per_class_and_survives_a_switch():
+    runs = _runs([date(2026, 12, 1) + timedelta(days=2 * i) for i in range(7)])
+    empty = pd.DataFrame(columns=["id", "started_at", "sets", "day"])
+    hist = [{"from": "2026-12-01", "value": "jaeger", "gold": 0, "anchor": "2026-12-01"},
+            {"from": "2026-12-09", "value": "schurke", "gold": 0, "anchor": "2026-12-01"}]
+    book = hero.ledger(runs, empty, {}, {}, set(), [], date(2026, 12, 14), hero.Mods(class_hist=hist))
+    base = {e["date"]: e["xp"] / 1.10 for e in book["entries"] if e["date"] < date(2026, 12, 9)}
+    assert book["mastery"]["jaeger"] == pytest.approx(sum(base.values()))   # alle Läufe Zone 1 → voll
+    assert book["mastery"].get("schurke", 0) == 0                          # Zone-1-Läufe passen nicht zum Schurken
+    v = hc.mastery_view({"jaeger": 9500.0}, "jaeger")
+    cur = v["current"]
+    assert (cur["rank"], cur["next"]) == (3, 14000) and not v["frame"]
+    assert [r["earned"] for r in cur["rewards"]] == [True, False, False]
+    assert hc.mastery_rank(65000)["rank"] == 10 and hc.mastery_rank(0)["rank"] == 0
+
+
+def test_mastery_title_unlocks_at_rank_three():
+    from app import hero_social
+    t = {x["key"]: x for x in hero_social.titles({"mastery_jaeger": 3}, None)}
+    assert t["meister_jaeger"]["earned"] and t["meister_jaeger"]["name"] == "Meisterjäger"
+    assert not t["meister_druide"]["earned"]

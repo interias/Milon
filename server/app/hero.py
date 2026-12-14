@@ -808,7 +808,7 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
         by_day_wo.setdefault(w.day, []).append(w)
     days = [*by_day_runs, *by_day_rides, *by_day_wo, *steps, *other, *(d for d, _, _ in ach if d)]
     if not days:
-        return {"entries": [], "pool": 0, "totals": {}, "daily": {}}
+        return {"entries": [], "pool": 0, "totals": {}, "daily": {}, "mastery": {}}
     first = min(days)
     extra_by_day: dict[date, list] = {}
     for d, xp, name, kind, *note in extra or []:  # optional 5. Feld: Zusatz im Log, z. B. „zu Rad“
@@ -822,6 +822,13 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
     for kind, by in (("lauf", by_day_runs), ("rad", by_day_rides), ("kraft", by_day_wo)):
         for day in by:
             week_kinds.setdefault(_monday(day), {})[kind] = True
+    mastery: dict[str, float] = {}  # Meisterschafts-EP je gewählter Klasse (passende Trainings-EP)
+
+    def master(d, kind, unit, xp, week):
+        cls = mods.chosen_class(d)
+        if cls:
+            mastery[cls] = mastery.get(cls, 0.0) + xp * hero_classes.match_frac(cls, kind, unit, week)
+
     pool = 0.0
     week_runs: dict[date, int] = {}
     week_hard: dict[date, int] = {}
@@ -852,6 +859,7 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
             focus_pct = mods.focus(d, r, week_runs[wk], kind)
             buff, focus = xp * buff_pct, xp * focus_pct
             cls_xp = xp * mods.class_pct(d, kind, r, week_kinds.get(wk, {}), focus_pct)
+            master(d, kind, r, xp, week_kinds.get(wk, {}))
             # Ausrüstung wirkt nach der Halbierung, gedeckelt
             gear = xp * mods.gear_pct(d, kind, r, {"week_index": week_runs[wk], "focus": focus > 0,
                                                    "hard_index": week_hard.get(wk, 0) if hard else None})
@@ -876,6 +884,7 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
             focus = xp * focus_pct
             gear = xp * mods.gear_pct(d, "kraft", w, {"week_index": week_wo[wk], "hard_index": None})
             cls_xp = xp * mods.class_pct(d, "kraft", w, week_kinds.get(wk, {}), focus_pct)
+            master(d, "kraft", w, xp, week_kinds.get(wk, {}))
             trained = True
             day_xp["ausruestung"] += gear
             day_xp["klasse"] += cls_xp
@@ -890,6 +899,7 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
         everyday = step_xp(steps.get(d, 0)) + min(30.0, other.get(d, 0.0) * 0.5)
         if everyday:
             cls_xp = everyday * mods.class_pct(d, "alltag", None, {})
+            master(d, "alltag", None, everyday, {})
             entries.append({"date": d, "kind": "alltag", "xp": everyday + cls_xp, "bonus": 0.0, "ref": None,
                             "label": "Alltagsbewegung"})
             day_xp["alltag"] += everyday
@@ -909,7 +919,7 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
             totals[k] += v
         daily[d] = day_xp
         d += timedelta(days=1)
-    return {"entries": entries, "pool": pool, "totals": totals, "daily": daily}
+    return {"entries": entries, "pool": pool, "totals": totals, "daily": daily, "mastery": mastery}
 
 
 def progression(entries: list[dict], daily: dict[date, dict]) -> list[dict]:
@@ -1875,6 +1885,8 @@ def _hero_stats(data: dict, inventory: list[dict], level: int, totals: dict) -> 
     for kind in hero_world.DUNGEON_TYPES:
         stats[f"map_{kind}"] = sum(1 for d in dgs if d["cleared"] and d["type"] == kind)
     stats["exalted"] = sum(1 for f in hero_social.reputation(stats) if f["standing"] == "Ehrfürchtig")
+    for k, xp in ((data.get("book") or {}).get("mastery") or {}).items():
+        stats[f"mastery_{k}"] = hero_classes.mastery_rank(xp)["rank"]
     return stats
 
 
@@ -2699,6 +2711,7 @@ def overview(today: date | None = None) -> dict:
             "class_color": CLASSES[shown]["color"], "class_desc": CLASSES[shown]["desc"],
             "affinity": cls["class"], "affinity_label": CLASSES[cls["class"]]["label"], "class_chosen": chosen_class,
             "class_choice": _safe(lambda: class_choice(data, cls, gold_now, today), None),
+            "mastery": hero_classes.mastery_view(book.get("mastery") or {}, chosen_class),
             "spec": spec, "spec_label": SPECS[spec]["label"] if spec else None,
             "spec_desc": SPECS[spec]["desc"] if spec else "Mindestens 4 Läufe bzw. 4 Krafttrainings in 90 Tagen nötig.",
             "spec_auto": cls["spec"], "spec_chosen": chosen,

@@ -357,6 +357,9 @@ export type HeroClassChoice = {
   history: { from: string; value: string | null; gold: number }[];
   rules: { reue_days: number; cooldown_days: number; prices: number[]; role_cap: number; resonance: number };
 };
+export type HeroMasteryClass = { key: string; label: string; color: string; rank: number; xp: number; floor: number;
+  next: number | null; progress: number; title: string; rewards: { rank: number; kind: string; earned: boolean }[] };
+export type HeroMastery = { ranks: number[]; classes: HeroMasteryClass[]; current: HeroMasteryClass | null; frame: boolean; aura: boolean };
 export type HeroClassPoint = { date: string; class: string; share: number | null; intensity?: number | null;
   raw?: string | null; pending?: string | null; live?: boolean };
 export type HeroItem = {
@@ -439,7 +442,7 @@ export type Hero = {
   hero: {
     level: number; title: string; xp: number; floor: number; next: number; progress: number;
     class: string; class_label: string; class_color: string; class_desc: string;
-    affinity?: string; affinity_label?: string; class_chosen?: string | null; class_choice?: HeroClassChoice | null;
+    affinity?: string; affinity_label?: string; class_chosen?: string | null; class_choice?: HeroClassChoice | null; mastery?: HeroMastery;
     spec: string | null; spec_label: string | null; spec_desc: string;
     spec_scores: Record<string, number>; shares: { laufen: number; rad?: number; kraft: number; alltag: number };
     class_detail?: HeroClassDetail; class_history?: HeroClassPoint[];

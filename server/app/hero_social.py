@@ -1,6 +1,7 @@
 """Heldenreise: Titel, Ruf bei Fraktionen und Set-Boni — reine Berechnung aus Kennzahlen."""
 from __future__ import annotations
 
+from . import hero_classes
 from .hero_dreams import KNOWN_WORLDS
 
 # Ruf-Stufen wie in WoW (Untergrenze, Name).
@@ -59,7 +60,8 @@ TITLES = [
     ("dach_der_welt", "Dach der Welt", "in Zwift alle 6 Gipfel bis zum Everest erklimmen", "peaks", 6),
     ("traumwandler", "Traumwandler", "alle Zwift-Welten befahren", "dream_worlds", len(KNOWN_WORLDS)),
     ("ehrfuerchtig", "Der Ehrfürchtige", "bei einer Fraktion Ehrfürchtig", "exalted", 1),
-]
+] + [(f"meister_{k}", name, f"Meisterschaft {hero_classes.CLASSES[k]['label']} Rang 3", f"mastery_{k}", 3)
+     for k, name in hero_classes.MASTERY_TITLES.items()]
 
 
 def titles(stats: dict, chosen: str | None) -> list[dict]:

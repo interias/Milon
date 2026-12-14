@@ -5,7 +5,7 @@ import type { Achievement, Hero, HeroAttribute, HeroBuff, HeroItem, HeroVault, R
 import { Card, CardTitle } from "@/components/ui";
 import { Dialog } from "@/components/Dialog";
 import { de0, dm } from "@/lib/format";
-import { CLASS_COLOR, CLASS_NAME, ClassChooser, ClassMap, ClassReading } from "@/components/HeroClassMap";
+import { CLASS_COLOR, CLASS_NAME, ClassChooser, ClassMap, ClassMastery, ClassReading } from "@/components/HeroClassMap";
 import { AttributeRadar, HeroFigure } from "@/components/HeroVisuals";
 import { Companion, HeroScene, SoundToggle } from "@/components/HeroLife";
 import { play } from "@/lib/hero-sound";
@@ -357,6 +357,7 @@ function ClassBreakdown({ data, onClose, onClass }: { data: Hero; onClose: () =>
         <ClassMap detail={d} history={hist} affinity={affinity} chosen={h.class_chosen} />
         <ClassReading detail={d} affinity={affinity} />
         {h.class_choice && onClass && <ClassChooser choice={h.class_choice} onChoose={onClass} />}
+        {h.mastery && <ClassMastery mastery={h.mastery} />}
 
         {d.endurance_share != null && <p className="text-[12px]">
           {col(affinity) !== "ausdauer" && d.to_jaeger_xp ? <> Bis zur Ausdauer-Spalte (Jäger/Schurke) fehlen ≈ {de0(d.to_jaeger_xp)} EP Ausdauer (≈ {de0(d.to_jaeger_xp / 2.4)} min lockeres Laufen).</> : null}
@@ -403,8 +404,10 @@ export function HeroHeader({ data, onSpec, onClass, onTitle, fromXp }: { data: H
           <div className="grid h-20 w-20 place-items-center rounded-full"
                style={{ color: h.class_color, background: `radial-gradient(circle at 50% 35%, ${h.class_color}55, #0b0907 72%)`,
                         boxShadow: `0 0 0 2px #000, 0 0 0 4px ${h.class_color}, 0 0 0 5px #000, 0 0 0 7px var(--wow-gold), 0 0 18px ${h.class_color}66` }}>
-            <Portrait cls={h.class} color={h.class_color} />
+            <Portrait key={h.class} cls={h.class} color={h.class_color} />
           </div>
+          {h.mastery?.frame && <div aria-hidden className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-dashed" title="Meisterschaft Rang 6"
+                                    style={{ borderColor: h.class_color, boxShadow: `0 0 12px ${h.class_color}` }} />}
           <span className="absolute -bottom-1 -left-1 grid h-8 w-8 place-items-center rounded-full border-2 bg-[#120e0a] font-display text-sm font-bold"
                 style={{ borderColor: GOLD, color: TIP_YELLOW }} title="Level">{h.level}</span>
         </div>
@@ -545,7 +548,7 @@ export function HeroCharacter({ data, gear, weather }: { data: Hero; gear: Gear;
             {posed ? "Ausrüstung zeigen" : "Pose zeigen"}
           </button>
           <div className="relative h-[244px] px-2 pb-5 pt-7"><HeroFigure color={data.hero.class_color} equipment={gear.equipment} pose={posed ? data.hero.class : null}
-            aura={(() => { const s = data.sets.find((x) => x.bonus); return s ? { color: s.color, pulse: s.equipped >= 4 } : null; })()} /></div>
+            aura={(() => { const s = data.sets.find((x) => x.bonus); return s ? { color: s.color, pulse: s.equipped >= 4 } : data.hero.mastery?.aura ? { color: data.hero.class_color, pulse: true } : null; })()} /></div>
         </div>
         {column(RIGHT_SLOTS)}
       </div>
