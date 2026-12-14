@@ -77,7 +77,7 @@ export default function Rad() {
     <PageTitle title="Rad" sub="Zwift & Indoor-Training — Leistung, Fitness & Last" />
 
     {plan?.plan ? <Card className="mb-4"><PlanTodayCard data={plan} /></Card>
-      : plan && <p className="mb-3 text-xs text-muted">Trainingsplan? <Link href="/rad/plan" className="text-accent underline underline-offset-4">Plan importieren →</Link></p>}
+      : plan && <p className="mb-3 text-xs text-muted">Trainingsplan? <Link href="/plan/rad" className="text-accent underline underline-offset-4">Plan importieren →</Link></p>}
 
     <section aria-label="Kennzahlen" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Kpi label="eFTP" sub={summary.eftp_source ? `Quelle: ${EFTP_SOURCE[summary.eftp_source] ?? summary.eftp_source}` : "noch nicht bestimmbar"}

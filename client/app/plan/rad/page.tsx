@@ -72,7 +72,7 @@ export default function RadPlan() {
 
   return <>
     <PageTitle title={data.plan.name} sub={`${dm(data.plan.start)}–${dm(data.plan.end)} · ${weeks.length} Wochen · Watt aus der Plan-FTP`} />
-    <p className="-mt-2 mb-4 text-xs"><Link href="/rad" className="text-accent">← Rad</Link></p>
+    <p className="-mt-2 mb-4 text-xs"><Link href="/training/rad" className="text-accent">← Rad</Link></p>
 
     <div className="grid items-start gap-4 [&>*]:min-w-0 lg:grid-cols-2">
       <Card>
@@ -88,7 +88,7 @@ export default function RadPlan() {
               <span className="text-muted">{dm(e.date)} · {FTP_SOURCE[e.source]}</span>
               <span className="flex items-center gap-2"><b>{de0(e.watts)} W</b>
                 {e.source === "manual" && <button type="button" className="text-muted" title="Handwert löschen" onClick={async () => { await api.bikePlanFtpDelete(Number(e.id)); load(); }}>✕</button>}
-                {e.source === "ramp" && e.id && <Link href={`/rad/${encodeURIComponent(String(e.id))}`} className="text-accent">Fahrt →</Link>}
+                {e.source === "ramp" && e.id && <Link href={`/training/rad/${encodeURIComponent(String(e.id))}`} className="text-accent">Fahrt →</Link>}
               </span>
             </li>
           ))}

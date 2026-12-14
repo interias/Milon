@@ -109,7 +109,7 @@ export function TodayKcal({ first = false }: { first?: boolean }) {
           <p className="text-muted">Tempo: {d.rate ? `${de(d.rate.pct_per_week, 2)} %/Woche (${de(d.rate.kg_per_week, 2)} kg) · ` : ""}{d.rate_label}
             {d.goal_weight && <> · {de0(d.goal_weight.bf_pct)} % KFA ≈ {de(d.goal_weight.weight_low)}–{de(d.goal_weight.weight_high)} kg
               (bei gleicher Magermasse; jetzt {de0(d.goal_weight.bf_low)}–{de0(d.goal_weight.bf_high)} %, Taille {dm(d.goal_weight.measured)})</>}</p>
-          <Link href="/ernaehrung#energiebilanz" className="inline-block font-semibold text-accent">Energiebilanz →</Link>
+          <Link href="/koerper/ernaehrung#energiebilanz" className="inline-block font-semibold text-accent">Energiebilanz →</Link>
         </div>
       </More>
     </Card>

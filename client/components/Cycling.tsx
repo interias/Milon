@@ -249,7 +249,7 @@ export function RideRow({ r }: { r: CycRide }) {
   const power = hasPower(r);
   const hr = r.avg_hr != null && r.hr_valid ? ` · ${de0(r.avg_hr)} bpm` : "";
   return (
-    <Link href={`/rad/${encodeURIComponent(r.activity_id)}`} className="block py-3 hover:bg-surface-alt/60 sm:px-1">
+    <Link href={`/training/rad/${encodeURIComponent(r.activity_id)}`} className="block py-3 hover:bg-surface-alt/60 sm:px-1">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold">{rideTitle(r)}</p>

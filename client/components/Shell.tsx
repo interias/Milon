@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { captureSyncInventory, finishManualSync } from "@/lib/sync-feedback";
 import { SyncFeedbackNotice } from "@/components/SyncFeedback";
 import { installFetchCache } from "@/lib/fetch-cache";
+import { AREAS, COMPANIONS, SYSTEM, activeSub, areaOf, lastTraining, moreItem, noTabbar, rememberTraining, type Area } from "@/lib/nav";
 
 installFetchCache(); // vor dem ersten Laden einer Karte (Modul läuft im Browser zuerst)
 
@@ -17,29 +18,8 @@ function latestSync(state: { last_sync: string | null }[]): string | null {
   return new Date(max).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
-const NAV = [
-  { href: "/", label: "Übersicht" },
-  { href: "/woche", label: "Woche" },
-  { href: "/tagesablauf", label: "Tagesablauf" },
-  { href: "/koerper", label: "Körper" },
-  { href: "/ernaehrung", label: "Ernährung" },
-  { href: "/gesundheit", label: "Gesundheit" },
-  { href: "/laufband", label: "Laufband" },
-  { href: "/laufen", label: "Laufen" },
-  { href: "/rad", label: "Rad" },
-  { href: "/kraft", label: "Kraft" },
-  { href: "/fortschritt", label: "Fortschritt" },
-  { href: "/jahr", label: "Mein Jahr" },
-  { href: "/coach", label: "Coach" },
-  { href: "/heldenreise", label: "Heldenreise" },
-  { href: "/einstellungen", label: "Einstellungen" },
-];
-
-// Handy: feste Leiste unten mit den Zielen des Alltags, der Rest unter „Mehr“ (Raster von unten).
-const TABS = ["/", "/woche", "/laufen", "/kraft"];
-// Seiten mit eigener Bedienleiste unten (STOPP, Satz-Timer, Expedition): dort keine Leiste.
-const NO_TABBAR = ["/laufband", "/kraft/training", "/heldenreise/expedition"];
-const isActive = (href: string, path: string) => href === "/" ? path === "/" : path === href || path.startsWith(href + "/");
+// Icon je Ziel; Bereiche nutzen das Icon ihrer Hauptseite.
+const AREA_ICON: Record<string, string> = { heute: "/", plan: "/woche", training: "/laufen", koerper: "/koerper" };
 
 function NavIcon({ href, className = "h-[18px] w-[18px]" }: { href: string; className?: string }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`${className} shrink-0`} aria-hidden="true">
@@ -73,16 +53,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [open, setOpen] = useState(false);
+  const [trainingHref, setTrainingHref] = useState(AREAS[2].subs[0].href);
 
   useEffect(() => {
     api.ingestStatus().then((st) => setLast(latestSync(st.state))).catch(() => {});
   }, []);
 
-  const tabbar = !NO_TABBAR.some((p) => path === p || path.startsWith(p + "/"));
-  const moreActive = !TABS.some((href) => isActive(href, path));
+  const area = areaOf(path);
+  const more = moreItem(path);
+  const sub = area ? activeSub(path, area.subs) : null;
+  const tabbar = !noTabbar(path);
 
-  // Drawer bei Routenwechsel schließen
-  useEffect(() => { setOpen(false); }, [path]);
+  // Drawer bei Routenwechsel schließen; „Training“ merkt sich die Sportart.
+  useEffect(() => { setOpen(false); rememberTraining(path); setTrainingHref(lastTraining()); }, [path]);
+
+  const areaHref = (a: Area) => a.key === "training" ? trainingHref : a.href;
 
   async function refresh() {
     if (busy) return;
@@ -115,24 +100,43 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </Link>
   );
 
+  const navLink = (href: string, label: string, active: boolean, icon?: string) => (
+    <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined}
+      className={"flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors " +
+        (active ? "bg-accent text-white" : "text-muted hover:bg-surface-alt hover:text-ink")}>
+      {icon && <NavIcon href={icon} />}{label}
+    </Link>
+  );
+
+  // Desktop: Bereiche, nur der aktive klappt seine Unterseiten auf; Begleiter und System getrennt.
   const navList = (
-    <nav className="flex flex-col gap-1">
-      {NAV.map((n) => {
-        const active = isActive(n.href, path);
-        return (
-          <Link
-            key={n.href}
-            href={n.href}
-            onClick={() => setOpen(false)}
-            className={
-              "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors " +
-              (active ? "bg-accent text-white" : "text-muted hover:bg-surface-alt hover:text-ink")
-            }
-          >
-            <NavIcon href={n.href} />
-            {n.label}
-          </Link>
-        );
+    <nav aria-label="Hauptnavigation" className="flex flex-col gap-0.5">
+      {AREAS.map((a) => {
+        const on = area?.key === a.key;
+        return <div key={a.key}>
+          {navLink(areaHref(a), a.label, on && !a.subs.length, AREA_ICON[a.key])}
+          {on && a.subs.length > 0 && <div className="mb-1 ml-[1.15rem] mt-0.5 flex flex-col gap-0.5 border-l border-line pl-2">
+            {a.subs.map((s) => navLink(s.href, s.label, sub?.href === s.href))}
+          </div>}
+        </div>;
+      })}
+      <hr className="my-2 border-line" />
+      {COMPANIONS.map((n) => navLink(n.href, n.label, more?.href === n.href, n.href))}
+      <hr className="my-2 border-line" />
+      {SYSTEM.map((n) => navLink(n.href, n.label, more?.href === n.href, n.href))}
+    </nav>
+  );
+
+  // Unterseiten des Bereichs als Segment-Leiste oben (klebt unter der Kopfzeile).
+  const segments = area && area.subs.length > 0 && tabbar && (
+    <nav aria-label={`${area.label}: Unterseiten`}
+      className="sticky top-[61px] z-20 -mx-4 -mt-6 mb-4 flex gap-1 overflow-x-auto border-b border-line bg-bg/95 px-4 py-2 backdrop-blur [scrollbar-width:none] md:top-0 md:-mx-10 md:-mt-8 md:px-10">
+      {area.subs.map((s) => {
+        const on = sub?.href === s.href;
+        return <Link key={s.href} href={s.href} aria-current={on ? "page" : undefined}
+          className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-medium ${on ? "bg-accent text-white" : "text-muted hover:bg-surface-alt hover:text-ink"}`}>
+          <span className="sm:hidden">{s.short ?? s.label}</span><span className="hidden sm:inline">{s.label}</span>
+        </Link>;
       })}
     </nav>
   );
@@ -156,11 +160,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
     </div>
   );
 
+  const sheetTile = (n: { href: string; label: string }) => {
+    const active = more?.href === n.href;
+    return <Link key={n.href} href={n.href} onClick={() => setOpen(false)}
+      className={`flex flex-col items-center gap-1.5 rounded-xl border px-1 py-3 text-xs font-medium ${active ? "border-accent bg-accent text-white" : "border-line bg-surface-alt text-ink"}`}>
+      <NavIcon href={n.href} className="h-6 w-6" />{n.label}
+    </Link>;
+  };
+
   return (
     <div className="md:flex md:min-h-screen">
-      {/* Mobile-Top-Bar */}
+      {/* Mobile-Top-Bar: Marke + aktueller Bereich, rechts Sync */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/90 px-4 py-3 backdrop-blur md:hidden">
-        {brand}
+        <div className="flex min-w-0 items-center gap-2">
+          {brand}
+          {(area && area.key !== "heute" ? area.label : more?.label) && <span className="truncate text-sm text-muted">· {area && area.key !== "heute" ? area.label : more?.label}</span>}
+        </div>
         <button
           type="button"
           aria-label="Daten aktualisieren"
@@ -173,22 +188,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
       </header>
       {refreshMessage && !open && <p role={refreshFailed ? "alert" : "status"} className={`border-b border-line bg-surface px-4 py-2 text-xs md:hidden ${refreshFailed ? "text-bad" : "text-muted"}`}>{refreshMessage}</p>}
 
-      {/* Mobile: „Mehr“ als Raster von unten */}
+      {/* Mobile: „Mehr“ als Blatt von unten, gruppiert */}
       {open && (
         <div className="fixed inset-0 z-40 md:hidden">
           <div className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} aria-hidden />
-          <div role="dialog" aria-label="Alle Bereiche" className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t border-line bg-surface px-4 pt-3 shadow-2xl"
+          <div role="dialog" aria-label="Mehr" className="absolute inset-x-0 bottom-0 max-h-[85vh] overflow-y-auto rounded-t-2xl border-t border-line bg-surface px-4 pt-3 shadow-2xl"
                style={{ paddingBottom: "calc(4.5rem + env(safe-area-inset-bottom))" }}>
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line" aria-hidden />
-            <nav className="grid grid-cols-3 gap-2">
-              {NAV.filter((n) => !TABS.includes(n.href)).map((n) => {
-                const active = isActive(n.href, path);
-                return <Link key={n.href} href={n.href} onClick={() => setOpen(false)}
-                  className={`flex flex-col items-center gap-1.5 rounded-xl border px-1 py-3 text-xs font-medium ${active ? "border-accent bg-accent text-white" : "border-line bg-surface-alt text-ink"}`}>
-                  <NavIcon href={n.href} className="h-6 w-6" />{n.label}
-                </Link>;
-              })}
-            </nav>
+            <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-muted">Begleiter</h2>
+            <nav className="grid grid-cols-3 gap-2">{COMPANIONS.map(sheetTile)}</nav>
+            <h2 className="mb-2 mt-4 px-1 text-xs font-semibold uppercase tracking-wide text-muted">System</h2>
+            <nav className="grid grid-cols-3 gap-2">{SYSTEM.map(sheetTile)}</nav>
             <button type="button" onClick={refresh} disabled={busy}
               className="mt-3 w-full rounded-lg border border-line bg-surface-alt px-3 py-2.5 text-sm font-medium text-ink disabled:opacity-60">
               {busy ? "synchronisiert …" : "↻ Daten aktualisieren"}{last && !busy && <span className="ml-2 text-xs font-normal text-muted">zuletzt {last}</span>}
@@ -205,28 +215,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {foot(true)}
       </aside>
 
-      <main className={`flex-1 px-4 py-6 md:px-10 md:py-8 ${tabbar ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8" : ""}`}>
+      <main className={`min-w-0 flex-1 px-4 py-6 md:px-10 md:py-8 ${tabbar ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-8" : ""}`}>
+        {segments}
         <div className="mx-auto max-w-[1200px]">{children}</div>
       </main>
 
-      {/* Mobile: feste Leiste unten */}
+      {/* Mobile: feste Leiste unten, 5 Bereiche */}
       {tabbar && (
-        <nav aria-label="Hauptnavigation" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-line bg-surface/95 backdrop-blur md:hidden"
+        <nav aria-label="Bereiche" className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-line bg-surface/95 backdrop-blur md:hidden"
              style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-          {TABS.map((href) => {
-            const n = NAV.find((x) => x.href === href)!;
-            const active = !open && isActive(href, path);
-            return <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined}
+          {AREAS.map((a) => {
+            const active = !open && area?.key === a.key;
+            return <Link key={a.key} href={areaHref(a)} onClick={() => setOpen(false)} aria-current={active ? "page" : undefined}
               className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active ? "text-accent" : "text-muted"}`}>
-              <NavIcon href={href} className="h-6 w-6" />{n.label}
+              <NavIcon href={AREA_ICON[a.key]} className="h-6 w-6" />{a.label}
             </Link>;
           })}
-          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="Alle Bereiche"
-            className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${open || moreActive ? "text-accent" : "text-muted"}`}>
+          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="Mehr"
+            className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${open || more ? "text-accent" : "text-muted"}`}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-6 w-6" aria-hidden="true">
               <rect width="7" height="7" x="3" y="3" rx="1.5" /><rect width="7" height="7" x="14" y="3" rx="1.5" /><rect width="7" height="7" x="3" y="14" rx="1.5" /><rect width="7" height="7" x="14" y="14" rx="1.5" />
             </svg>
-            <span className="max-w-full truncate px-0.5">{moreActive ? NAV.find((x) => isActive(x.href, path))?.label ?? "Mehr" : "Mehr"}</span>
+            <span className="max-w-full truncate px-0.5">{more?.label ?? "Mehr"}</span>
           </button>
         </nav>
       )}

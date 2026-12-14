@@ -237,7 +237,7 @@ def reminders(today: date, last_waist: date | None, last_photo: date | None) -> 
                     "text": "Messtag: morgens nüchtern, schmalste Stelle, dreimal messen. Schiebt deine Körperfett-Spanne nach.",
                     "overdue": today > monday})
     if last_photo is None or (monday - last_photo).days >= 13:
-        out.append({"key": "photo", "title": "Fortschrittsfotos", "href": "/fortschritt",
+        out.append({"key": "photo", "title": "Fortschrittsfotos", "href": "/koerper/fotos",
                     "text": "Alle 2 Wochen: gleiches Licht, gleiche Uhrzeit, gleiche Posen.",
                     "overdue": today > monday})
     return out

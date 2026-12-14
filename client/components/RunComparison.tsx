@@ -140,7 +140,7 @@ export function RunComparison({ activityId }: { activityId: string }) {
         {active && <div className={styles.readout}>
           <span className={styles.readoutDate}>{active.activity_id === activityId ? "Dieser Lauf" : dateLabel(active.started_at)}</span>
           <span><strong>{paceLabel(active.pace_seconds)}</strong> min/km</span><span><strong>{de0(active.avg_hr)}</strong> bpm</span>
-          {active.activity_id !== activityId ? <Link href={`/laufen/${active.activity_id}#vergleich`}>Lauf öffnen ↗</Link> : <span className={styles.readoutHint}>Punkt antippen</span>}
+          {active.activity_id !== activityId ? <Link href={`/training/laufen/${active.activity_id}#vergleich`}>Lauf öffnen ↗</Link> : <span className={styles.readoutHint}>Punkt antippen</span>}
         </div>}
         <DistributionRow data={current} metric="pace_seconds" activeId={active?.activity_id || activityId} onSelect={setSelectedId} />
         <DistributionRow data={current} metric="avg_hr" activeId={active?.activity_id || activityId} onSelect={setSelectedId} />

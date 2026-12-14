@@ -39,14 +39,14 @@ def inventory():
                 continue
             identifier = row.external_id or row.started_at.isoformat()
             activity = activity_ids.get(row.external_id)
-            runs.append(_item(identifier, row.started_at.date(), f"/laufen/{activity}" if activity else "/laufen"))
+            runs.append(_item(identifier, row.started_at.date(), f"/training/laufen/{activity}" if activity else "/training/laufen"))
         nights = {}
         for row in session.exec(select(SleepSession.day, SleepSession.source_package).where(
                 SleepSession.main_sleep.is_(True), SleepSession.day <= today)).all():
             day, package = row
             if package == watch_source_for(day, settings):
-                nights[str(day)] = _item(day, day, f"/gesundheit?night={day}" if package == GARMIN_PACKAGE else "/gesundheit")
-        workouts = [_item(row.external_id or row.started_at.isoformat(), row.started_at.date(), "/kraft")
+                nights[str(day)] = _item(day, day, f"/koerper/alltag?night={day}" if package == GARMIN_PACKAGE else "/koerper/alltag")
+        workouts = [_item(row.external_id or row.started_at.isoformat(), row.started_at.date(), "/training/kraft")
                     for row in session.exec(select(Workout).where(
                         Workout.source == "hevy", Workout.started_at < end)).all() if row.started_at]
 
@@ -55,6 +55,6 @@ def inventory():
             return [_item(day, day, href) for day in values if day]
 
         weights = days(BodyMeasurement.measured_at, "/koerper", BodyMeasurement.weight_kg > 0)
-        nutrition = days(NutritionEntry.eaten_at, "/ernaehrung")
+        nutrition = days(NutritionEntry.eaten_at, "/koerper/ernaehrung")
     return {"runs": runs, "nights": list(nights.values()), "workouts": workouts,
             "weights": weights, "nutrition": nutrition}

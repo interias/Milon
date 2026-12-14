@@ -75,7 +75,7 @@ export default function Koerper() {
     <BodyComposition revision={measurementsRevision} />
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
       <button className="py-2 text-accent underline underline-offset-4" onClick={() => setDetails(true)}>Weitere Körperanalysen</button>
-      <Link className="py-2 text-muted underline underline-offset-4" href="/fortschritt">Foto-Fortschritt ansehen</Link>
+      <Link className="py-2 text-muted underline underline-offset-4" href="/koerper/fotos">Foto-Fortschritt ansehen</Link>
     </div>
     <EnergyBalance compact />
     {details && <Dialog title="Weitere Körperanalysen" onClose={() => setDetails(false)}><BodyDetails /></Dialog>}

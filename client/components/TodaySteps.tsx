@@ -41,7 +41,7 @@ export function TodaySteps() {
         {d.yesterday != null && <span>gestern {de0(d.yesterday)}</span>}
         {d.avg7 != null && <span>Ø 7 Tage {de0(d.avg7)}</span>}
         {d.days7 > 0 && <span>Ziel an {d.goal_days7} von {d.days7} Tagen</span>}
-        <Link href="/gesundheit" className="font-semibold text-accent">Verlauf →</Link>
+        <Link href="/koerper/alltag" className="font-semibold text-accent">Verlauf →</Link>
       </div>
     </Card>
   );

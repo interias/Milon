@@ -44,7 +44,7 @@ export function RunReferenceControl({ activityId }: { activityId: string }) {
     finally { setBusy(false); }
   }
   return <div className="text-xs text-muted">
-    {selected ? <Link href="/laufen#referenzrunde" scroll={false} className={actionClass}>Deine Referenzrunde →</Link>
+    {selected ? <Link href="/training/laufen#referenzrunde" scroll={false} className={actionClass}>Deine Referenzrunde →</Link>
       : data?.selectable ? <button type="button" onClick={choose} disabled={busy} className={actionClass}>{busy ? "Wird gespeichert …" : data.reference ? "Als neue Referenzrunde wählen" : "Als Referenzrunde wählen"}</button>
       : data ? <span>{data.reason}</span> : !error ? <span>Referenzrunde wird geprüft …</span> : null}
     {error && <p role="alert" className="mt-1">{error} <button type="button" onClick={retry} className={actionClass}>Erneut laden</button></p>}
@@ -72,7 +72,7 @@ function ReferenceChart({ data }: { data: RunReference }) {
       {[high, 0, low].map(value => <g key={value}><line x1="40" x2={width - 14} y1={y(value)} y2={y(value)} stroke="var(--color-line)" strokeDasharray={value === 0 ? undefined : "3 4"} /><text x="31" y={y(value) + 4} textAnchor="end" fontSize="11" fill="var(--color-muted)">{value > 0 ? "+" : ""}{de(value, 0)}</text></g>)}
       <text x="40" y="11" fontSize="10" fill="var(--color-muted)">Δ Puls · bpm</text>
       {anchorTime >= first && anchorTime <= last && <circle cx={x(data.reference!.started_at)} cy={y(0)} r="4" fill="var(--color-surface)" stroke="var(--color-muted)" strokeWidth="1.5"><title>Referenz · {dateLabel(data.reference!.started_at)}</title></circle>}
-      {data.observations.map(item => <a key={item.activity_id} href={`/laufen/${item.activity_id}#vergleich`} aria-label={`Lauf vom ${dateLabel(item.started_at)}: ${de(item.hr_delta_bpm, 1)} bpm zur Referenz. Statistischen Streckenvergleich öffnen.`}>
+      {data.observations.map(item => <a key={item.activity_id} href={`/training/laufen/${item.activity_id}#vergleich`} aria-label={`Lauf vom ${dateLabel(item.started_at)}: ${de(item.hr_delta_bpm, 1)} bpm zur Referenz. Statistischen Streckenvergleich öffnen.`}>
         <circle cx={x(item.started_at)} cy={y(item.hr_delta_bpm)} r="10" fill="transparent" />
         <circle cx={x(item.started_at)} cy={y(item.hr_delta_bpm)} r="4" fill="var(--color-accent)"><title>{dateLabel(item.started_at)} · {item.hr_delta_bpm > 0 ? "+" : ""}{de(item.hr_delta_bpm, 1)} bpm · {item.matched_pairs} Minutenpaare · Pace {item.pace_delta_seconds > 0 ? "+" : ""}{de(item.pace_delta_seconds, 1)} s/km</title></circle>
       </a>)}
@@ -112,9 +112,9 @@ export function RunReferenceCard() {
     </div>
     {error ? <p role="alert" className="mt-3 text-xs text-muted">{error} <button onClick={retry} className={actionClass}>Erneut laden</button></p>
       : !data || data.days !== days ? <p role="status" className="mt-3 text-xs text-muted">Referenzrunde wird geladen …</p>
-      : data.status === "unset" ? <p className="mt-3 text-xs text-muted">Öffne eine deiner <Link href="/laufen#strecken" scroll={false} className={actionClass}>Strecken</Link> und wähle sie als Referenzrunde. Passende Wiederholungen erscheinen hier automatisch.</p>
+      : data.status === "unset" ? <p className="mt-3 text-xs text-muted">Öffne eine deiner <Link href="/training/laufen#strecken" scroll={false} className={actionClass}>Strecken</Link> und wähle sie als Referenzrunde. Passende Wiederholungen erscheinen hier automatisch.</p>
       : <>
-        {data.reference && <p className="mt-3 text-xs"><Link href={`/laufen/${data.reference.activity_id}`} className="font-semibold text-accent">{data.reference.title} · {de(data.reference.distance_km, 1)} km</Link></p>}
+        {data.reference && <p className="mt-3 text-xs"><Link href={`/training/laufen/${data.reference.activity_id}`} className="font-semibold text-accent">{data.reference.title} · {de(data.reference.distance_km, 1)} km</Link></p>}
         {data.status === "unavailable" ? <p className="mt-3 text-xs text-muted">{data.reason}</p>
           : !latest ? <p className="mt-3 text-xs text-muted">Noch keine passende Wiederholung im Zeitraum. Gleiche Richtung, ähnliche Strecke und Dauer sowie sechs vergleichbare Minuten sind erforderlich.</p>
           : <>

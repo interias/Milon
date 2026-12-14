@@ -40,7 +40,7 @@ export default function RideDetailPage() {
     return () => { active = false; };
   }, [id]);
 
-  const back = <Link href="/rad" className="text-xs font-semibold text-accent hover:underline">← Rad</Link>;
+  const back = <Link href="/training/rad" className="text-xs font-semibold text-accent hover:underline">← Rad</Link>;
   if (error) return <>{back}<div className="mt-3">{error.includes("404") ? <Card><Empty height={100}>Diese Fahrt wurde nicht gefunden.</Empty></Card> : <ApiError error={error} />}</div></>;
   if (!ride) return <>{back}<div className="mt-3"><Loading /></div></>;
 
