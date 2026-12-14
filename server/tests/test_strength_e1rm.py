@@ -113,3 +113,10 @@ def test_index_derivation_recomputes_the_shown_numbers(monkeypatch):
     assert chain[-1]["raw"] == pytest.approx(chain[-2]["raw"] * (1 + link["factor_pct"] / 100), abs=0.1)
     assert sum(r["contrib_pct"] for r in link["rows"]) == pytest.approx(math.log(1 + link["factor_pct"] / 100) * 100, abs=0.05)
     assert res["value"] == round((chain[-1]["raw"] + chain[-2]["raw"]) / 2)
+
+
+def test_incline_press_counts_as_chest_but_incline_curl_stays_biceps():
+    assert st._muscle_group("MTS Incline Press") == "Brust"
+    assert st._muscle_group("Chest Press (Machine)") == "Brust"
+    assert st._muscle_group("Incline Curl sitzend (Kurzhantel)") == "Bizeps"
+    assert st._muscle_group("Leg Press (Machine)") == "Beine"

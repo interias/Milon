@@ -743,7 +743,7 @@ Schlankes Zwei-Container-Setup für **Docker Desktop** (verifiziert lauffähig, 
 
 ## Kraft: Herleitung der Gesamtstärke (2026-12-14)
 - `strength_index().derivation`: Monatskette (`chain[{month, raw, shown}]`), letzter Monatsschritt je Übung (Gewicht, e1RM vorher/nachher, Δ, gedeckelt, Beitrag, Faktor), Basismonat des Δ. UI: Knopf „So wird gerechnet“ auf `/kraft` → `components/StrengthIndexDerivation.tsx` (6 Schritte mit deinen Zahlen). Test `test_index_derivation_recomputes_the_shown_numbers`.
-- **Befund offen:** „MTS Incline Press“ fällt in `_muscle_group` unter „Sonstige“ statt Brust; eine Korrektur verschiebt die Gewichte der ganzen Historie und damit den Indexwert.
+- **MTS Incline Press = Brust (2026-12-14, User-Entscheid):** `_muscle_group` kennt „incline press“/„chest press“ (vorher „Sonstige“, eigene Gruppe mit vollem Gewicht). Folge: Index 124 → 126, 3M +3,9 → +5,8 %, 12M +6,9 → +8,1 %, Gesamt +24,3 → +25,7 %. Kein Übungsname fällt mehr unter „Sonstige“. „schrägbank“ bewusst kein Stichwort (Schrägbank-Curl = Bizeps).
 
 ## Übersicht verdichtet (2026-12-14, User-Wunsch: weniger scrollen)
 - Jede Übersicht-Karte zeigt nur die Kernzahlen; der Rest liegt hinter dem Aufklapper `More` (`components/ui.tsx`, `<details>` „Mehr ▾“). Handy 375 px: 5.600 → 2.700 px.

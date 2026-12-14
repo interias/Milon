@@ -578,7 +578,7 @@ _GROUPS = [
                "leg curl", "leg extension", "beinbeuger", "beinstrecker", "hip thrust", "glute",
                "gesäß", "rdl", "rumänisch", "romanian", "hamstring", "quad", "bein"]),
     ("Brust", ["bench", "bankdrücken", "bankdruecken", "chest", "brust", "butterfly", "pec",
-               "fliegende", "dips", "liegestütz", "push-up", "push up"]),
+               "fliegende", "dips", "liegestütz", "push-up", "push up", "incline press", "chest press"]),
     ("Schultern", ["shoulder", "schulter", "overhead press", "ohp", "military", "seitheben",
                    "frontheben", "lateral raise", "front raise", "rear delt", "reverse fly",
                    "reverse pec", "delt", "arnold", "nackendrücken", "face pull", "shrug", "nacken"]),
