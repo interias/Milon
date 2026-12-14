@@ -346,7 +346,9 @@ export type HeroItem = {
   ilvl: number; flavor: string; source: "beute" | "truhe" | "veteran" | "auftrag" | "boss" | "instanz" | "taeglich" | "event" | "auktion" | "gipfel" | "drache"; reason: string; date: string;
   lucky?: boolean; run_km?: number; ride_min?: number; claimed_at?: string; equipped?: boolean;
   set?: string | null; upgrades?: number; upgrade_cost?: number | null; dust?: number; price?: number; mail?: boolean;
+  effect?: string | null; set_bonus?: HeroSetBonus[]; set_worn?: number;
 };
+export type HeroSetBonus = { pieces: number; text: string; active?: boolean };
 export type HeroVaultSlot = { slot: number; threshold: number; unlocked: boolean; item: HeroItem };
 export type HeroVault = {
   week: string; runs: number; rides?: number; sick_days: number; slots: HeroVaultSlot[]; complete: boolean; claimed_slot: number | null;
@@ -461,7 +463,8 @@ export type Hero = {
     explored_pct: number; km2: number; live?: HeroLiveOverlay | null };
   potions: { key: string; name: string; effect: string; price: number; glyph: string; count: number; active_today: boolean }[];
   bags: { capacity: number; backpack: number; max_bags: number; used: HeroBag[]; spare: HeroBag[] };
-  sets: { name: string; suffix: string; owned: number; equipped: number; color: string; bonus: string | null }[];
+  sets: { name: string; suffix: string; owned: number; equipped: number; color: string; bonus: string | null; bonuses?: HeroSetBonus[] }[];
+  gear_cap?: number;
   titles: { key: string; name: string; condition: string; value: number; target: number; earned: boolean; chosen: boolean }[];
   reputation: { key: string; name: string; source: string; value: number; standing: string; rank: number; floor: number; next: number | null; progress: number }[];
   ilvl_avg: number | null;
