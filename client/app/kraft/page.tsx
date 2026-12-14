@@ -7,6 +7,7 @@ import { Card, PageTitle } from "@/components/ui";
 import { RunTrendChart } from "@/components/RunTrendChart";
 import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
 import { StrengthDetails } from "@/components/StrengthDetails";
+import { StrengthIndexDerivation } from "@/components/StrengthIndexDerivation";
 import { NextTraining } from "@/components/NextTraining";
 import { WeeklyVolume } from "@/components/WeeklyVolume";
 import { EgymCard } from "@/components/EgymCard";
@@ -35,6 +36,7 @@ export default function Kraft() {
   const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [details, setDetails] = useState(false);
+  const [howto, setHowto] = useState(false);
   const [rules, setRules] = useState<Map<string, StrengthRule>>(new Map());
   const [catalogOpen, setCatalogOpen] = useState(false);
   useEffect(() => {
@@ -111,7 +113,11 @@ export default function Kraft() {
           {([["Steigende Beiträge", index.drivers_up, "text-good"], ["Fallende Beiträge", index.drivers_down, "text-bad"]] as const).map(([label, drivers, color]) => drivers?.length > 0 && <div key={label}><span className="text-muted">{label}: </span>{drivers.slice(0, 2).map((driver, i) => <span key={driver.exercise}>{i > 0 && " · "}<Link href={`/kraft/${encodeURIComponent(driver.exercise)}`} className={`${color} hover:underline`}>{driver.exercise.split(" (")[0]} {driver.pct > 0 ? "+" : ""}{de(driver.pct, 1)} %</Link></span>)}</div>)}
         </div>
       </> : <p className="mt-4 text-sm text-muted" role="status">{status("index", !indexLoading)}</p>}
-      <button type="button" className="mt-4 rounded border border-line px-3 py-2 text-sm" onClick={() => setDetails(true)}>Weitere Kraftanalysen</button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {index?.derivation && <button type="button" className="rounded border border-accent px-3 py-2 text-sm font-semibold text-accent" onClick={() => setHowto(true)}>So wird gerechnet</button>}
+        <button type="button" className="rounded border border-line px-3 py-2 text-sm" onClick={() => setDetails(true)}>Weitere Kraftanalysen</button>
+      </div>
+      {howto && index && <StrengthIndexDerivation index={index} period={period} onClose={() => setHowto(false)} />}
     </Card>
 
     <div className="mt-4"><NextTraining /></div>

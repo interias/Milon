@@ -335,6 +335,12 @@ export type AchievementSummary = {
 };
 export type Achievements = { achievements: Achievement[]; summary: AchievementSummary };
 
+export type HeroClassDetail = {
+  from: string; to: string; sessions: number; min_sessions: number;
+  xp: { laufen: number; rad: number; kraft: number; alltag: number };
+  endurance_share: number | null; krieger_max: number; jaeger_min: number; monk_reason: string | null;
+  to_jaeger_xp: number | null; to_krieger_xp: number | null;
+};
 export type HeroItem = {
   id: string; name: string; slot: string; slot_label: string; rarity: Rarity; rarity_label: string;
   ilvl: number; flavor: string; source: "beute" | "truhe" | "veteran" | "auftrag" | "boss" | "instanz" | "taeglich" | "event" | "auktion" | "gipfel" | "drache"; reason: string; date: string;
@@ -413,6 +419,7 @@ export type Hero = {
     class: string; class_label: string; class_color: string; class_desc: string;
     spec: string | null; spec_label: string | null; spec_desc: string;
     spec_scores: Record<string, number>; shares: { laufen: number; rad?: number; kraft: number; alltag: number };
+    class_detail?: HeroClassDetail; class_history?: { date: string; class: string; share: number | null }[];
     rested: number; rested_cap: number; week_xp: number;
     spec_auto: string | null; spec_chosen: string | null; title_chosen: string | null;
   };
@@ -570,6 +577,14 @@ export type StrengthIndex = {
   trend: "steigt" | "stagniert" | "faellt";
   series: StrengthIndexPoint[]; drivers_up: StrengthDriver[]; drivers_down: StrengthDriver[];
   cohort_size: number; groups: number;
+  derivation?: StrengthDerivation;
+};
+export type StrengthDerivationRow = { exercise: string; muscle: string; weight: number; e1rm_from: number; e1rm_to: number;
+  change_pct: number; clipped: boolean; with_rir: boolean; contrib_pct: number };
+export type StrengthDerivation = {
+  chain: { month: string; raw: number; shown: number; exercises: number }[];
+  last_link: { from: string; to: string; rows: StrengthDerivationRow[]; factor_pct: number; skipped: boolean; groups?: number };
+  eligible: number; clip_pct: number; rep_cap: number; rir_max: number; base_month: string;
 };
 export type StrengthEnergyPoint = { week: string; index: number; tdee: number; deficit: number };
 export type StrengthEnergy = {

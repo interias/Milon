@@ -117,6 +117,9 @@ ZONE_FACTOR = [1.0, 1.2, 1.5, 1.8]   # Z1..Z4 (%HFmax wie running._ZONE_DEFS)
 NO_HR_FACTOR = 1.1
 RUN_XP_PER_MIN = 2.0
 SET_XP = 6.0
+KRIEGER_SHARE = 0.35      # Ausdauer-Anteil der Trainings-EP: bis hier Krieger
+JAEGER_SHARE = 0.65       # ab hier Jäger, dazwischen Paladin
+MIN_SESSIONS = 6          # weniger Einheiten in 90 T → Mönch
 WORKOUT_XP_CAP = 180
 RUNS_FULL_XP = 4          # ab dem 5. Lauf einer ISO-Woche halbe XP
 WORKOUTS_FULL_XP = 3      # ab dem 4. Krafttraining halbe XP
@@ -650,11 +653,11 @@ def classify(daily: dict[date, dict], runs: pd.DataFrame, d: date, rides: pd.Dat
     endurance = run_xp_ + ride_xp
     training = endurance + str_xp
     sessions = len(sub) + n_rides + sum(1 for v in win if v["kraft"] > 0)
+    share = endurance / training if training > 0 else None
     if training <= 0 or sessions < 6 or daily_xp > training:
         cls = "moench"
     else:
-        share = endurance / training
-        cls = "jaeger" if share >= 0.65 else "krieger" if share <= 0.35 else "paladin"
+        cls = "jaeger" if share >= JAEGER_SHARE else "krieger" if share <= KRIEGER_SHARE else "paladin"
     total = training + daily_xp or 1.0
     shares = {"laufen": round(run_xp_ / total, 3), "rad": round(ride_xp / total, 3), "kraft": round(str_xp / total, 3),
               "alltag": round(daily_xp / total, 3)}
@@ -670,8 +673,31 @@ def classify(daily: dict[date, dict], runs: pd.DataFrame, d: date, rides: pd.Dat
             "strecke": float((sub["distance_km"] >= 10).mean()),
         }
         spec = max(scores, key=scores.get)
-    return {"class": cls, "spec": spec, "shares": shares,
+    monk = ("keine Trainings-EP" if training <= 0 else f"nur {sessions} Einheiten (mind. {MIN_SESSIONS})" if sessions < MIN_SESSIONS
+            else "Alltag bringt mehr EP als Training" if daily_xp > training else None)
+    detail = {"from": start.isoformat(), "to": d.isoformat(), "sessions": sessions, "min_sessions": MIN_SESSIONS,
+              "xp": {"laufen": round(run_xp_), "rad": round(ride_xp), "kraft": round(str_xp), "alltag": round(daily_xp)},
+              "endurance_share": round(share, 3) if share is not None else None,
+              "krieger_max": KRIEGER_SHARE, "jaeger_min": JAEGER_SHARE, "monk_reason": monk,
+              # Wie viel fehlt bis zur Nachbarklasse (EP Ausdauer mehr bzw. Kraft mehr)?
+              "to_jaeger_xp": round(max(0.0, JAEGER_SHARE / (1 - JAEGER_SHARE) * str_xp - endurance)) if training > 0 else None,
+              "to_krieger_xp": round(max(0.0, (1 - KRIEGER_SHARE) / KRIEGER_SHARE * endurance - str_xp)) if training > 0 else None}
+    return {"class": cls, "spec": spec, "shares": shares, "detail": detail,
             "spec_scores": {k: round(v, 2) for k, v in scores.items()}}
+
+
+def class_history(daily, runs, today: date, rides: pd.DataFrame | None = None, weeks: int = 26) -> list[dict]:
+    """Je Woche (Sonntag, laufende Woche = heute) Klasse und Ausdauer-Anteil des 90-Tage-Fensters."""
+    first = min(daily) if daily else today
+    out = []
+    end = _monday(today) + timedelta(days=6)
+    for i in range(weeks - 1, -1, -1):
+        at = min(end - timedelta(days=7 * i), today)
+        if at < first:
+            continue
+        c = classify(daily, runs, at, rides)
+        out.append({"date": at.isoformat(), "class": c["class"], "share": c["detail"]["endurance_share"]})
+    return out
 
 
 def _class_events(daily, runs, first: date, today: date, rides: pd.DataFrame | None = None) -> list[dict]:
@@ -1924,7 +1950,8 @@ def overview(today: date | None = None) -> dict:
             "spec": spec, "spec_label": SPECS[spec]["label"] if spec else None,
             "spec_desc": SPECS[spec]["desc"] if spec else "Mindestens 4 Läufe in 90 Tagen nötig.",
             "spec_auto": cls["spec"], "spec_chosen": chosen,
-            "spec_scores": cls["spec_scores"], "shares": cls["shares"],
+            "spec_scores": cls["spec_scores"], "shares": cls["shares"], "class_detail": cls["detail"],
+            "class_history": _safe(lambda: class_history(book["daily"], runs, today, data["indoor"]), []),
             "rested": round(book["pool"]), "rested_cap": REST_CAP, "week_xp": round(week_xp),
             "title_chosen": title_name,
         },

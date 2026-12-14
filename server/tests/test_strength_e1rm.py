@@ -85,3 +85,31 @@ def test_index_period_all_measures_from_first_month(monkeypatch):
     assert full["period"] == "all"
     assert full["window_delta_pct"] > short["window_delta_pct"] > 0
     assert full["series"][0]["week"] == full["base_week"]
+
+
+def test_index_derivation_recomputes_the_shown_numbers(monkeypatch):
+    rows = []
+    for ex in ("A1", "B1", "B2", "C1"):
+        for m, w in ((1, 100), (2, 105), (3, 110)):
+            bump = 50 if (ex == "C1" and m == 3) else 0  # Ausreißer → gedeckelt
+            rows.append((ex, w + bump, 10, None, f"2026-0{m}-10"))
+            rows.append((ex, w + bump, 10, None, f"2026-0{m}-17"))
+    df = pd.DataFrame(rows, columns=["exercise", "weight_kg", "reps", "rpe", "started_at"])
+    df["started_at"] = pd.to_datetime(df["started_at"])
+    st.add_e1rm(df)
+    df["day"] = df["started_at"].dt.floor("D")
+    df["week"] = df["started_at"].dt.to_period("W-SUN").apply(lambda p: p.start_time.date())
+    monkeypatch.setattr(st, "_sets", lambda: df)
+    monkeypatch.setattr(st, "_muscle_group", lambda e: e[0])
+    res = getattr(st.strength_index, "__wrapped__", st.strength_index)("all")
+    dv = res["derivation"]
+    chain, link = dv["chain"], dv["last_link"]
+    assert [c["month"] for c in chain] == ["2026-01", "2026-02", "2026-03"] and chain[0]["raw"] == 100.0
+    # Gleiche Gruppe teilt ihr Drittel: B1/B2 je 1/6, A1/C1 je 1/3.
+    w = {r["exercise"]: r["weight"] for r in link["rows"]}
+    assert w["A1"] == pytest.approx(1 / 3, abs=1e-3) and w["B1"] == pytest.approx(1 / 6, abs=1e-3)
+    c1 = next(r for r in link["rows"] if r["exercise"] == "C1")
+    assert c1["clipped"] and c1["change_pct"] > 28
+    assert chain[-1]["raw"] == pytest.approx(chain[-2]["raw"] * (1 + link["factor_pct"] / 100), abs=0.1)
+    assert sum(r["contrib_pct"] for r in link["rows"]) == pytest.approx(math.log(1 + link["factor_pct"] / 100) * 100, abs=0.05)
+    assert res["value"] == round((chain[-1]["raw"] + chain[-2]["raw"]) / 2)
