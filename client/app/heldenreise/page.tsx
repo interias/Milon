@@ -125,9 +125,11 @@ export default function Heldenreise() {
 
   // Tabs: aktiver Tab steht im Hash (#erfolge usw.), damit Links direkt hinführen.
   const [tab, setTab] = useState<TabKey>("charakter");
+  const [jump, setJump] = useState<string | null>(null);
   useEffect(() => {
     const read = () => {
       const raw = window.location.hash.slice(1);
+      if (JUMPS.some(([id]) => id === raw)) { setTab("abenteuer"); setJump(raw); return; }  // z. B. #ab-drache
       const h = (raw === "erfolge" ? "sammlung" : raw) as TabKey;  // alter Link der Laufen-Seite
       if (TABS.some((t) => t.key === h)) setTab(h);
     };
@@ -202,34 +204,7 @@ export default function Heldenreise() {
                   <HeroCharacter data={hero} gear={gear} weather={weather} />
                   <HeroBags items={hero.inventory} gear={gear} data={hero} />
                 </>}
-                {tab === "abenteuer" && <>
-                  <nav aria-label="Abschnitte" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:hidden">
-                    {JUMPS.map(([id, label]) => (
-                      <a key={id} href={`#${id}`} onClick={(e) => {
-                           e.preventDefault();
-                           const el = document.getElementById(id);
-                           if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 128 });
-                         }}
-                         className="shrink-0 rounded-full border border-wow-edge bg-black/30 px-2.5 py-1 text-[11px] text-[#cfc3a8]">{label}</a>
-                    ))}
-                  </nav>
-                  {hero.dragon && <div id="ab-drache" className="scroll-mt-32"><HeroDragonCard data={hero} /></div>}
-                  <div className="grid items-start gap-4 @3xl:grid-cols-2 [&>*]:min-w-0 [&>*]:scroll-mt-32">
-                    <div id="ab-gorm"><HeroTrainer data={hero} /></div>
-                    <div id="ab-event" className="space-y-4"><HeroFestival data={hero} /><HeroEvent data={hero} /></div>
-                  </div>
-                  <div className="grid items-start gap-4 @3xl:grid-cols-2 [&>*]:min-w-0 [&>*]:scroll-mt-32">
-                    <div id="ab-truhe"><HeroVaultCard data={hero} onClaim={claim} /></div>
-                    <div id="ab-auftraege"><HeroQuestLog data={hero} /></div>
-                  </div>
-                  <div className="grid items-start gap-4 @3xl:grid-cols-2 [&>*]:min-w-0 [&>*]:scroll-mt-32">
-                    <div id="ab-bosse"><HeroRaid data={hero} /></div>
-                    <div id="ab-instanzen"><HeroDungeons data={hero} /></div>
-                  </div>
-                  <div id="ab-duell" className="scroll-mt-32"><HeroDuel data={hero} /></div>
-                  <div id="ab-gipfel" className="scroll-mt-32"><HeroClimbCard data={hero} /></div>
-                  <div id="ab-karte" className="scroll-mt-32"><HeroWorld data={hero} onChanged={load} /></div>
-                </>}
+                {tab === "abenteuer" && <Adventure hero={hero} claim={claim} load={load} jump={jump} onJumped={() => setJump(null)} />}
                 {tab === "talente" && <HeroTalentTree data={hero} onChoose={async (row, choice) => { await api.heroTalent(row, choice); await load(); }} />}
                 {tab === "handel" && <>
                   <HeroAuction data={hero} gear={gear} onBuy={buyThing} />
@@ -264,8 +239,89 @@ export default function Heldenreise() {
   );
 }
 
-const JUMPS: [string, string][] = [["ab-drache", "Drache"], ["ab-gorm", "Gorm"], ["ab-event", "Event"], ["ab-truhe", "Truhe"], ["ab-auftraege", "Aufträge"],
-  ["ab-bosse", "Bosse"], ["ab-instanzen", "Instanzen"], ["ab-duell", "Duell"], ["ab-gipfel", "Gipfel"], ["ab-karte", "Karte"]];
+// Abenteuer: drei Unterreiter; nur der gewählte wird eingehängt (Code und Karte laden erst beim Öffnen).
+type Section = "heute" | "kaempfe" | "welt";
+const SECTIONS: { key: Section; label: string }[] = [
+  { key: "heute", label: "Heute & Woche" }, { key: "kaempfe", label: "Kämpfe" }, { key: "welt", label: "Welt" }];
+const JUMPS: [string, string, Section][] = [["ab-gorm", "Gorm", "heute"], ["ab-event", "Event", "heute"], ["ab-truhe", "Truhe", "heute"],
+  ["ab-auftraege", "Aufträge", "heute"], ["ab-drache", "Drache", "kaempfe"], ["ab-bosse", "Bosse", "kaempfe"], ["ab-instanzen", "Instanzen", "kaempfe"],
+  ["ab-duell", "Duell", "kaempfe"], ["ab-gipfel", "Gipfel", "kaempfe"], ["ab-karte", "Karte", "welt"]];
+const SECTION_KEY = "milon.hero.adventure";
+
+function Adventure({ hero, claim, load, jump, onJumped }: { hero: Hero; claim: (week: string, slot: number) => Promise<void>; load: () => Promise<unknown>;
+                                                         jump: string | null; onJumped: () => void }) {
+  const [section, setSection] = useState<Section>("heute");
+  useEffect(() => {
+    const saved = localStorage.getItem(SECTION_KEY) as Section | null;
+    if (saved && SECTIONS.some((s) => s.key === saved)) setSection(saved);
+  }, []);
+  const open = (s: Section) => { setSection(s); try { localStorage.setItem(SECTION_KEY, s); } catch { /* ohne Speicher */ } };
+  // Sprung: erst den Unterreiter öffnen, dann hinscrollen, sobald der Abschnitt eingehängt ist.
+  useEffect(() => {
+    if (!jump) return;
+    const target = JUMPS.find(([id]) => id === jump);
+    if (!target) return;
+    setSection(target[2]);
+    let tries = 0, timer = 0;
+    const seek = () => {
+      const el = document.getElementById(jump);
+      if (el) { window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 128 }); onJumped(); }
+      else if (++tries < 25) timer = window.setTimeout(seek, 150);
+      else onJumped();
+    };
+    timer = window.setTimeout(seek, 50);
+    return () => window.clearTimeout(timer);
+  }, [jump, onJumped]);
+  const hint: Partial<Record<Section, string>> = {};
+  if (hero.vault.veteran || hero.vault.claimable.length || (hero.daily?.today && !hero.daily.today.done)) hint.heute = "!";
+  const jumps = JUMPS.filter(([id]) => id !== "ab-drache" || hero.dragon);
+  return <>
+    <div role="tablist" aria-label="Abenteuer-Bereiche" className="flex gap-1.5">
+      {SECTIONS.map((s) => {
+        const on = section === s.key;
+        return <button key={s.key} type="button" role="tab" aria-selected={on} onClick={() => { open(s.key); play("click"); }}
+                       className="relative flex-1 rounded-md border px-2 py-1.5 font-display text-xs font-bold sm:flex-none sm:px-4"
+                       style={on ? { borderColor: "#ffd100", color: "#ffd100", background: "rgba(255,209,0,.08)" }
+                                 : { borderColor: "var(--color-wow-edge)", color: "var(--color-wow-muted)", background: "rgba(0,0,0,.3)" }}>
+          {s.label}{hint[s.key] && <span className="wow-tab-hint" aria-label="Neues">{hint[s.key]}</span>}
+        </button>;
+      })}
+    </div>
+    <nav aria-label="Abschnitte" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:hidden">
+      {jumps.map(([id, label, sec]) => (
+        <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); if (sec !== section) open(sec); window.setTimeout(() => {
+             const el = document.getElementById(id);
+             if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 128 });
+           }, sec !== section ? 120 : 0); }}
+           className="shrink-0 rounded-full border px-2.5 py-1 text-[11px]"
+           style={sec === section ? { borderColor: "var(--color-wow-edge)", color: "var(--color-wow-muted)", background: "rgba(0,0,0,.3)" }
+                                  : { borderColor: "var(--color-wow-edge-dim)", color: "var(--color-wow-gray)", background: "transparent" }}>{label}</a>
+      ))}
+    </nav>
+    {section === "heute" && <>
+      <div className="grid items-start gap-4 @3xl:grid-cols-2 [&>*]:min-w-0 [&>*]:scroll-mt-32">
+        <div id="ab-truhe"><HeroVaultCard data={hero} onClaim={claim} /></div>
+        <div id="ab-auftraege"><HeroQuestLog data={hero} /></div>
+      </div>
+      <div className="grid items-start gap-4 @3xl:grid-cols-2 [&>*]:min-w-0 [&>*]:scroll-mt-32">
+        <div id="ab-gorm"><HeroTrainer data={hero} /></div>
+        <div id="ab-event" className="space-y-4"><HeroFestival data={hero} /><HeroEvent data={hero} /></div>
+      </div>
+    </>}
+    {section === "kaempfe" && <>
+      {hero.dragon && <div id="ab-drache" className="scroll-mt-32"><HeroDragonCard data={hero} /></div>}
+      <div className="grid items-start gap-4 @3xl:grid-cols-2 [&>*]:min-w-0 [&>*]:scroll-mt-32">
+        <div id="ab-bosse"><HeroRaid data={hero} /></div>
+        <div id="ab-instanzen"><HeroDungeons data={hero} /></div>
+      </div>
+      <div className="grid items-start gap-4 @3xl:grid-cols-2 [&>*]:min-w-0 [&>*]:scroll-mt-32">
+        <div id="ab-duell"><HeroDuel data={hero} /></div>
+        <div id="ab-gipfel"><HeroClimbCard data={hero} /></div>
+      </div>
+    </>}
+    {section === "welt" && <div id="ab-karte" className="scroll-mt-32"><HeroWorld data={hero} onChanged={() => { void load(); }} /></div>}
+  </>;
+}
 type TabKey = "charakter" | "abenteuer" | "talente" | "handel" | "chronik" | "sammlung" | "log";
 const TABS: { key: TabKey; label: string; short: string }[] = [
   { key: "charakter", label: "Charakter", short: "Held" },

@@ -589,6 +589,7 @@ export function HeroWorld({ data, live, compact, onChanged }: { data: Hero; live
 // --- Expeditionsbuch: alle Strecken-Verliese zum Sammeln, nach Landschaft --------------------------
 function HeroExpeditions({ dungeons, heroLevel, onPick }: { dungeons: HeroDungeon[]; heroLevel: number; onPick: (key: string) => void }) {
   const [onlyOpen, setOnlyOpen] = useState(false);
+  const [open, setOpen] = useState(false);  // eingeklappt: das Buch ist lang (alle Verliese nach Landschaft)
   if (!dungeons.length) return null;
   const cleared = dungeons.filter((d) => d.cleared).length, heroic = dungeons.filter((d) => d.heroic).length;
   const bosses = dungeons.reduce((n, d) => n + d.segments.filter((s) => s.cleared).length, 0);
@@ -597,10 +598,16 @@ function HeroExpeditions({ dungeons, heroLevel, onPick }: { dungeons: HeroDungeo
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <CardTitle title="Expeditionsbuch" sub={`${cleared}/${dungeons.length} Verliese · ${heroic} heroisch · ${bosses}/${allBosses} Abschnittsbosse · echte Wege durch Wald, Aue, Felder und Dörfer`} />
-        <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
-          <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} /> nur offene
-        </label>
+        <span className="flex shrink-0 items-center gap-3">
+          {open && <label className="flex items-center gap-1.5 text-[11px] text-muted">
+            <input type="checkbox" checked={onlyOpen} onChange={(e) => setOnlyOpen(e.target.checked)} /> nur offene
+          </label>}
+          <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="text-[11px] font-semibold text-wow-gold">
+            {open ? "Zuklappen ▴" : "Aufklappen ▾"}</button>
+        </span>
       </div>
+      {!open && <p className="text-[11px] text-muted">{cleared}/{dungeons.length} Verliese bezwungen, {heroic} heroisch – aufklappen für die Sammlung nach Landschaft.</p>}
+      {open && <>
       <div className="space-y-3">
         {TYPE_ORDER.map((type) => {
           const list = dungeons.filter((d) => d.type === type && (!onlyOpen || !d.cleared)).sort((a, b) => a.level - b.level);
@@ -641,6 +648,7 @@ function HeroExpeditions({ dungeons, heroLevel, onPick }: { dungeons: HeroDungeo
         })}
       </div>
       <p className="mt-2 text-[10px] text-muted">Klick zeigt das Verlies auf der Karte · Stufe = Entfernung von der Heimat + Streckenlänge · Titel: Verliesgänger, Seenwächter, Hüter der Wälder, Dorfchronist, Deichgraf, Auenläufer, Feldherr, Heroischer Pfadfinder.</p>
+      </>}
     </Card>
   );
 }

@@ -139,7 +139,7 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
 
       <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs">
         <Link href="/koerper" className="text-accent underline underline-offset-4">Meilensteine →</Link>
-        <Link href="/heldenreise#abenteuer" className="text-accent underline underline-offset-4">🐉 Speckdrache →</Link>
+        <Link href="/heldenreise#ab-drache" className="text-accent underline underline-offset-4">🐉 Speckdrache →</Link>
         <Link href="/koerper/fotos" className="text-accent underline underline-offset-4">Vorher/Nachher →</Link>
       </div>
     </More>
