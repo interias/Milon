@@ -294,6 +294,8 @@ export type RunWeekOverview = {
   week_start: string; previous_week_start: string;
   current: { km: number; runs: number; minutes: number };
   previous: { km: number; runs: number; minutes: number };
+  /** Vorwoche bis zum selben Moment (fairer Vergleich früh in der Woche). */
+  previous_to_date?: { km: number; runs: number; minutes: number };
 };
 export type ActivityOverview = {
   from_date: string; to_date: string; previous_from_date: string; previous_to_date: string;
@@ -999,6 +1001,7 @@ export const api = {
   runBestEfforts: (top = 3) => get<BestEfforts>(`/metrics/running/best-efforts?top=${top}`),
   runAchievements: () => get<Achievements>("/metrics/running/achievements"),
   hero: () => get<Hero>("/hero"),
+  heroSummary: () => get<HeroSummary>("/hero/summary"),
   heroClaim: (week: string, slot: number) => post<{ item: HeroItem }>("/hero/vault/claim", { week, slot }),
   heroEquip: (itemId: string) => post<{ item: HeroItem }>("/hero/equip", { item_id: itemId }),
   heroUnequip: (slot: string) => post<{ slot: string }>("/hero/unequip", { slot }),
@@ -1126,4 +1129,13 @@ export const api = {
   coachProfileUpdate: (body: CoachProfileUpdate) => put<CoachProfile>("/settings/coach", body),
   settingsGet: () => get<AppSettings>("/settings"),
   settingsUpdate: (body: SettingsUpdate) => put<AppSettings>("/settings", body),
+};
+
+/** Ausschnitt der Heldenreise für das Widget der Übersicht (`GET /hero/summary`). */
+export type HeroSummary = {
+  hero: Pick<Hero["hero"], "level" | "xp" | "next" | "progress" | "week_xp" | "class_label" | "class_color" | "title" | "title_chosen">;
+  companion: { name: string } | null;
+  daily: { today: NonNullable<Hero["daily"]>["today"] } | null;
+  vault: { current: { runs: number; slots: { threshold: number }[] }; claimable: number; veteran: boolean };
+  event: { name: string; tokens: number; goal: number } | null;
 };

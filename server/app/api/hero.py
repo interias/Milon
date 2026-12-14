@@ -147,6 +147,12 @@ def get_hero() -> dict:
     return hero.overview()
 
 
+@router.get("/summary")
+def get_hero_summary() -> dict:
+    """Nur was das Helden-Widget der Übersicht braucht (~1 KB statt der ganzen Heldenreise)."""
+    return hero.summary()
+
+
 @router.get("/world/tiles")
 def world_tiles(x0: float, y0: float, x1: float, y1: float, px: int = Query(1000, ge=100, le=8000)) -> dict:
     return hero_world.tiles(x0, y0, x1, y1, px)

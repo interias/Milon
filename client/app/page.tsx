@@ -165,7 +165,7 @@ export default function Overview() {
           empty={<StateNote resource={activeKcal} empty="Noch keine Aktivitätsdaten." />} />
         <KpiTile title="Körper" subtitle="Gewicht · 7-Tage-Mittel" href="/koerper"
           value={b?.weight_avg7 != null ? de(b.weight_avg7, 1) : null} unit="kg"
-          change={b?.weight_delta7 == null ? "Kein Vergleich" : `${signed(b.weight_delta7, 2)} kg ggü. 7 Tagen`}
+          change={b?.weight_delta7 == null ? "Kein Vergleich" : `${signed(b.weight_delta7, 2)} kg ggü. Mittel vor 7 Tagen`}
           meta={<>{b?.weight_date ? `Stand ${dm(b.weight_date)}` : "Messdatum fehlt"} · {b?.weight_days7}/7 Messtage</>}
           details={[b?.weight_delta7 != null && b.previous_weight_days7 < 7 && `Vorheriges Fenster: ${b.previous_weight_days7}/7 Messtage`,
             "Neutral bewertet · Körperziel noch offen"]}

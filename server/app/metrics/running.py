@@ -44,7 +44,8 @@ def _runs() -> pd.DataFrame:
 
 
 def week_overview(today: date | None = None) -> dict:
-    """Current calendar week to date and the full preceding calendar week."""
+    """Current calendar week to date, the full preceding week and the preceding week up to the same
+    moment (`previous_to_date` — fair comparison early in the week)."""
     now = datetime.now(ZoneInfo(settings.timezone))
     local_today = today if today is not None else now.date()
     week_start = local_today - timedelta(days=local_today.weekday())
@@ -69,6 +70,7 @@ def week_overview(today: date | None = None) -> dict:
         "previous_week_start": previous_start.isoformat(),
         "current": totals(week_start, cutoff),
         "previous": totals(previous_start, pd.Timestamp(week_start)),
+        "previous_to_date": totals(previous_start, cutoff - pd.Timedelta(days=7)),
     }
 
 

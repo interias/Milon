@@ -6,6 +6,7 @@ import { Card } from "@/components/ui";
 import { RunTrendChart } from "@/components/RunTrendChart";
 import { Info } from "@/components/Info";
 import { de0, dm } from "@/lib/format";
+import { pollVisible } from "@/lib/poll";
 
 const COLOR = { kcal: "var(--color-ink)", protein: "#00917d", carb: "#ab7f00", fat: "#2a78d6" } as const;
 const LABEL = { kcal: "Kalorien", protein: "Protein", carb: "Kohlenhydrate", fat: "Fett" } as const;
@@ -26,9 +27,8 @@ export function MacrosToday() {
   useEffect(() => {
     let active = true;
     const load = () => api.nutritionToday().then((value) => { if (active) { setData(value); setError(false); } }).catch(() => { if (active) setError(true); });
-    load();
-    const timer = setInterval(load, 60_000);
-    return () => { active = false; clearInterval(timer); };
+    const stop = pollVisible(load, 60_000);
+    return () => { active = false; stop(); };
   }, []);
   if (!data) return <Card><h2 className="text-sm font-semibold">Heute gegessen</h2><p className="mt-3 text-xs text-muted" role="status">{error ? "Daten konnten nicht geladen werden." : "Wird geladen …"}</p></Card>;
   return <Card>

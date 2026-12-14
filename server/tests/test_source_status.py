@@ -144,3 +144,18 @@ def test_migration_only_backfills_proven_success(monkeypatch):
         assert session.get(SyncState, "fddb").last_success_at is None
         assert session.get(SyncState, "garmin").last_success_at is None
     engine.dispose()
+
+
+def test_unchanged_sync_does_not_write_but_updates_time(db, monkeypatch):
+    from app import sync_seen
+    scheduler.record_sync("biss", "ok", '{"changed":false}', cursor="abc")
+    with Session(db) as session:
+        first = session.get(SyncState, "biss").last_sync
+    writes = []
+    monkeypatch.setattr(Session, "commit", lambda self: writes.append(1))
+    scheduler.record_sync("biss", "ok", '{"changed":false}', cursor="abc")
+    assert writes == []  # tracker.db bleibt gleich → Daten-Cache bleibt gültig
+    shown = sync_seen.times("biss", first, first)
+    assert shown[0] >= first and shown[1] >= first
+    scheduler.record_sync("biss", "error", "boom")
+    assert writes == [1]  # Änderung wird geschrieben

@@ -651,3 +651,19 @@ def test_closed_loop_reveals_inside_and_reports_distance(monkeypatch):
     near = [p for p in w["pois"] if not p["found"] and p["closest_m"] is not None]
     assert all(0 < p["closest_m"] <= hero_world.NEAR_M for p in near)
     assert all("closest_m" in d for d in w["dungeons"])
+
+
+def test_summary_is_a_small_slice_of_the_overview(monkeypatch):
+    from app import hero as hero_mod
+    full = {"hero": {"level": 42, "xp": 10, "next": 20, "progress": .5, "week_xp": 3, "class_label": "Paladin",
+                     "class_color": "#f48cba", "title": "Held", "title_chosen": None, "attributes": [1] * 50},
+            "companion": {"name": "Leo", "mood": "froh"}, "daily": {"today": {"title": "Schritte", "done": False}, "streak": 3},
+            "vault": {"current": {"runs": 2, "slots": [{"threshold": 1, "item": {}}, {"threshold": 4}]},
+                      "claimable": [{"week": "x"}], "veteran": None},
+            "event": {"name": "Herbstfest", "tokens": 3, "goal": 12, "item": {}}, "inventory": [{}] * 500}
+    monkeypatch.setattr(hero_mod, "overview", lambda: full)
+    s = hero_mod.summary()
+    assert s["hero"]["level"] == 42 and "attributes" not in s["hero"]
+    assert s["vault"] == {"current": {"runs": 2, "slots": [{"threshold": 1}, {"threshold": 4}]}, "claimable": 1, "veteran": False}
+    assert s["event"] == {"name": "Herbstfest", "tokens": 3, "goal": 12}
+    assert "inventory" not in s

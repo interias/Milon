@@ -4,6 +4,7 @@ from sqlmodel import Session
 
 from .. import garmin_routes
 from ..ingest import garmin
+from .. import sync_seen
 from ..models import SyncState
 
 
@@ -14,7 +15,8 @@ router = APIRouter(prefix="/metrics/running/routes", tags=["running"])
 def get_routes(limit: int = Query(30, ge=1, le=100), offset: int = Query(0, ge=0)) -> dict:
     with Session(garmin_routes.engine) as session:
         state = session.get(SyncState, "garmin")
-        sync = {"last_sync": state.last_sync.isoformat() if state.last_sync else None,
+        last = sync_seen.times("garmin", state.last_sync, state.last_success_at)[0] if state else None
+        sync = {"last_sync": last.isoformat() if last else None,
                 "status": state.status, "detail": state.detail} if state else None
     return {**garmin_routes.list_routes(limit, offset), "configured": garmin.configured(), "sync": sync}
 

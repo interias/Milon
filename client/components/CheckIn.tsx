@@ -26,6 +26,19 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
 
 export const CHECKINS_CHANGED = "milon:checkins-changed";
 
+/** Check-ins der letzten 2 Tage; gleichzeitige Aufrufe (Check-in + Rückblick auf der Übersicht) teilen eine Anfrage. */
+let shared: { at: number; promise: Promise<CheckIns> } | null = null;
+// Nach einer Änderung nie den alten Stand teilen (Modul-Listener läuft vor denen der Karten).
+if (typeof window !== "undefined") window.addEventListener(CHECKINS_CHANGED, () => { shared = null; });
+export function recentCheckins(): Promise<CheckIns> {
+  if (!shared || Date.now() - shared.at > 2000) {
+    const promise = request<CheckIns>("?days=2");
+    promise.catch(() => { if (shared?.promise === promise) shared = null; });
+    shared = { at: Date.now(), promise };
+  }
+  return shared.promise;
+}
+
 function Thermometer() {
   return <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
     <path d="M8 3.5a2 2 0 0 1 4 0v8.1a3.5 3.5 0 1 1-4 0z" stroke="currentColor" strokeWidth="1.5" />
@@ -55,7 +68,7 @@ export function CheckIn({ hideWhenDone = false, className = "mt-4" }: { hideWhen
       if (saving.current) return;
       const current = ++revision.current;
       try {
-        const result = await request<CheckIns>("?days=2");
+        const result = await recentCheckins();
         if (active && current === revision.current) {
           setData(result);
           setError((previous) => result.entries.some((item) => item.day === result.today) ? previous : null);

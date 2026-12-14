@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api, type DayPlan, type DayPlanBlock, type DayPlanCheck, type DayPlanDay, type DayPlanKind, type DayPlanTemplate } from "@/lib/api";
 import { Card, CardTitle, More } from "@/components/ui";
 import { dm } from "@/lib/format";
+import { pollVisible } from "@/lib/poll";
 
 const KIND_BAR: Record<string, string> = {
   routine: "bg-line", deep: "bg-accent", meeting: "bg-warn", walk: "bg-accent-2", training: "bg-bad", meal: "bg-[#ab7f00]",
@@ -114,10 +115,9 @@ export function TodayPlan({ onPage = false }: { onPage?: boolean }) {
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => { api.dayPlan().then(setPlan).catch(() => setPlan(null)); }, []);
   useEffect(() => {
-    load();
     const tick = setInterval(() => setClock(new Date()), 30_000);
-    const reload = setInterval(load, 10 * 60_000);
-    return () => { clearInterval(tick); clearInterval(reload); };
+    const stop = pollVisible(load, 10 * 60_000);
+    return () => { clearInterval(tick); stop(); };
   }, [load]);
   if (!plan) return null;
   const at = nowMinutes(clock);

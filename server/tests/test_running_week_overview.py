@@ -21,6 +21,7 @@ def test_empty_current_week_does_not_fall_back_to_last_active_week(monkeypatch):
         "week_start": "2026-09-14", "previous_week_start": "2026-09-07",
         "current": {"km": 0.0, "runs": 0, "minutes": 0.0},
         "previous": {"km": 10.0, "runs": 1, "minutes": 61.2},
+        "previous_to_date": {"km": 0.0, "runs": 0, "minutes": 0.0},  # So 13.09. liegt nach Mi der Vorwoche
     }
 
 
@@ -68,3 +69,10 @@ def test_empty_data_and_http_schema(monkeypatch):
     data = response.json()
     assert data["current"] == data["previous"] == {"km": 0.0, "runs": 0, "minutes": 0.0}
     assert date.fromisoformat(data["week_start"]).weekday() == 0
+
+
+def test_previous_to_date_stops_at_the_same_weekday(monkeypatch):
+    runs(monkeypatch, [("2026-09-08 07:00", 5, 30), ("2026-09-11 07:00", 10, 60), ("2026-09-15 07:00", 4, 24)])
+    result = running.week_overview(date(2026, 9, 16))  # Mittwoch
+    assert result["previous_to_date"] == {"km": 5.0, "runs": 1, "minutes": 30.0}
+    assert result["previous"]["km"] == 15.0

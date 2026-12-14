@@ -24,6 +24,7 @@ from .. import garmin_daily, walkpad
 from . import egym, gym_cardio
 from ..config import settings
 from ..db import engine
+from ..data_cache import cached
 
 KCAL_PER_ML = 5 / 1000          # 5 kcal je Liter O₂
 WALK_ML_PER_KG_M = 0.1
@@ -150,6 +151,7 @@ def compute(start: date, end: date) -> tuple[dict[date, dict], dict[date, int]]:
     return out, everyday
 
 
+@cached
 def daily(days: int = 14, *, now: datetime | None = None) -> dict:
     today = (now or datetime.now(ZoneInfo(settings.timezone))).astimezone(ZoneInfo(settings.timezone)).date()
     start = today - timedelta(days=days - 1)

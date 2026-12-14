@@ -1,12 +1,15 @@
 import React from "react";
 import { Info } from "./Info";
 
+/** Eindeutige Beschriftung fürs ⓘ (Screenreader hört sonst überall „Mehr Infos“). */
+const infoLabel = (title: unknown) => typeof title === "string" ? `Infos zu ${title}` : undefined;
+
 // Randinfos (Untertitel, Stand, Methode) stehen nicht sichtbar unter dem Titel, sondern im ⓘ daneben.
 
 export function PageTitle({ title, sub }: { title: string; sub?: string }) {
   return (
     <header className="mb-6">
-      <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold tracking-tight">{title}{sub && <Info>{sub}</Info>}</h1>
+      <h1 className="flex items-center gap-2 font-display text-2xl font-extrabold tracking-tight">{title}{sub && <Info label={infoLabel(title)}>{sub}</Info>}</h1>
     </header>
   );
 }
@@ -22,7 +25,7 @@ export function Card({ className = "", children }: { className?: string; childre
 export function CardTitle({ title, sub }: { title: React.ReactNode; sub?: React.ReactNode }) {
   return (
     <div className="mb-3">
-      <h3 className="flex items-center gap-1.5 text-sm font-semibold">{title}{sub && <Info>{sub}</Info>}</h3>
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold">{title}{sub && <Info label={infoLabel(title)}>{sub}</Info>}</h3>
     </div>
   );
 }
@@ -46,7 +49,7 @@ export function Kpi(props: {
         <img src={watermark} alt="" className="pointer-events-none absolute -bottom-5 -right-4 w-28 opacity-[0.06]" />
       )}
       <div className="relative">
-        <div className="flex items-center gap-1.5 text-sm font-semibold">{label}{sub && <Info>{sub}</Info>}</div>
+        <div className="flex items-center gap-1.5 text-sm font-semibold">{label}{sub && <Info label={infoLabel(label)}>{sub}</Info>}</div>
         <div className="mt-2 flex items-baseline gap-1.5">
           <span className="font-display text-3xl font-extrabold tracking-tight">{value}</span>
           {unit && <span className="text-sm font-semibold text-muted">{unit}</span>}

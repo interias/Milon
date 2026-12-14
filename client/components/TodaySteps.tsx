@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api, type StepsToday } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
 import { de0 } from "@/lib/format";
+import { pollVisible } from "@/lib/poll";
 
 // Schritte heute gegen das Tagesziel; lädt jede Minute neu (Garmin holt die heutigen Schritte alle ~15 min).
 export function TodaySteps() {
@@ -12,9 +13,7 @@ export function TodaySteps() {
   const [error, setError] = useState(false);
   useEffect(() => {
     const load = () => api.stepsToday().then((v) => { setD(v); setError(false); }).catch(() => setError(true));
-    load();
-    const id = setInterval(load, 60_000);
-    return () => clearInterval(id);
+    return pollVisible(load, 60_000);
   }, []);
   if (!d) {
     return <Card className="mb-4"><CardTitle title="Schritte heute" />

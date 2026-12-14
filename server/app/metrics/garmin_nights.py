@@ -13,6 +13,7 @@ from sqlmodel import Session, select
 from ..config import settings
 from ..db import engine
 from ..garmin_daily import GarminDaily, SOURCE, _eligible, _number, _sleep, _utc
+from ..data_cache import cached
 
 
 STAGES = {0: "deep", 1: "light", 2: "rem", 3: "awake"}
@@ -152,6 +153,7 @@ def _night(row: GarminDaily, *, detail: bool = False) -> dict | None:
     return value
 
 
+@cached
 def nights(days: int = 14, *, now: datetime | None = None, end: date | None = None) -> dict:
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     today = now.astimezone(ZoneInfo(settings.timezone)).date()

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CHECKINS_CHANGED } from "@/components/CheckIn";
+import { CHECKINS_CHANGED, recentCheckins } from "@/components/CheckIn";
 
 type Entry = {
   day: string; energy: number | null; training_effort: number | null; note: string | null;
@@ -12,9 +12,7 @@ const HUNGER = [{ value: 1, label: "Kaum" }, { value: 3, label: "Normal" }, { va
 const EXTRA = [{ value: 0, label: "Nein" }, { value: 1, label: "Etwas" }, { value: 2, label: "Viel" }];
 
 async function load(): Promise<{ day: string; entry: Entry | null }> {
-  const r = await fetch(`${BASE}/checkins?days=2`, { cache: "no-store" });
-  if (!r.ok) throw new Error("Check-in konnte nicht geladen werden.");
-  const data = await r.json() as { today: string; entries: Entry[] };
+  const data = await recentCheckins() as unknown as { today: string; entries: Entry[] };
   const day = new Date(Date.parse(`${data.today}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
   return { day, entry: data.entries.find((e) => e.day === day) ?? null };
 }

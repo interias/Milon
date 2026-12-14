@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api, type CalorieTarget } from "@/lib/api";
 import { Card, CardTitle, More } from "@/components/ui";
 import { de, de0 } from "@/lib/format";
+import { pollVisible } from "@/lib/poll";
 
 const dm = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 
@@ -15,9 +16,7 @@ export function TodayKcal({ first = false }: { first?: boolean }) {
   const [error, setError] = useState(false);
   useEffect(() => {
     const load = () => api.nutritionTarget().then((d) => { setData(d); setError(false); }).catch(() => setError(true));
-    load();
-    const id = setInterval(load, 60_000);
-    return () => clearInterval(id);
+    return pollVisible(load, 60_000);
   }, []);
   if (!data?.available) {
     return <Card className={gap}><CardTitle title="Kalorien heute" />
@@ -62,7 +61,7 @@ export function TodayKcal({ first = false }: { first?: boolean }) {
         <div className={`h-full ${overMaint ? "bg-bad" : over ? "bg-warn" : "bg-accent"}`} style={{ width: pct(d.eaten) }} />
         <div className="absolute inset-y-0 w-0.5 bg-ink" style={{ left: pct(d.target) }} title={`Ziel ${de0(d.target)}`} />
       </div>
-      {x && <p className="mt-1.5 text-xs text-muted">Verbrauch ≈ {de0(x.expected)} · Bilanz{" "}
+      {x && <p className="mt-1.5 text-xs text-muted">Verbrauch ≈ {de0(x.expected)} · Bilanz, falls nichts mehr dazukommt{" "}
         <strong className={x.balance < 0 ? "text-accent" : "text-bad"}>{x.balance < 0 ? "−" : "+"}{de0(Math.abs(x.balance))} kcal</strong>
         {w && w.logged_days > 0 && <> · Woche <strong className={w.over > 0 ? "text-bad" : "text-accent"}>{w.over > 0 ? "+" : "−"}{de0(Math.abs(w.over))}</strong></>}</p>}
 
