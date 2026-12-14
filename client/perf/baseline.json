@@ -122,9 +122,9 @@
       "overflow_x": false,
       "api_requests": 2,
       "api_kb": 11.2,
-      "js_kb": 349.1,
+      "js_kb": 349.2,
       "dom_nodes": 379,
-      "last_api_ms": 97
+      "last_api_ms": 102
     },
     "/training/rad @ desktop": {
       "height": 1896,
@@ -133,7 +133,7 @@
       "api_kb": 11.2,
       "js_kb": 433.3,
       "dom_nodes": 391,
-      "last_api_ms": 102
+      "last_api_ms": 86
     },
     "/training/kraft @ mobile": {
       "height": 2420,
@@ -228,20 +228,20 @@
     "/koerper/fotos @ mobile": {
       "height": 1770,
       "overflow_x": false,
-      "api_requests": 8,
-      "api_kb": 591.1,
-      "js_kb": 294.9,
-      "dom_nodes": 255,
-      "last_api_ms": 145
+      "api_requests": 9,
+      "api_kb": 283.9,
+      "js_kb": 319.1,
+      "dom_nodes": 258,
+      "last_api_ms": 155
     },
     "/koerper/fotos @ desktop": {
       "height": 1723,
       "overflow_x": false,
-      "api_requests": 8,
-      "api_kb": 591.1,
-      "js_kb": 379,
-      "dom_nodes": 267,
-      "last_api_ms": 180
+      "api_requests": 9,
+      "api_kb": 283.9,
+      "js_kb": 403.2,
+      "dom_nodes": 270,
+      "last_api_ms": 166
     },
     "/coach @ mobile": {
       "height": 1540,
