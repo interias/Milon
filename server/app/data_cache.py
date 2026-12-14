@@ -10,6 +10,7 @@ Rückgabe ist immer eine tiefe Kopie, Aufrufer dürfen sie verändern.
 """
 from __future__ import annotations
 
+import asyncio
 import copy
 import functools
 import inspect
@@ -27,6 +28,7 @@ ENABLED = True  # Tests schalten ab (conftest), weil sie Engines je Modul austau
 _store: dict = {}
 _locks: dict = {}
 _guard = threading.Lock()
+_async_tasks: dict = {}
 
 
 def _stat(path) -> tuple:
@@ -83,6 +85,32 @@ def cached(fn):
         return copy.deepcopy(hit[1])
 
     return wrapper
+
+
+async def cached_async(name: tuple, produce, ttl: float = TTL):
+    """Wie `@cached` für asynchrone Erzeuger: Schlüssel `name` + `version()`, höchstens `ttl` Sekunden.
+
+    Gleichzeitige Aufrufe desselben Schlüssels teilen sich eine Berechnung.
+    """
+    if not ENABLED:
+        return await produce()
+    key = (*name, version())
+    hit = _store.get(key)
+    if hit is not None and time.monotonic() - hit[0] < ttl:
+        return copy.deepcopy(hit[1])
+    task = _async_tasks.get(key)
+    if task is None:
+        async def run():
+            value = await produce()
+            stored = (*name, version())  # Stand nach dem Rechnen
+            with _guard:
+                for k in [k for k in _store if k[:len(name)] == name]:
+                    del _store[k]
+                _store[stored] = (time.monotonic(), value)
+            return value
+        task = _async_tasks[key] = asyncio.ensure_future(run())
+        task.add_done_callback(lambda _t: _async_tasks.pop(key, None))
+    return copy.deepcopy(await asyncio.shield(task))
 
 
 def clear() -> None:
