@@ -34,12 +34,14 @@ def earnings(data: dict, start: date) -> list[tuple[date, int, str]]:
     """Gold-Einnahmen ab Starttag: (Tag, Kupfer, Quelle)."""
     out: list[tuple[date, int, str]] = [(start, START_CAPITAL, "Startkapital")]
     runs, workouts = data["runs"], data["workouts"]
+    mods = data.get("mods")
+    gold = (lambda d: mods.gold_factor(d)) if mods is not None else (lambda d: 1.0)  # 4er Jahreszeit-Set
     if not runs.empty:
         for r in runs[runs["day"] >= start].itertuples():
-            out.append((r.day, int(round(r.distance_km * EARN["km"], -2)), "Lauf"))
+            out.append((r.day, int(round(r.distance_km * EARN["km"] * gold(r.day), -2)), "Lauf"))
     if not workouts.empty:
         for w in workouts[workouts["day"] >= start].itertuples():
-            out.append((w.day, EARN["kraft"], "Krafttraining"))
+            out.append((w.day, int(round(EARN["kraft"] * gold(w.day), -2)), "Krafttraining"))
     for wk in data["quest_weeks"]:
         for q in wk["quests"]:
             if q["done"] and date.fromisoformat(q["done_on"]) >= start:

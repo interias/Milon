@@ -105,9 +105,11 @@ function ItemTooltipBody({ item, worn = false }: { item: HeroItem; worn?: boolea
     <p className="text-[15px] font-bold leading-snug" style={{ color: rc(item.rarity) }}>{item.name}</p>
     <p style={{ color: TIP_YELLOW }}>Gegenstandsstufe {item.ilvl}{item.upgrades ? <span style={{ color: "#1eff00" }}> · Aufwertung {item.upgrades}/3</span> : null}</p>
     <p className="flex justify-between gap-6"><span>{item.slot_label}</span><span>{item.rarity_label}</span></p>
+    {item.effect && <p style={{ color: "#1eff00" }}>{item.effect}</p>}
     <p style={{ color: "#1eff00" }}>Verdient: {item.reason}</p>
     {item.lucky && <p style={{ color: "#1eff00" }}>Glücksfund: eine Stufe besser als verdient</p>}
-    {item.set && <p className="mt-1" style={{ color: TIP_YELLOW }}>Garnitur {item.set}</p>}
+    {item.set && <p className="mt-1" style={{ color: TIP_YELLOW }}>Garnitur {item.set}{item.set_worn ? ` (${item.set_worn} angelegt)` : ""}</p>}
+    {item.set_bonus?.map((b) => <p key={b.pieces} className="text-[12px]" style={{ color: b.active ? "#1eff00" : "#9d9d9d" }}>({b.pieces}) Set: {b.text}</p>)}
     <p className="mt-1 italic" style={{ color: TIP_YELLOW }}>„{item.flavor}“</p>
     <p className="mt-1 text-[12px] text-[#9d9d9d]">{item.ride_min ? "Beute nach einer Radfahrt" : SOURCE[item.source]} · {dm(item.date)}{item.run_km ? ` · ${item.run_km.toLocaleString("de-DE")} km` : ""}{item.ride_min ? ` · ${item.ride_min} min` : ""}</p>
     {item.price != null && <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-white">Verkaufspreis: <Money copper={item.price} /></p>}
@@ -564,12 +566,13 @@ export function HeroCharacter({ data, gear, weather }: { data: Hero; gear: Gear;
       </div>
       {data.sets.some((x) => x.owned >= 2 || x.equipped >= 1) && <>
         <div className="wow-rule my-4" />
-        <p className="mb-1.5 font-display text-[11px] uppercase tracking-wider text-muted">Garnituren · ab 2 angelegten Teilen Aura, ab 4 pulsierend</p>
+        <p className="mb-1.5 font-display text-[11px] uppercase tracking-wider text-muted">Garnituren · ab 2 angelegten Teilen Bonus + Aura, ab 4 mehr</p>
         <div className="flex flex-wrap gap-1.5">
           {data.sets.filter((x) => x.owned >= 2 || x.equipped >= 1).map((x) => (
             <span key={x.suffix} className="rounded border px-2 py-1 text-[11px]"
                   style={{ borderColor: x.bonus ? x.color : "#3a2d1a", color: x.bonus ? x.color : "var(--color-muted)" }}>
               {x.name} · {x.equipped}/{x.owned} angelegt{x.bonus ? ` · ${x.bonus}` : ""}
+              {x.bonuses?.filter((b) => b.active).map((b) => <span key={b.pieces} className="block" style={{ color: "#1eff00" }}>({b.pieces}) {b.text}</span>)}
             </span>
           ))}
         </div>
@@ -889,6 +892,7 @@ export function HeroRules({ data }: { data: Hero }) {
         <li>Monatsbosse geben 400 EP, jeder Instanz-Boss 50 EP.</li>
         <li>Tagesaufgaben geben 50 EP, ein abgeschlossenes Saison-Event 300 EP.</li>
         <li>Ausrüstung wirkt erst ab dem Tag, an dem du sie anlegst, und höchstens +10 % auf Trainings-EP (nach der Halbierung). Umziehen ändert nie vergangene EP.</li>
+        <li>Namenszusatz: Zeitfenster (z. B. „des Morgengrauens“) +3 %, Zone (z. B. „der Grundlage“) +5 %; „der Nacht“ wirkt nie. Garnituren geben ab 2 bzw. 4 angelegten Teilen mehr – siehe Tooltip.</li>
       </ul>
       </details>
     </Card>

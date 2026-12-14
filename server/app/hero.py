@@ -468,10 +468,146 @@ EXTRA_KEY = {"auftrag": ("auftraege", "Auftrag"), "boss": ("bosse", "Boss besieg
 GEAR_CAP = 0.10  # alle Ausrüstungs-Boni zusammen höchstens +10 % Trainings-EP je Einheit
 
 
+TIME_AFFIX_PCT = 0.03   # Zeitaffix: Einheit im selben Zeitfenster
+ZONE_AFFIX_PCT = 0.05   # Zonenaffix: Einheit in passender Zone („der Glut“: nur erste harte Einheit der Woche)
+SET_TIME_PCT = 0.05     # 2er Zeit-Set im Zeitfenster
+SET_EASY_PCT = 0.08     # 2er Zonen-Set Z1–2 bei lockeren Einheiten
+SET_HARD_PCT = 0.05     # 2er Zonen-Set Z3–4, nur die ersten 2 harten Einheiten der Woche
+SET_HARD4_PCT = 0.03    # 4er hartes Zonen-Set: auf alle Trainings-EP
+SET_SEASON_PCT = 0.05   # 2er Jahreszeit-Set in seiner Jahreszeit
+SET_OTHER_PCT = (0.03, 0.06)  # sonstige Garnituren (episch, Welten, Bosse): 2er / 4er auf alle Trainings-EP
+SET_DAILY_XP = 25       # 4er Zeit-Set: Tagesaufgabe +25 EP
+SET_GOLD = {"des Frostpfads": 1.5}  # 4er Jahreszeit-Set: Gold aus Läufen/Krafttrainings in der Jahreszeit
+SET_GOLD_DEFAULT = 1.25
+
+
+def _hour(unit) -> int | None:
+    t = getattr(unit, "started_at", None)
+    return None if t is None or pd.isna(t) else int(t.hour)
+
+
+def _time_suffix(hour: int) -> str:
+    return next(s for h, s in _TIME_SUFFIX if hour < h)
+
+
+def _zone_index(suffix: str | None) -> int | None:
+    if suffix in _ZONE_SUFFIX:
+        return _ZONE_SUFFIX.index(suffix)
+    if suffix in _RIDE_ZONE_SUFFIX:
+        return _RIDE_ZONE_SUFFIX.index(suffix)
+    return None
+
+
+def set_kind(suffix: str | None) -> str | None:
+    """Art einer Garnitur: zeit | nacht | zone | saison | sonst (None = kein Set)."""
+    if not suffix:
+        return None
+    if suffix == "der Nacht":
+        return "nacht"
+    if any(suffix == s for _, s in _TIME_SUFFIX):
+        return "zeit"
+    if _zone_index(suffix) is not None:
+        return "zone"
+    if suffix in _SEASON_SUFFIX.values():
+        return "saison"
+    return "sonst"
+
+
+def _season_of(suffix: str) -> str:
+    return next(k for k, v in _SEASON_SUFFIX.items() if v == suffix)
+
+
+def _set_counts(items: dict[str, dict]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for it in items.values():
+        if it.get("set"):
+            counts[it["set"]] = counts.get(it["set"], 0) + 1
+    return counts
+
+
 def gear_effects(items: dict[str, dict], d: date, kind: str, unit, ctx: dict) -> list[tuple[str, float]]:
     """Wirkungen der am Tag d angelegten Gegenstände auf eine Einheit (kind lauf|rad|kraft):
-    [(Beschreibung, Anteil)]. ctx: week_index (Ausdauer-Einheit der Woche), hard_index (harte Einheit der Woche)."""
-    return []
+    [(Beschreibung, Anteil)]. ctx: week_index, hard_index (Nr. der harten Einheit Z3–4 der Woche, sonst None),
+    focus (Fokus-Bonus greift). Hängt nur an Namenszusatz/Set, nie an der Gegenstandsstufe."""
+    out: list[tuple[str, float]] = []
+    hour = _hour(unit)
+    window = _time_suffix(hour) if hour is not None else None
+    raw = getattr(unit, "zone", None) if kind != "kraft" else None
+    zone = min(3, int(raw)) if raw is not None and pd.notna(raw) else None
+    hard_index = ctx.get("hard_index")
+    for it in items.values():
+        suffix = it.get("set")
+        if set_kind(suffix) == "zeit" and suffix == window:
+            out.append((f"{it['name']}: Zeitfenster", TIME_AFFIX_PCT))
+        zi = _zone_index(suffix)
+        if zi is not None and zone == zi and (zi < 3 or hard_index == 1):
+            out.append((f"{it['name']}: Zone", ZONE_AFFIX_PCT))
+    for suffix, n in _set_counts(items).items():
+        if n < 2:
+            continue
+        k = set_kind(suffix)
+        if k == "zeit" and suffix == window:
+            out.append((f"Garnitur {suffix} (2)", SET_TIME_PCT))
+        elif k == "zone":
+            zi = _zone_index(suffix)
+            if zi <= 1 and zone is not None and zone <= 1:
+                out.append((f"Garnitur {suffix} (2)", SET_EASY_PCT))
+                if n >= 4 and ctx.get("focus"):
+                    out.append((f"Garnitur {suffix} (4): Fokus doppelt", FOCUS_PCT))
+            elif zi >= 2:
+                if zone is not None and zone >= 2 and hard_index is not None and hard_index <= 2:
+                    out.append((f"Garnitur {suffix} (2)", SET_HARD_PCT))
+                if n >= 4:
+                    out.append((f"Garnitur {suffix} (4)", SET_HARD4_PCT))
+        elif k == "saison" and _season(d.month) == _season_of(suffix):
+            out.append((f"Garnitur {suffix} (2)", SET_SEASON_PCT))
+        elif k == "sonst":
+            out.append((f"Garnitur {suffix} ({4 if n >= 4 else 2})", SET_OTHER_PCT[1 if n >= 4 else 0]))
+    return out
+
+
+def affix_text(item: dict) -> str | None:
+    """Wirkung des Namenszusatzes eines einzelnen Gegenstands (Tooltip, grün)."""
+    suffix = item.get("set")
+    k = set_kind(suffix)
+    if k == "nacht":
+        return "Angelegt: keine Wirkung – nachts wird geschlafen."
+    if k == "zeit":
+        start = ([0] + [h for h, _ in _TIME_SUFFIX])[[s for _, s in _TIME_SUFFIX].index(suffix)]
+        end = next(h for h, s in _TIME_SUFFIX if s == suffix)
+        return f"Angelegt: +{TIME_AFFIX_PCT:.0%} EP für Einheiten zwischen {start} und {end} Uhr."
+    zi = _zone_index(suffix)
+    if zi is not None:
+        if zi == 3:
+            return f"Angelegt: +{ZONE_AFFIX_PCT:.0%} EP auf die erste Einheit in Zone 4 je Woche."
+        return f"Angelegt: +{ZONE_AFFIX_PCT:.0%} EP für Läufe und Fahrten in Zone {zi + 1}."
+    return None
+
+
+def set_bonus_text(suffix: str | None) -> list[dict]:
+    """Set-Boni einer Garnitur: [{pieces, text}] (2 und 4 Teile)."""
+    k = set_kind(suffix)
+    if k is None:
+        return []
+    if k == "nacht":
+        return [{"pieces": 2, "text": "Keine Wirkung – die Nacht gehört dem Schlaf."}]
+    if k == "zeit":
+        return [{"pieces": 2, "text": f"+{SET_TIME_PCT:.0%} EP für Einheiten im selben Zeitfenster."},
+                {"pieces": 4, "text": f"Erledigte Tagesaufgabe +{SET_DAILY_XP} EP."}]
+    if k == "zone":
+        zi = _zone_index(suffix)
+        if zi <= 1:
+            return [{"pieces": 2, "text": f"+{SET_EASY_PCT:.0%} EP für lockere Einheiten (Zone 1–2)."},
+                    {"pieces": 4, "text": "Fokus-Bonus doppelt."}]
+        return [{"pieces": 2, "text": f"+{SET_HARD_PCT:.0%} EP für die ersten 2 harten Einheiten (Zone 3–4) je Woche."},
+                {"pieces": 4, "text": f"+{SET_HARD4_PCT:.0%} EP auf alle Trainings-EP."}]
+    if k == "saison":
+        season = _season_of(suffix)
+        gold = SET_GOLD.get(suffix, SET_GOLD_DEFAULT)
+        return [{"pieces": 2, "text": f"+{SET_SEASON_PCT:.0%} EP im {season}."},
+                {"pieces": 4, "text": f"Gold aus Läufen und Krafttrainings im {season} ×{gold:g}".replace(".", ",") + "."}]
+    return [{"pieces": 2, "text": f"+{SET_OTHER_PCT[0]:.0%} EP auf alle Trainings-EP."},
+            {"pieces": 4, "text": f"+{SET_OTHER_PCT[1]:.0%} EP auf alle Trainings-EP (statt 3 %)."}]
 
 
 class Mods:
@@ -501,6 +637,19 @@ class Mods:
                     worn.pop(h["slot"], None)
             self._gear_cache[d] = worn
         return self._gear_cache[d]
+
+    def daily_bonus(self, d: date) -> float:
+        """4er Zeit-Set: erledigte Tagesaufgabe +SET_DAILY_XP EP (kein Trainings-EP, außerhalb des Deckels)."""
+        return float(SET_DAILY_XP) if any(n >= 4 and set_kind(s) == "zeit"
+                                          for s, n in _set_counts(self.gear(d)).items()) else 0.0
+
+    def gold_factor(self, d: date) -> float:
+        """4er Jahreszeit-Set: Gold aus Läufen/Krafttrainings in seiner Jahreszeit (größter Faktor zählt)."""
+        f = 1.0
+        for s, n in _set_counts(self.gear(d)).items():
+            if n >= 4 and set_kind(s) == "saison" and _season(d.month) == _season_of(s):
+                f = max(f, SET_GOLD.get(s, SET_GOLD_DEFAULT))
+        return f
 
     def gear_pct(self, d: date, kind: str, unit, ctx: dict | None = None) -> float:
         """Summe der Ausrüstungs-Boni für eine Einheit, gedeckelt auf GEAR_CAP."""
@@ -612,13 +761,13 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
                 week_hard[wk] = week_hard.get(wk, 0) + 1
             # Fahrt = Lauf-Formel: 2 EP/min × Zonenfaktor (Zone aus Leistung, sonst Puls)
             xp = run_xp(r) * (1.0 if week_runs[wk] <= RUNS_FULL_XP else 0.5)
-            # Ausrüstung wirkt nach der Halbierung, gedeckelt
-            gear = xp * mods.gear_pct(d, kind, r, {"week_index": week_runs[wk],
-                                                   "hard_index": week_hard.get(wk, 0) if hard else None})
             bonus = min(pool, xp)
             pool -= bonus
             tal = xp * mods.run_talent(d, r, lifted) if kind == "lauf" else 0.0  # Talente nennen ausdrücklich Läufe
             buff, focus = xp * buff_pct, xp * mods.focus(d, r, week_runs[wk])
+            # Ausrüstung wirkt nach der Halbierung, gedeckelt
+            gear = xp * mods.gear_pct(d, kind, r, {"week_index": week_runs[wk], "focus": focus > 0,
+                                                   "hard_index": week_hard.get(wk, 0) if hard else None})
             trained = True
             label = f"Lauf {r.distance_km:.1f} km" if kind == "lauf" else f"Radfahrt {r.dur_min:.0f} min"
             entries.append({"date": d, "kind": kind, "xp": xp + buff + focus + tal + gear, "bonus": bonus, "ref": r.key,
@@ -1224,7 +1373,8 @@ def _inventory(drops_: list[dict], claims: dict[str, HeroClaim]) -> list[dict]:
         if m and (m.disenchanted or m.sold):
             continue
         ups = m.upgrades if m else 0
-        out.append({**it, "set": _set_suffix(it), "upgrades": ups, "ilvl": it["ilvl"] + UPGRADE_ILVL * ups,
+        suffix = _set_suffix(it)
+        out.append({**it, "set": suffix, "effect": affix_text({"set": suffix}), "set_bonus": set_bonus_text(suffix), "upgrades": ups, "ilvl": it["ilvl"] + UPGRADE_ILVL * ups,
                     "upgrade_cost": upgrade_cost(ups) if ups < MAX_UPGRADES else None, "dust": DUST[it["rarity"]],
                     "price": hero_economy.sell_price({**it, "ilvl": it["ilvl"] + UPGRADE_ILVL * ups})})
     return sorted(out, key=lambda it: (it["date"], it["ilvl"]), reverse=True)
@@ -1870,7 +2020,7 @@ def _load(today: date) -> dict:
     base["other"], base["checkins"] = other, _safe(_checkin_days, {})
     daily = _safe(lambda: hero_events.dailies(start, today, base), None)
     if daily:
-        extra += [(d, xp, title, "taeglich") for d, xp, title in daily["xp"]]
+        extra += [(d, xp + mods.daily_bonus(d), title, "taeglich") for d, xp, title in daily["xp"]]
     events = []
     m = start.replace(day=1)
     while m <= today:
@@ -1997,6 +2147,9 @@ def overview(today: date | None = None) -> dict:
     loose = sorted((it for it in inventory if not it["equipped"]), key=lambda it: (it["date"], it["id"]))
     mail_ids = {it["id"] for it in loose[cap:]}
     inventory = [{**it, "mail": it["id"] in mail_ids} for it in inventory]
+    worn_sets = _set_counts({it["slot"]: it for it in inventory if it["equipped"]})
+    inventory = [{**it, "set_bonus": [{**b, "active": worn_sets.get(it["set"], 0) >= b["pieces"]} for b in it["set_bonus"]],
+                  "set_worn": worn_sets.get(it["set"], 0)} for it in inventory]
     equipment = {it["slot"]: it for it in inventory if it["equipped"]}
     _safe(lambda: _seed_gear_history(equipment, today), False)
     stats = _hero_stats(data, inventory, lv["level"], book["totals"])
@@ -2089,7 +2242,9 @@ def overview(today: date | None = None) -> dict:
         "gold": gold_view(data, today),
         "bags": {"capacity": cap, "backpack": hero_economy.BACKPACK, "max_bags": hero_economy.MAX_BAGS,
                  "used": used_bags, "spare": [b for b in bags if b not in used_bags]},
-        "sets": hero_social.sets(inventory),
+        "sets": [{**st, "bonuses": [{**b, "active": st["equipped"] >= b["pieces"]} for b in set_bonus_text(st["suffix"])]}
+                 for st in hero_social.sets(inventory)],
+        "gear_cap": GEAR_CAP,
         "titles": title_list,
         "reputation": hero_social.reputation(stats),
         "ilvl_avg": round(sum(it["ilvl"] for it in equipment.values()) / len(equipment)) if equipment else None,
