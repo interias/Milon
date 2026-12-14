@@ -28,12 +28,12 @@ export function HeroWidget() {
   ].join("\n");
   return (
     <Link href="/heldenreise" aria-label={`Zur Heldenreise. ${details.replace(/\n/g, ". ")}`} title={details}
-          className="flex min-w-0 items-center gap-2.5 rounded-card border px-3 py-2 transition hover:brightness-110"
+          className="flex min-w-0 items-center gap-2.5 rounded-card border px-3 py-1.5 transition hover:brightness-110"
           style={{ borderColor: "#5a4424", background: "linear-gradient(90deg, #1d170f, #0d0a07)", color: "#efe3c8" }}>
       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-xs font-extrabold"
             style={{ color: "#ffd100", background: "#0b0907", boxShadow: `0 0 0 1.5px ${h.class_color}, 0 0 8px ${h.class_color}66` }}>{h.level}</span>
       <span className="min-w-0 shrink truncate text-sm font-bold" style={{ color: h.class_color }}>{h.class_label}</span>
-      <span aria-hidden className="hidden h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-black/60 min-[400px]:block" style={{ boxShadow: "0 0 0 1px #5b4526" }}>
+      <span aria-hidden className="block h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-black/60 sm:w-20" style={{ boxShadow: "0 0 0 1px #5b4526" }}>
         <span className="block h-full" style={{ width: `${h.progress * 100}%`, background: "linear-gradient(180deg, #b36cf0, #8f3fd6)" }} />
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
