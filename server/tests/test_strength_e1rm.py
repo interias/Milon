@@ -120,3 +120,37 @@ def test_incline_press_counts_as_chest_but_incline_curl_stays_biceps():
     assert st._muscle_group("Chest Press (Machine)") == "Brust"
     assert st._muscle_group("Incline Curl sitzend (Kurzhantel)") == "Bizeps"
     assert st._muscle_group("Leg Press (Machine)") == "Beine"
+
+
+def test_druecken_and_reverse_fly_land_in_their_real_group():
+    """Teilstring-Fehler: „d-rücken“ enthielt „rücken“, „Reverse Fliegende“ passte zuerst auf Brust."""
+    assert st._muscle_group("Stirndrücken (Langhantel)") == "Trizeps"
+    assert st._muscle_group("Trizepsdrücken (Maschine)") == "Trizeps"
+    assert st._muscle_group("Reverse Fliegende (Maschine)") == "Schultern"
+    assert st._muscle_group("Rear Delt Reverse Fly (Machine)") == "Schultern"
+    assert st._muscle_group("Bankdrücken (Langhantel)") == "Brust"
+    assert st._muscle_group("Rückenstrecken (Maschine)") == "Rücken"
+    assert st._muscle_group("Fliegende (Maschine)") == "Brust"
+
+
+def test_index_joins_renamed_exercise_by_hevy_template(monkeypatch):
+    """Dieselbe Hevy-Vorlage unter deutschem und englischem Namen ist EINE Übung: der Monatsvergleich
+    darf sie beim Namenswechsel nicht verlieren."""
+    rows = []
+    for ex, tid in (("A1", "ta"), ("B1", "tb"), ("C1", "tc")):
+        for m, w in ((1, 100), (2, 100), (3, 100)):
+            rows += [(ex, tid, w, 10, None, f"2026-0{m}-10"), (ex, tid, w, 10, None, f"2026-0{m}-17")]
+    # D: gleiche Vorlage, Name wechselt im März; Kraft steigt dabei um 10 %
+    for m, (name, w) in ((1, ("D alt", 100)), (2, ("D alt", 100)), (3, ("D neu", 110))):
+        rows += [(name, "td", w, 10, None, f"2026-0{m}-10"), (name, "td", w, 10, None, f"2026-0{m}-17")]
+    df = pd.DataFrame(rows, columns=["exercise", "exercise_template_id", "weight_kg", "reps", "rpe", "started_at"])
+    df["started_at"] = pd.to_datetime(df["started_at"])
+    st.add_e1rm(df)
+    df["day"] = df["started_at"].dt.floor("D")
+    df["week"] = df["started_at"].dt.to_period("W-SUN").apply(lambda p: p.start_time.date())
+    monkeypatch.setattr(st, "_sets", lambda: df)
+    monkeypatch.setattr(st, "_muscle_group", lambda e: e[0])
+    res = getattr(st.strength_index, "__wrapped__", st.strength_index)("all")
+    link = res["derivation"]["last_link"]
+    assert {r["exercise"] for r in link["rows"]} == {"A1", "B1", "C1", "D neu"}  # neuester Name
+    assert link["factor_pct"] == pytest.approx((1.10 ** 0.25 - 1) * 100, abs=0.05)

@@ -45,7 +45,7 @@ def _read(sql: str, **kw) -> pd.DataFrame:
 
 def _sets() -> pd.DataFrame:
     df = _read(
-        "SELECT ws.exercise, ws.weight_kg, ws.reps, ws.rpe, w.started_at "
+        "SELECT ws.exercise, ws.exercise_template_id, ws.weight_kg, ws.reps, ws.rpe, w.started_at "
         "FROM workout_sets ws JOIN workouts w ON w.id = ws.workout_id "
         "WHERE ws.set_type = 'normal' AND ws.weight_kg IS NOT NULL AND ws.weight_kg > 0 "
         "AND ws.reps IS NOT NULL AND ws.reps > 0",
@@ -161,6 +161,11 @@ def strength_index(period: str = "3m") -> dict:
     if df.empty:
         return {}
     df = df.copy()
+    if "exercise_template_id" in df:
+        # Eine Hevy-Vorlage = eine Übung, auch wenn sie mal deutsch, mal englisch heißt (neuester Name zählt)
+        tid = df["exercise_template_id"]
+        latest = df[tid.notna()].sort_values("started_at").groupby("exercise_template_id")["exercise"].last()
+        df["exercise"] = tid.map(latest).fillna(df["exercise"])
     df["month"] = df["started_at"].dt.to_period("M")
     df["mg"] = df["exercise"].map(_muscle_group)
 
@@ -592,9 +597,16 @@ _GROUPS = [
 ]
 
 
+# Vor _GROUPS geprüft: sonst passt „d-rücken“ auf Rücken und „Reverse Fliegende“ auf Brust
+_GROUPS_FIRST = [
+    ("Trizeps", ["stirndrücken", "trizepsdrücken"]),
+    ("Schultern", ["reverse fly", "reverse fliegende", "fliegende reverse", "reverse pec", "rear delt"]),
+]
+
+
 def _muscle_group(name: str) -> str:
     n = (name or "").lower()
-    for group, kws in _GROUPS:
+    for group, kws in _GROUPS_FIRST + _GROUPS:
         if any(k in n for k in kws):
             return group
     return "Sonstige"
