@@ -2262,7 +2262,8 @@ def trainer(data: dict, overview_parts: dict, today: date, pool: float, cap: flo
            "long_run_yesterday": long_y, "tired": data["sleep"].get(today, 999) < 360, "weak_boss": weak,
            "vault_runs_missing": missing if missing is not None and missing <= 2 else None, "open_quest": open_q,
            "rested_full": pool >= cap, "event_left": (ev["goal"] - ev["tokens"]) if ev and not ev["done"] else None,
-           "event_name": ev["name"] if ev else None, "event_token": ev["token"] if ev else None}
+           "event_name": ev["name"] if ev else None, "event_token": ev["token"] if ev else None,
+           "class_divergence": overview_parts.get("class_divergence")}
     return {"name": hero_events.TRAINER, "role": hero_events.TRAINER_ROLE, "quote": hero_events.trainer_quote(ctx, today)}
 
 
@@ -2398,9 +2399,9 @@ def class_choice(data: dict, cls: dict, gold: dict, today: date) -> dict:
                       "resonance": hero_classes.RESONANCE}}
 
 
-def class_fit(data: dict, today: date, days: int = 28) -> dict | None:
-    """Passung: Anteil der Trainings-EP der letzten 28 Tage, auf die der Bonus der gewählten Klasse greift."""
-    chosen = hero_classes.active(data["class_hist"], today)
+def class_fit(data: dict, today: date, days: int = 28, chosen: str | None = None) -> dict | None:
+    """Passung: Anteil der Trainings-EP der letzten `days` Tage bis today, auf die der Bonus der Klasse greift."""
+    chosen = chosen or hero_classes.active(data["class_hist"], today)
     if not chosen:
         return None
     since = today - timedelta(days=days - 1)
@@ -2412,13 +2413,36 @@ def class_fit(data: dict, today: date, days: int = 28) -> dict | None:
     for kind, df in (("lauf", data["runs"]), ("rad", data["indoor"]), ("kraft", data["workouts"])):
         if df.empty:
             continue
-        for u in df[df["day"] >= since].itertuples():
+        for u in df[(df["day"] >= since) & (df["day"] <= today)].itertuples():
             xp = run_xp(u) if kind != "kraft" else min(WORKOUT_XP_CAP, u.sets * SET_XP)
             total += xp
             pct = hero_classes.bonus_pct(chosen, kind, u, week_kinds.get(_monday(u.day), {}))
             full = hero_classes.HYBRID_BONUS if chosen in ("druide", "paladin", "schamane") else hero_classes.BONUS
             fit += xp * min(1.0, pct / full)
     return {"days": days, "share": round(fit / total, 3) if total else None}
+
+
+FIT_HINT = 0.40   # Passung unter 40 % …
+FIT_WEEKS = 3     # … drei abgeschlossene Wochen in Folge → Hinweis von Meister Gorm (kein Malus)
+
+
+def class_divergence(data: dict, affinity: str, today: date) -> dict | None:
+    """Weicht das Training seit 3 vollen Wochen von der gewählten Klasse ab? Nur Hinweis, nie Malus."""
+    last_sunday = _monday(today) - timedelta(days=1)
+    chosen = hero_classes.active(data["class_hist"], last_sunday)
+    if not chosen:
+        return None
+    shares = []
+    for i in range(FIT_WEEKS):
+        end = last_sunday - timedelta(days=7 * i)
+        if hero_classes.active(data["class_hist"], end - timedelta(days=6)) != chosen:
+            return None  # Klasse lief noch keine 3 vollen Wochen
+        fit = class_fit(data, end, 7, chosen)
+        if not fit or fit["share"] is None or fit["share"] >= FIT_HINT:
+            return None
+        shares.append(fit["share"])
+    return {"chosen": chosen, "chosen_label": CLASSES[chosen]["label"], "affinity": affinity,
+            "affinity_label": CLASSES[affinity]["label"], "share": round(sum(shares) / len(shares), 3)}
 
 
 def choose_class(value: str | None, today: date | None = None) -> dict:
@@ -2775,7 +2799,9 @@ def overview(today: date | None = None) -> dict:
 
 def _with_trainer(result: dict, data: dict, today: date) -> dict:
     parts = {"bosses": result["bosses"], "vault": result["vault"], "quests": result["quests"], "event": result["event"],
-             "class_label": result["hero"]["class_label"]}
+             "class_label": result["hero"]["class_label"],
+             "class_divergence": _safe(lambda: class_divergence(data, result["hero"].get("affinity") or result["hero"]["class"], today), None)}
+    result["hero"]["class_divergence"] = parts["class_divergence"]
     result["trainer"] = _safe(lambda: trainer(data, parts, today, data["book"]["pool"], data["mods"].rest_cap(today)),
                               {"name": hero_events.TRAINER, "role": hero_events.TRAINER_ROLE, "quote": hero_events.FALLBACK[0]})
     return result
@@ -2786,7 +2812,12 @@ def coach_summary(today: date | None = None) -> dict:
     o = overview(today)
     h, cur = o["hero"], o["vault"]["current"]
     open_slots = [s["threshold"] for s in cur["slots"] if not s["unlocked"]]
-    return {"klasse": h["class_label"], "spezialisierung": h["spec_label"], "level": h["level"],
+    choice = h.get("class_choice") or {}
+    mastery = (h.get("mastery") or {}).get("current")
+    return {"klasse": h["class_label"], "klasse_gewaehlt": bool(h.get("class_chosen")),
+            "neigung": h.get("affinity_label"), "passung_28t": (choice.get("fit") or {}).get("share"),
+            "meisterschaft_rang": mastery["rank"] if mastery else None,
+            "spezialisierung": h["spec_label"], "level": h["level"],
             "titel": h["title"], "xp_bis_level": h["next"] - h["xp"], "ruhebonus": h["rested"],
             "truhe_laeufe_diese_woche": cur["runs"],
             "truhe_naechster_slot_bei": open_slots[0] if open_slots else None,
