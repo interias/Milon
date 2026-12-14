@@ -27,7 +27,7 @@ import pandas as pd
 from typing import Optional
 from sqlmodel import Field, Session, SQLModel, select
 
-from . import hero_bosses, hero_climb, hero_dragon, hero_dreams, hero_economy, hero_events, hero_events_live, hero_extras, hero_keystone, hero_quests, hero_social, hero_world
+from . import hero_bosses, hero_climb, hero_festivals, hero_dragon, hero_dreams, hero_economy, hero_events, hero_events_live, hero_extras, hero_keystone, hero_quests, hero_social, hero_world
 from .checkins import local_today
 from .data_cache import cached
 from .db import engine
@@ -72,6 +72,17 @@ class HeroEquipHistory(SQLModel, table=True):
     slot: str
     item_id: Optional[str] = None
     item_json: Optional[str] = None
+
+
+class HeroOutfit(SQLModel, table=True):
+    """Gespeichertes Ausrüstungs-Set: Platz → Gegenstand; season = Fest-/Jahreszeit-Schlüssel für den Vorschlag."""
+    __tablename__ = "hero_outfits"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    name: str
+    slots_json: str
+    season: Optional[str] = None
+    created_at: datetime
 
 
 class HeroItemMod(SQLModel, table=True):
@@ -1738,6 +1749,123 @@ def equip_best(today: date | None = None) -> dict[str, str]:
     return {slot: it["id"] for slot, it in best.items()}
 
 
+# --- Ausrüstungs-Sets (Outfits) --------------------------------------------------------
+OUTFIT_MAX = 12
+
+
+def _outfit_view(o: HeroOutfit) -> dict:
+    return {"id": o.id, "name": o.name, "slots": json.loads(o.slots_json), "season": o.season,
+            "season_label": hero_festivals.OUTFIT_SEASONS.get(o.season or "")}
+
+
+def outfits() -> list[dict]:
+    with Session(engine) as session:
+        return [_outfit_view(o) for o in session.exec(select(HeroOutfit).order_by(HeroOutfit.id)).all()]
+
+
+def _check_outfit(name: str, season: str | None) -> str:
+    name = name.strip()
+    if not 1 <= len(name) <= 40:
+        raise ValueError("Name: 1–40 Zeichen.")
+    if season is not None and season not in hero_festivals.OUTFIT_SEASONS:
+        raise ValueError("Unbekannte Saison.")
+    return name
+
+
+def save_outfit(name: str, season: str | None = None) -> dict:
+    """Speichert die aktuelle Ausrüstung als Set. ValueError = ungültig/leer/zu viele."""
+    name = _check_outfit(name, season)
+    slots = _equipment()
+    if not slots:
+        raise ValueError("Es ist nichts angelegt.")
+    with Session(engine) as session:
+        if len(session.exec(select(HeroOutfit)).all()) >= OUTFIT_MAX:
+            raise ValueError(f"Höchstens {OUTFIT_MAX} Ausrüstungs-Sets.")
+        o = HeroOutfit(name=name, slots_json=json.dumps(slots), season=season, created_at=datetime.now())
+        session.add(o)
+        session.commit()
+        session.refresh(o)
+        return _outfit_view(o)
+
+
+def update_outfit(outfit_id: int, name: str | None = None, season: str | None = None, *,
+                  set_season: bool = False, resave: bool = False) -> dict:
+    """Umbenennen, Saison setzen (set_season, None = keine) oder mit der aktuellen Ausrüstung überschreiben."""
+    with Session(engine) as session:
+        o = session.get(HeroOutfit, outfit_id)
+        if o is None:
+            raise KeyError(outfit_id)
+        o.name = _check_outfit(name if name is not None else o.name, season if set_season else o.season)
+        if set_season:
+            o.season = season
+        if resave:
+            slots = _equipment()
+            if not slots:
+                raise ValueError("Es ist nichts angelegt.")
+            o.slots_json = json.dumps(slots)
+        session.add(o)
+        session.commit()
+        session.refresh(o)
+        return _outfit_view(o)
+
+
+def delete_outfit(outfit_id: int) -> None:
+    with Session(engine) as session:
+        o = session.get(HeroOutfit, outfit_id)
+        if o is None:
+            raise KeyError(outfit_id)
+        session.delete(o)
+        session.commit()
+
+
+def wear_outfit(outfit_id: int, today: date | None = None) -> dict:
+    """Legt alle Plätze des Sets an; nicht mehr vorhandene Teile (verkauft, entzaubert) werden übersprungen
+    und gemeldet. Plätze, die das Set nicht belegt, bleiben wie sie sind."""
+    with Session(engine) as session:
+        o = session.get(HeroOutfit, outfit_id)
+        if o is None:
+            raise KeyError(outfit_id)
+        wanted = json.loads(o.slots_json)
+    items = {it["id"]: it for it in _inventory(_load(today or local_today())["drops"], _claims())}
+    equipped, missing = {}, []
+    with Session(engine) as session:
+        for slot, item_id in wanted.items():
+            it = items.get(item_id)
+            if it is None or it["slot"] != slot:
+                missing.append(slot)
+                continue
+            _set_slot(session, slot, item_id, it)
+            equipped[slot] = item_id
+        session.commit()
+    return {"equipped": equipped, "missing": missing}
+
+
+def outfit_suggestion(today: date, outfits_: list[dict], inventory: list[dict]) -> dict | None:
+    """Läuft ein Fest bzw. eine Jahreszeit und passt ein Set (Saison-Schlüssel) oder liegen ≥ 2 passende
+    Saison-Teile bereit (nicht schon alle angelegt)? → Vorschlag; `window` = Schlüssel zum Wegklicken."""
+    worn = {it["id"] for it in inventory if it.get("equipped")}
+    for when in (hero_festivals.active(today), hero_festivals.season(today)):
+        if not when:
+            continue
+        key = when["key"]
+        match = next((o for o in outfits_ if o["season"] == key), None)
+        if match and not set(match["slots"].values()) <= worn:
+            return {"key": key, "name": when["name"], "window": f"{key}:{when['year']}", "outfit_id": match["id"],
+                    "outfit_name": match["name"], "items": []}
+        if key in hero_festivals.SEASONS:
+            pieces = [it for it in inventory if it.get("set") == _SEASON_SUFFIX[hero_festivals.SEASONS[key]]]
+        else:
+            pieces = [it for it in inventory if it.get("festival") == key]
+        if match is None and len(pieces) >= 2 and not all(it["id"] in worn for it in pieces):
+            best: dict[str, dict] = {}
+            for it in pieces:
+                if it["slot"] not in best or it["ilvl"] > best[it["slot"]]["ilvl"]:
+                    best[it["slot"]] = it
+            return {"key": key, "name": when["name"], "window": f"{key}:{when['year']}", "outfit_id": None,
+                    "outfit_name": None, "items": [it["id"] for it in best.values()]}
+    return None
+
+
 # --- Aufträge & Talente --------------------------------------------------------------
 def quest_loot(weeks: list[dict], entries: list[dict]) -> list[dict]:
     out = []
@@ -2245,6 +2373,9 @@ def overview(today: date | None = None) -> dict:
         "sets": [{**st, "bonuses": [{**b, "active": st["equipped"] >= b["pieces"]} for b in set_bonus_text(st["suffix"])]}
                  for st in hero_social.sets(inventory)],
         "gear_cap": GEAR_CAP,
+        "outfits": (outfit_list := _safe(outfits, [])),
+        "outfit_seasons": hero_festivals.OUTFIT_SEASONS,
+        "outfit_suggestion": _safe(lambda: outfit_suggestion(today, outfit_list, inventory), None),
         "titles": title_list,
         "reputation": hero_social.reputation(stats),
         "ilvl_avg": round(sum(it["ilvl"] for it in equipment.values()) / len(equipment)) if equipment else None,

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Cinzel } from "next/font/google";
 import { api, type Achievements, type Hero, type HeroItem, type Weather } from "@/lib/api";
 import { play } from "@/lib/hero-sound";
-import { applyEquip, applyEquipBest, applyUnequip } from "@/lib/hero-gear";
+import { applyEquip, applyEquipBest, applyItems, applyOutfit, applyUnequip } from "@/lib/hero-gear";
+import { HeroOutfits, OutfitSuggestion, type OutfitActions } from "@/components/HeroOutfits";
 import { WelcomeBack, useLastVisit } from "@/components/HeroLife";
 import { HeroEvent, HeroTrainer } from "@/components/HeroEvents";
 import { HeroDuel, HeroMounts, HeroMythic, HeroSagaCard } from "@/components/HeroDuels";
@@ -89,6 +90,14 @@ export default function Heldenreise() {
     markSeen,
   }), [hero, load, changeGear, dragging, seen, markSeen]);
 
+  const outfitAct = useMemo<OutfitActions>(() => ({
+    wear: (o) => { void changeGear((h) => applyOutfit(h, o.slots), () => api.heroOutfitWear(o.id)); },
+    wearItems: (ids) => { void changeGear((h) => applyItems(h, ids), () => ids.reduce<Promise<unknown>>((p, id) => p.then(() => api.heroEquip(id)), Promise.resolve())); },
+    save: async (name, season) => { await api.heroOutfitSave(name, season); await load(); },
+    update: async (id, body) => { await api.heroOutfitUpdate(id, body); await load(); },
+    remove: async (id) => { await api.heroOutfitDelete(id); await load(); },
+  }), [changeGear, load]);
+
   // Tabs: aktiver Tab steht im Hash (#erfolge usw.), damit Links direkt hinführen.
   const [tab, setTab] = useState<TabKey>("charakter");
   useEffect(() => {
@@ -145,6 +154,7 @@ export default function Heldenreise() {
           <LevelUpBanner level={hero.hero.level} title={hero.hero.title} />
           {reveal && <LootReveal item={reveal} onClose={() => setReveal(null)} />}
           <HeroLogTicker data={hero} onOpen={() => choose("log")} />
+          <OutfitSuggestion data={hero} act={outfitAct} />
           {gearError && <p role="alert" className="rounded-card border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">{gearError}</p>}
           <div>
             <div className="min-w-0">
@@ -163,6 +173,7 @@ export default function Heldenreise() {
               </div>
               <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} key={tab} className="@container ach-fade space-y-4">
                 {tab === "charakter" && <>
+                  <HeroOutfits data={hero} act={outfitAct} />
                   <HeroCharacter data={hero} gear={gear} weather={weather} />
                   <HeroBags items={hero.inventory} gear={gear} data={hero} />
                 </>}

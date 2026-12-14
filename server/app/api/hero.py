@@ -34,6 +34,18 @@ class TitleInput(BaseModel):
     key: str | None = Field(default=None, max_length=40)
 
 
+class OutfitInput(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    season: str | None = Field(default=None, max_length=20)
+
+
+class OutfitUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+    season: str | None = Field(default=None, max_length=20)
+    set_season: bool = False  # True = season übernehmen (auch None = keine)
+    resave: bool = False      # True = mit der aktuellen Ausrüstung überschreiben
+
+
 class UnequipInput(BaseModel):
     slot: str = Field(min_length=2, max_length=20)
 
@@ -228,6 +240,42 @@ def unequip_slot(body: UnequipInput) -> dict:
 @router.post("/equip-best")
 def equip_best() -> dict:
     return {"equipped": hero.equip_best()}
+
+
+@router.post("/outfit")
+def save_outfit(body: OutfitInput) -> dict:
+    try:
+        return {"outfit": hero.save_outfit(body.name, body.season)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.put("/outfit/{outfit_id}")
+def update_outfit(outfit_id: int, body: OutfitUpdate) -> dict:
+    try:
+        return {"outfit": hero.update_outfit(outfit_id, body.name, body.season, set_season=body.set_season,
+                                             resave=body.resave)}
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Unbekanntes Ausrüstungs-Set.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.delete("/outfit/{outfit_id}")
+def delete_outfit(outfit_id: int) -> dict:
+    try:
+        hero.delete_outfit(outfit_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Unbekanntes Ausrüstungs-Set.") from exc
+    return {"deleted": outfit_id}
+
+
+@router.post("/outfit/{outfit_id}/wear")
+def wear_outfit(outfit_id: int) -> dict:
+    try:
+        return hero.wear_outfit(outfit_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Unbekanntes Ausrüstungs-Set.") from exc
 
 
 @router.post("/spec")

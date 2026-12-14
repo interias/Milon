@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { applyEquip, applyUnequip, applyEquipBest } = require('../lib/hero-gear.ts');
+const { applyEquip, applyUnequip, applyEquipBest, applyOutfit } = require('../lib/hero-gear.ts');
 
 const item = (id, slot, ilvl, set) => ({ id, slot, ilvl, set, name: id, rarity: 'blau' });
 const hero = () => ({
@@ -38,4 +38,24 @@ test('equip best takes the highest level per slot, first one on a tie', () => {
   const h = applyEquipBest(hero());
   assert.equal(h.equipment.kopf.id, 'b');
   assert.equal(h.equipment.brust.id, 'c');
+});
+
+test('outfit equips known pieces, skips missing ones and keeps other slots', () => {
+  const start = applyEquip(hero(), 'd');
+  const h = applyOutfit(start, { kopf: 'b', ring: 'weg', brust: 'a' });
+  assert.equal(h.equipment.kopf.id, 'b');
+  assert.equal(h.equipment.brust.id, 'd');  // 'a' passt nicht auf brust → übersprungen
+  assert.equal(h.equipment.ring, undefined);
+});
+
+test('set bonus flags follow the worn pieces', () => {
+  const base = hero();
+  base.inventory = base.inventory.map((it) => it.set ? { ...it, set_bonus: [{ pieces: 2, text: 'x' }, { pieces: 4, text: 'y' }] } : it);
+  base.sets[0].bonuses = [{ pieces: 2, text: 'x' }, { pieces: 4, text: 'y' }];
+  const h = applyEquip(applyEquip(base, 'a'), 'c');
+  const a = h.inventory.find((it) => it.id === 'a');
+  assert.deepEqual(a.set_bonus.map((b) => b.active), [true, false]);
+  assert.equal(a.set_worn, 2);
+  assert.equal(h.equipment.kopf.set_worn, 2);
+  assert.deepEqual(h.sets[0].bonuses.map((b) => b.active), [true, false]);
 });
