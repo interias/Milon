@@ -34,7 +34,7 @@ function status(it: WeekItem): string {
   return WEEK_COLOR[it.color].label;
 }
 
-function Item({ it, planning, days, onMove }: { it: WeekItem; planning?: boolean; days?: WeekDay[]; onMove?: (it: WeekItem, to: string) => void }) {
+export function Item({ it, planning, days, onMove }: { it: WeekItem; planning?: boolean; days?: WeekDay[]; onMove?: (it: WeekItem, to: string) => void }) {
   const movable = planning && it.planned && (it.type === "bike" || it.type === "gym") && it.color === "open";
   const c = WEEK_COLOR[it.color];
   const sub = it.type === "bike"
@@ -160,7 +160,7 @@ export function WeekLegend() {
 }
 
 // ---- Heute dran (Kopf der Wochenseite, angelehnt an TrainerRoad TrainNow) ----
-const TODAY_STATUS: Record<WeekToday["status"], string> = {
+export const TODAY_STATUS: Record<WeekToday["status"], string> = {
   open: "offen", done: "alles erledigt ✓", rest: "Ruhetag", sick: "krank — Plan pausiert",
 };
 
@@ -192,16 +192,10 @@ export function TodayHero({ data }: { data: WeekToday }) {
 }
 
 // Kompakte Zeile für die Übersicht.
-export function WeekLine({ data, today }: { data: WeekPlan; today?: WeekToday | null }) {
-  const t = data.totals;
-  const todo = today?.open.map((it) => it.title).join(" · ");
-  return (
-    <div className="grid gap-0.5">
-    {today && <p className="text-sm"><span className="font-semibold">Heute:</span> <span className="text-muted">{today.status === "open" ? todo : TODAY_STATUS[today.status]}{today.adjustments.length ? " · ↻ Anpassung vorgeschlagen" : ""}</span></p>}
-    <p className="text-sm">
-      <span className="font-semibold">Diese Woche:</span>{" "}
-      <span className="text-muted">{t.cardio_planned ? `Cardio ${t.cardio_done}/${t.cardio_planned} · Arme ${t.home_done}/${t.home_planned}` : `Rad ${de0(t.bike_done_min)}/${de0(t.bike_planned_min)} min`} · Kraft {t.gym_matched}/{t.gym_planned} · harte Einheiten {t.hard_done}/{t.hard_planned}{t.run_km ? ` · Lauf ${de(t.run_km, 1)} km` : ""}</span>
-    </p>
-    </div>
-  );
+/** Summen der Woche in einer Zeile (aus der Woche oder aus „Heute dran“). */
+export function WeekTotalsLine({ totals: t }: { totals: WeekPlan["totals"] }) {
+  return <p className="text-sm">
+    <span className="font-semibold">Diese Woche:</span>{" "}
+    <span className="text-muted">{t.cardio_planned ? `Cardio ${t.cardio_done}/${t.cardio_planned} · Arme ${t.home_done}/${t.home_planned}` : `Rad ${de0(t.bike_done_min)}/${de0(t.bike_planned_min)} min`} · Kraft {t.gym_matched}/{t.gym_planned} · harte Einheiten {t.hard_done}/{t.hard_planned}{t.run_km ? ` · Lauf ${de(t.run_km, 1)} km` : ""}</span>
+  </p>;
 }

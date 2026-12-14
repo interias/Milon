@@ -152,8 +152,15 @@ def save_template(key: str, blocks: list[dict] | None) -> dict:
 
 
 def choose(day: date, kind: str | None) -> None:
+    """Tagesart wählen. Sie stellt die Uhrzeiten; das Training kommt aus dem Wochenplan (eine Wahrheit, B2):
+    Gym gewählt → der Tag bekommt ein Kraftprogramm (das fällige, sonst OK), Lauf/Ruhe → der Kraft-Tag fällt weg."""
     if kind is not None and kind not in TYPES:
         raise KeyError(kind)
+    planned = _gym_program(day)
+    if kind == "gym" and planned is None:
+        _set_gym(day, _due_program())
+    elif kind in ("lauf", "ruhe") and planned is not None:
+        _set_gym(day, None)
     with Session(engine) as s:
         row = s.get(DayPlanChoice, day)
         if kind is None:
@@ -175,6 +182,22 @@ def _gym_program(day: date) -> str | None:
         return week_plan.gym_program(day)
     except Exception:  # noqa: BLE001
         return None
+
+
+def _set_gym(day: date, program: str | None) -> None:
+    from . import week_plan
+    week_plan.set_gym(day, program)
+
+
+def _due_program() -> str:
+    """Als Nächstes fälliges Gym-Programm (ok/uk), sonst OK."""
+    from . import strength_plan
+    try:
+        nt = strength_plan.next_training()
+        fam = {p["key"]: p["program"] for p in nt["plans"]}.get(nt["next"])
+        return fam if fam in ("ok", "uk") else "ok"
+    except Exception:  # noqa: BLE001
+        return "ok"
 
 
 def _sleep(day: date) -> dict | None:
@@ -324,16 +347,20 @@ def plan(day: date | None = None, now: datetime | None = None) -> dict:
             for b in blocks:
                 if b["title"].startswith("Ausloggen"):
                     b["note"] = f"{how} (Regenrisiko {w['rain_prob']} %). Tasche gepackt."
-    program = _gym_program(day) if kind == "gym" else None
+    # Das Training des Tages kommt aus dem Wochenplan, auch wenn die Tagesart anders gewählt ist (B2):
+    # ein geplanter Gym-Tag benennt den Trainingsblock, egal welche Vorlage die Uhrzeiten stellt.
+    program = _gym_program(day)
     if program:
+        label = f"Gym · {'Oberkörper (Milon OK)' if program == 'ok' else 'Unterkörper (Milon UK)'}"
         for b in blocks:
-            if b["kind"] == "training" and b["title"] == "Gym":
-                b["title"] = f"Gym · {'Oberkörper (Milon OK)' if program == 'ok' else 'Unterkörper (Milon UK)'}"
+            if b["kind"] == "training" and b.get("end"):
+                b["title"] = label
+                break
     cs = checks(day, kind, now)
     judged = [c for c in cs if c["state"] in ("hit", "miss")]
     return {"date": day.isoformat(), "kind": kind, "kind_label": TYPES[kind], "reason": why,
             "chosen": why == "selbst gewählt", "types": TYPES, "blocks": blocks, "custom": tpl["custom"],
-            "checks": cs, "score": {"hits": sum(c["state"] == "hit" for c in judged), "total": len(judged)}}
+            "program": program, "checks": cs, "score": {"hits": sum(c["state"] == "hit" for c in judged), "total": len(judged)}}
 
 
 @cached

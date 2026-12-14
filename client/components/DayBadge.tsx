@@ -230,12 +230,12 @@ export function DayBadgeCard() {
   const summary = data && rowsAndTiles(data).rows;
   return (
     <Card className="mt-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="-mb-1 flex flex-wrap items-start justify-between gap-3">
         <CardTitle title="Heute geschafft" sub="Dein Tag als Story-Bild zum Teilen · Routen nur als Linienform" />
         <div className="flex rounded border border-line text-xs font-semibold" role="group" aria-label="Tag wählen">
           {["Heute", "Gestern"].map((label, i) => (
             <button key={label} onClick={() => setOffset(i)} aria-pressed={offset === i}
-              className={`px-3 py-1.5 ${offset === i ? "bg-accent text-white" : "text-muted"} ${i ? "border-l border-line" : ""}`}>{label}</button>
+              className={`px-2.5 py-1 ${offset === i ? "bg-accent text-white" : "text-muted"} ${i ? "border-l border-line" : ""}`}>{label}</button>
           ))}
         </div>
       </div>
@@ -249,24 +249,28 @@ export function DayBadgeCard() {
           {error ? <p className="text-sm text-muted">Tagesdaten konnten nicht geladen werden.</p>
             : !data ? <p className="text-sm text-muted">Wird geladen …</p>
             : <>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <p className="text-sm"><strong>{data.sessions === 0 ? "Noch keine Einheit" : `${data.sessions} ${data.sessions === 1 ? "Einheit" : "Einheiten"}`}</strong>
                 <span className="text-muted"> · {n0(data.active_minutes)} aktive min · {n0(data.steps)} Schritte</span></p>
+              {!preview && <span className="flex items-center gap-2"><button onClick={exportPng} disabled={busy} className="btn btn-primary btn-sm">Teilen</button>
+                <button type="button" onClick={() => setPreview(true)} aria-expanded={false} className="btn btn-secondary btn-sm">Vorschau</button></span>}
+              </div>
               {preview && summary && summary.length > 0 && <ul className="mt-2 space-y-1 text-sm">
                 {summary.map((r, i) => <li key={i} className="flex min-w-0 gap-2">
                   <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: r.color }} />
                   <span className="min-w-0"><span className="font-semibold">{r.title}</span> <span className="text-muted">{r.detail}</span></span>
                 </li>)}
               </ul>}
-              <div className="mt-3 flex flex-wrap items-center gap-2">
+              {preview && <div className="mt-2 flex flex-wrap items-center gap-2">
                 <button onClick={exportPng} disabled={busy}
-                  className="btn btn-primary">Teilen / Speichern</button>
+                  className="btn btn-primary btn-sm">Teilen / Speichern</button>
                 <button type="button" onClick={() => setPreview((v) => !v)} aria-expanded={preview}
-                  className="rounded border border-line px-3 py-2 text-sm font-semibold text-accent">{preview ? "Vorschau zu" : "Vorschau"}</button>
+                  className="btn btn-secondary btn-sm">{preview ? "Vorschau zu" : "Vorschau"}</button>
                 <Info>
                   <p>Auf dem Handy öffnet sich das Teilen-Menü (nur über HTTPS bzw. localhost), sonst wird ein PNG gespeichert.</p>
                   <p>Datenschutz: keine Karte, keine Orte, keine Koordinaten · Start und Ziel jeder Route um {data.privacy.trim_m} m gekürzt.</p>
                 </Info>
-              </div>
+              </div>}
               {note && <p className="mt-2 text-[11px] text-muted">{note}</p>}
             </>}
         </div>

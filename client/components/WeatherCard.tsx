@@ -134,14 +134,19 @@ function RunWindowRow({ label, w, other }: { label: string; w: RunWindow; other:
   </li>;
 }
 
-function RunAdviceBlock({ run, date, isToday }: { run: RunAdvice | null; date: string; isToday: boolean }) {
+function RunAdviceBlock({ run, date, isToday, only }: { run: RunAdvice | null; date: string; isToday: boolean; only?: "first" | "rest" }) {
+  if (only === "rest") {
+    if (!run?.morning || !run.best) return null;
+    const other = run.date === date ? null : isToday ? "morgen" : weekday(run.date);
+    return <ul className="mb-2 flex flex-col gap-2 text-sm"><RunWindowRow label="Bestes Fenster" w={run.best} other={other} /></ul>;
+  }
   if (!run) return <p className="mt-3 border-t border-line pt-3 text-xs text-muted">Laufen: kein Tageslicht-Fenster in Sicht.</p>;
   // Fällt die Empfehlung auf einen anderen Tag (heute schon dunkel), Tag dazuschreiben.
   const other = run.date === date ? null : isToday ? "morgen" : weekday(run.date);
   return <div className="mt-3 border-t border-line pt-2">
     <ul className="flex flex-col gap-2 text-sm">
       {run.morning && <RunWindowRow label="Morgenlauf" w={run.morning} other={other} />}
-      {run.best && <RunWindowRow label={run.morning ? "Bestes Fenster" : "Empfehlung"} w={run.best} other={other} />}
+      {run.best && !(only === "first" && run.morning) && <RunWindowRow label={run.morning ? "Bestes Fenster" : "Empfehlung"} w={run.best} other={other} />}
     </ul>
     {run.notes.length > 0 && <p className="mt-2 text-xs text-muted">{run.notes.join(" · ")}</p>}
   </div>;
@@ -184,38 +189,26 @@ export function WeatherCard() {
   const many = data.places.length > 1;
   const arrow = "flex h-8 w-8 items-center justify-center rounded border border-line text-accent hover:border-accent";
   return <Card>
-    <div className="mb-2 flex items-center gap-2">
-      <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{data.place}</h2>
-      {many && <>
-        <span className="flex gap-1" aria-hidden="true">{data.places.map((p, i) => <span key={p} className={`h-1.5 w-1.5 rounded-full ${i === data.index ? "bg-accent" : "bg-line"}`} />)}</span>
+    <div key={`${data.index}-${data.date}`} className="wx-fade">
+    <div className="flex items-center gap-3">
+      <WeatherIcon icon={isToday ? current.icon : day.icon} night={isToday ? !current.is_day : false} size={40} animated />
+      <div className="min-w-0 flex-1">
+        {isToday ? <p className="font-display text-2xl font-extrabold leading-none tracking-tight">{de0(current.temp)}<span className="text-base font-semibold text-muted">°C</span>
+          <span className="ml-2 font-sans text-sm font-normal">{current.text}</span></p>
+          : <p className="font-display text-lg font-extrabold leading-none tracking-tight">{weekday(data.date)}, {data.date.slice(8, 10)}.{data.date.slice(5, 7)}. <span className="font-sans text-sm font-normal">{day.text}</span></p>}
+        <p className="mt-1 truncate text-xs text-muted"><span className="font-semibold text-ink">↑ {de0(day.temp_max)}°</span> · ↓ {de0(day.temp_min)}°{isToday ? ` · gefühlt ${de0(current.feels_like)}°` : ""} · {data.place}</p>
+      </div>
+      {many && <div className="flex shrink-0 items-center gap-1">
         <button type="button" aria-label="Vorheriger Ort" onClick={() => browse(-1)} className={arrow}>‹</button>
         <button type="button" aria-label="Nächster Ort" onClick={() => browse(1)} className={arrow}>›</button>
-      </>}
-    </div>
-    <div key={`${data.index}-${data.date}`} className="wx-fade">
-    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-      {isToday ? <div className="flex items-center gap-3">
-        <WeatherIcon icon={current.icon} night={!current.is_day} size={44} animated />
-        <div>
-          <p className="font-display text-3xl font-extrabold leading-none tracking-tight">{de0(current.temp)}<span className="text-lg font-semibold text-muted">°C</span></p>
-          <p className="mt-1 text-sm">{current.text} <span className="text-xs text-muted">· gefühlt {de0(current.feels_like)}°</span></p>
-        </div>
-      </div> : <div className="flex items-center gap-3">
-        <WeatherIcon icon={day.icon} size={44} animated />
-        <div>
-          <p className="font-display text-xl font-extrabold leading-none tracking-tight">{weekday(data.date)}, {data.date.slice(8, 10)}.{data.date.slice(5, 7)}.</p>
-          <p className="mt-1 text-sm">{day.text}</p>
-        </div>
       </div>}
-      <div className="text-xs text-muted sm:text-right">
-        <p className="text-sm text-ink"><span className="font-semibold">↑ {de0(day.temp_max)}°</span> · ↓ {de0(day.temp_min)}°</p>
-        <p className="mt-1">{day.rain_mm > 0 ? `${de(day.rain_mm, 1)} mm Regen · bis ${day.rain_prob_max ?? 0} %` : "Kein Regen erwartet"} · {isToday ? `Wind ${de0(current.wind_kmh)} km/h` : `Wind bis ${de0(day.wind_max_kmh)} km/h`}</p>
-        <p className="mt-1">☀ {clock(day.sunrise)}–{clock(day.sunset)}</p>
-      </div>
     </div>
-    <RunAdviceBlock run={data.run} date={data.date} isToday={isToday} />
+    <RunAdviceBlock run={data.run} date={data.date} isToday={isToday} only="first" />
     </div>
     <More label={dayIdx ? `7 Tage · ${weekday(data.date)}` : "Stundenverlauf & 7 Tage"}>
+      <RunAdviceBlock run={data.run} date={data.date} isToday={isToday} only="rest" />
+      <p className="mb-2 text-xs text-muted">{day.rain_mm > 0 ? `${de(day.rain_mm, 1)} mm Regen · bis ${day.rain_prob_max ?? 0} %` : "Kein Regen erwartet"} · {isToday ? `Wind ${de0(current.wind_kmh)} km/h` : `Wind bis ${de0(day.wind_max_kmh)} km/h`} · ☀ {clock(day.sunrise)}–{clock(day.sunset)}
+        {many && <span className="ml-2 inline-flex gap-1 align-middle" aria-hidden="true">{data.places.map((p, i) => <span key={p} className={`h-1.5 w-1.5 rounded-full ${i === data.index ? "bg-accent" : "bg-line"}`} />)}</span>}</p>
       <div className="-mx-1 mb-1 flex gap-1 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Wettertag">
         {data.days.map((d, i) => <button key={d.date} type="button" role="tab" aria-selected={i === dayIdx} onClick={() => setDayIdx(i)}
           aria-label={`${i === 0 ? "Heute" : weekday(d.date)}: ${d.text}, ${de0(d.temp_max)} bis ${de0(d.temp_min)} Grad, Regen bis ${d.rain_prob_max ?? 0} %`}
