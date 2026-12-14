@@ -76,7 +76,7 @@ export function HeroOutfits({ data, act }: { data: Hero; act: OutfitActions }) {
         void run(async () => { await act.save(v, season || null); setName(""); setSeason(""); });
       }}>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Aktuelle Ausrüstung speichern als …" maxLength={40}
-               className="min-w-0 flex-1 rounded border border-[#3a2d1a] bg-black/40 px-2 py-1 text-base sm:text-xs" aria-label="Name des Sets" />
+               className="min-w-0 basis-full rounded border border-[#3a2d1a] bg-black/40 px-2 py-1 text-base sm:flex-1 sm:basis-auto sm:text-xs" aria-label="Name des Sets" />
         <select value={season} onChange={(e) => setSeason(e.target.value)} aria-label="Saison des Sets"
                 className="rounded border border-[#3a2d1a] bg-black/40 px-1.5 py-1 text-base sm:text-xs">
           <option value="">keine Saison</option>
