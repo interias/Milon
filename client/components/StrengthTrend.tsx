@@ -67,6 +67,8 @@ export function StrengthTrendCard({ onDetails }: { onDetails?: () => void }) {
   const h = data?.headline, rel = data?.relative;
   const weeks = Math.round((data?.days ?? 91) / 7);
   const series = (data?.series ?? []).slice(-Math.max(weeks, 8));
+  // Beide Linien am Beginn des Zeitraums auf 100 setzen, sonst starten sie auf verschiedener Höhe
+  const rebase = (vals: (number | null)[]) => { const first = vals.find((v) => v != null); return vals.map((v) => v == null || !first ? null : (v / first) * 100); };
   return <Card className="mt-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <h2 className="flex items-center gap-1.5 text-sm font-semibold">Gesamtstärke<Info>
@@ -97,10 +99,10 @@ export function StrengthTrendCard({ onDetails }: { onDetails?: () => void }) {
       <More label="In Kilo je Übung"><Kilos data={data} /></More>
       <More label="Verlauf">
         <MultiTrend height={200} labels={series.map((p) => dm(p.week))} format={(v) => de(v, 0)} series={[
-          { values: series.map((p) => p.relative_smoothed), label: "je kg Körpergewicht", color: "var(--color-accent-2)", width: 1.5 },
-          { values: series.map((p) => p.smoothed), label: "absolut", color: "var(--color-accent)" },
+          { values: rebase(series.map((p) => p.relative_smoothed)), label: "je kg Körpergewicht", color: "var(--color-accent-2)", width: 1.5 },
+          { values: rebase(series.map((p) => p.smoothed)), label: "absolut", color: "var(--color-accent)" },
         ]} />
-        <p className="mt-1 text-xs text-muted">Geglättete Wochenkurve, Start = 100. Nur zur Anschauung; das Urteil oben kommt aus den einzelnen Trainingstagen.</p>
+        <p className="mt-1 text-xs text-muted">Geglättete Wochenkurve, Beginn des Zeitraums = 100. Nur zur Anschauung; das Urteil oben kommt aus den einzelnen Trainingstagen.</p>
       </More>
       {onDetails && <div className="mt-4"><button type="button" className="btn btn-secondary" onClick={onDetails}>Weitere Kraftanalysen</button></div>}
     </>}
