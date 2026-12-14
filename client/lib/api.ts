@@ -343,10 +343,10 @@ export type HeroClassDetail = {
 };
 export type HeroItem = {
   id: string; name: string; slot: string; slot_label: string; rarity: Rarity; rarity_label: string;
-  ilvl: number; flavor: string; source: "beute" | "truhe" | "veteran" | "auftrag" | "boss" | "instanz" | "taeglich" | "event" | "auktion" | "gipfel" | "drache"; reason: string; date: string;
+  ilvl: number; flavor: string; source: "beute" | "truhe" | "veteran" | "auftrag" | "boss" | "instanz" | "taeglich" | "event" | "auktion" | "gipfel" | "drache" | "fest"; reason: string; date: string;
   lucky?: boolean; run_km?: number; ride_min?: number; claimed_at?: string; equipped?: boolean;
   set?: string | null; upgrades?: number; upgrade_cost?: number | null; dust?: number; price?: number; mail?: boolean;
-  effect?: string | null; set_bonus?: HeroSetBonus[]; set_worn?: number;
+  effect?: string | null; set_bonus?: HeroSetBonus[]; set_worn?: number; festival?: string; vintage?: number;
 };
 export type HeroOutfit = { id: number; name: string; slots: Record<string, string>; season: string | null; season_label: string | null };
 export type HeroSetBonus = { pieces: number; text: string; active?: boolean };
@@ -466,6 +466,8 @@ export type Hero = {
   bags: { capacity: number; backpack: number; max_bags: number; used: HeroBag[]; spare: HeroBag[] };
   sets: { name: string; suffix: string; owned: number; equipped: number; color: string; bonus: string | null; bonuses?: HeroSetBonus[] }[];
   gear_cap?: number;
+  festival?: { key: string; name: string; glyph: string; suffix: string; scene: string; year: number; start: string; end: string;
+    units: number; earned: string[]; total: number; next_at: number | null; next_slot: string | null; worn: number; bonus: boolean; scene_on: boolean; rule: string } | null;
   outfits?: HeroOutfit[]; outfit_seasons?: Record<string, string>;
   outfit_suggestion?: { key: string; name: string; window: string; outfit_id: number | null; outfit_name: string | null; items: string[] } | null;
   titles: { key: string; name: string; condition: string; value: number; target: number; earned: boolean; chosen: boolean }[];

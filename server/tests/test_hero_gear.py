@@ -213,3 +213,30 @@ def test_outfit_suggestion_for_running_season():
     worn = [{**it, "equipped": it["id"] == "x1"} for it in inv]
     assert hero.outfit_suggestion(date(2026, 10, 30), [outfit], worn)["key"] == "herbst"  # Fest-Set schon an
     assert hero.outfit_suggestion(date(2026, 7, 1), [], inv) is None
+
+
+def test_festival_vintage_pieces_on_1st_3rd_5th_7th_unit():
+    runs = _runs(8, date(2026, 12, 20))  # 20.–27.12. = Winterhauch 2026
+    mods = hero.Mods(gear_hist=[{"day": date(2026, 12, 1), "slot": "ring", "item": {**_item(9, "ring"), "ilvl": 300}}])
+    loot = hero.festival_loot(runs, None, EMPTY_WO, date(2026, 10, 1), date(2026, 12, 27), mods, [])
+    assert [(it["id"], it["date"]) for it in loot] == [
+        ("season:weihnachten:2026:kopf", "2026-12-20"), ("season:weihnachten:2026:schultern", "2026-12-22"),
+        ("season:weihnachten:2026:brust", "2026-12-24"), ("season:weihnachten:2026:fuesse", "2026-12-26")]
+    assert all(it["ilvl"] == 310 and it["rarity"] == "lila" and "Jahrgang 2026" in it["name"] for it in loot)
+    assert hero.set_kind(loot[0]["set"]) == "fest"
+    assert hero.festival_loot(runs, None, EMPTY_WO, date(2026, 12, 25), date(2026, 12, 27), mods, [])[0]["date"] == "2026-12-25"
+
+
+def test_festival_bonus_outside_cap_gold_and_tokens():
+    fest = [{"day": date(2026, 12, 20), "slot": s, "item": {**_item(i, s, "des Winterhauchs"), "festival": "weihnachten"}}
+            for i, s in enumerate(["kopf", "brust"])]
+    mods = hero.Mods(gear_hist=fest)
+    assert mods.fest_bonus(date(2026, 12, 22)) and not mods.fest_bonus(date(2027, 1, 10))
+    assert mods.gold_factor(date(2026, 12, 22)) == 1.25
+    assert mods.gear_pct(date(2026, 12, 22), "lauf", U(7, 1), {}) == 0  # keine EP, kein Deckel-Anteil
+    from app import hero_events
+    runs = _runs(2, date(2026, 12, 21))
+    ev = hero_events.season_event(date(2026, 12, 1), {"runs": runs, "fest_bonus": mods.fest_bonus}, date(2026, 12, 31))
+    assert ev["tokens"] == 4
+    assert hero.set_bonus_text("des Winterhauchs")[0]["pieces"] == 2
+    assert "%" in hero.set_bonus_text("des Herbstwinds")[0]["text"] and " %" in hero.set_bonus_text("des Herbstwinds")[0]["text"]

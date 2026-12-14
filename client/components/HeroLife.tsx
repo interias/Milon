@@ -33,6 +33,7 @@ const SEASON: Record<string, { cls: string; glyph: string; colors: string[] }> =
   blueten: { cls: "hero-leaf", glyph: "✿", colors: ["#ff9ec7", "#ffd1e3", "#fff0f6"] },
   gluehwuermchen: { cls: "hero-firefly", glyph: "•", colors: ["#ffe066", "#d4ff6b"] },
   funken: { cls: "hero-spark", glyph: "✷", colors: ["#ffb347", "#ffd27f"] },
+  eier: { cls: "hero-leaf", glyph: "🥚", colors: ["#ffd1e3", "#cfe6ff", "#fff3a8"] },
 };
 const WET = new Set(["drizzle", "rain", "heavy-rain", "thunder", "sleet"]);
 const CLOUDY = new Set(["cloudy", "partly-cloudy", "mostly-clear", "fog", "drizzle", "rain", "heavy-rain", "thunder", "snow", "sleet"]);

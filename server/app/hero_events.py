@@ -99,8 +99,9 @@ def season_event(month: date, data: dict, today: date) -> dict:
     end = min((month.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1), today)
     got, done_on = 0, None
     if not runs.empty:
+        fest = data.get("fest_bonus") or (lambda d: False)  # Saisonbonus der Fest-Sets: +1 je Lauf
         for r in runs[(runs["day"] >= month) & (runs["day"] <= end)].sort_values("started_at").itertuples():
-            got += 2 if r.distance_km >= 10 else 1
+            got += (2 if r.distance_km >= 10 else 1) + (1 if fest(r.day) else 0)
             if done_on is None and got >= EVENT_GOAL:
                 done_on = r.day
     return {"month": month.isoformat(), "name": name, "token": token, "item": item, "effect": effect,
