@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { captureSyncInventory, finishManualSync } from "@/lib/sync-feedback";
 import { SyncFeedbackNotice } from "@/components/SyncFeedback";
-import { installFetchCache } from "@/lib/fetch-cache";
+import { installFetchCache, preloadPage } from "@/lib/fetch-cache";
 import { AREAS, COMPANIONS, SYSTEM, activeSub, areaOf, lastTraining, moreItem, noTabbar, rememberTraining, type Area } from "@/lib/nav";
 
 installFetchCache(); // vor dem ersten Laden einer Karte (Modul läuft im Browser zuerst)
@@ -48,6 +48,9 @@ const ICON: Record<string, React.ReactNode> = {
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
+  // Im Render, nicht im Effekt: die Effekte der Seiten-Karten laufen vor denen der Shell.
+  // Idempotent (frischer Stand = kein neuer Abruf), also auch bei doppeltem Render harmlos.
+  if (typeof window !== "undefined") preloadPage(path);
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<string | null>(null);
   const [refreshMessage, setRefreshMessage] = useState<string | null>(null);

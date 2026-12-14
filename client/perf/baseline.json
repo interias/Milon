@@ -30,20 +30,20 @@
     "/ @ mobile": {
       "height": 1871,
       "overflow_x": false,
-      "api_requests": 10,
-      "api_kb": 7.8,
-      "js_kb": 292.3,
+      "api_requests": 2,
+      "api_kb": 30,
+      "js_kb": 292.7,
       "dom_nodes": 279,
-      "last_api_ms": 286
+      "last_api_ms": 122
     },
     "/ @ desktop": {
-      "height": 1428,
+      "height": 1450,
       "overflow_x": false,
-      "api_requests": 18,
-      "api_kb": 34.6,
-      "js_kb": 421.5,
-      "dom_nodes": 936,
-      "last_api_ms": 1270
+      "api_requests": 2,
+      "api_kb": 30,
+      "js_kb": 421.9,
+      "dom_nodes": 917,
+      "last_api_ms": 123
     },
     "/plan/woche @ mobile": {
       "height": 1641,
@@ -102,56 +102,56 @@
     "/training/laufen @ mobile": {
       "height": 2090,
       "overflow_x": false,
-      "api_requests": 6,
-      "api_kb": 25.1,
-      "js_kb": 330.8,
+      "api_requests": 2,
+      "api_kb": 24.2,
+      "js_kb": 331.2,
       "dom_nodes": 637,
-      "last_api_ms": 178
+      "last_api_ms": 107
     },
     "/training/laufen @ desktop": {
       "height": 1939,
       "overflow_x": false,
-      "api_requests": 6,
-      "api_kb": 25.1,
-      "js_kb": 415,
+      "api_requests": 2,
+      "api_kb": 24.2,
+      "js_kb": 415.4,
       "dom_nodes": 651,
-      "last_api_ms": 200
+      "last_api_ms": 100
     },
     "/training/rad @ mobile": {
       "height": 2235,
       "overflow_x": false,
-      "api_requests": 6,
-      "api_kb": 12.7,
-      "js_kb": 348.8,
+      "api_requests": 2,
+      "api_kb": 11.2,
+      "js_kb": 349.1,
       "dom_nodes": 379,
-      "last_api_ms": 215
+      "last_api_ms": 97
     },
     "/training/rad @ desktop": {
       "height": 1896,
       "overflow_x": false,
-      "api_requests": 6,
-      "api_kb": 12.7,
-      "js_kb": 432.9,
+      "api_requests": 2,
+      "api_kb": 11.2,
+      "js_kb": 433.3,
       "dom_nodes": 391,
-      "last_api_ms": 195
+      "last_api_ms": 102
     },
     "/training/kraft @ mobile": {
       "height": 2420,
       "overflow_x": false,
-      "api_requests": 6,
-      "api_kb": 7.8,
-      "js_kb": 330.8,
+      "api_requests": 2,
+      "api_kb": 6.3,
+      "js_kb": 331.2,
       "dom_nodes": 528,
-      "last_api_ms": 196
+      "last_api_ms": 96
     },
     "/training/kraft @ desktop": {
       "height": 1888,
       "overflow_x": false,
-      "api_requests": 6,
-      "api_kb": 7.8,
-      "js_kb": 427.6,
+      "api_requests": 2,
+      "api_kb": 6.3,
+      "js_kb": 428,
       "dom_nodes": 541,
-      "last_api_ms": 206
+      "last_api_ms": 105
     },
     "/training/laufband @ mobile": {
       "height": 1447,
@@ -174,20 +174,20 @@
     "/koerper @ mobile": {
       "height": 2486,
       "overflow_x": false,
-      "api_requests": 6,
-      "api_kb": 7.2,
-      "js_kb": 294.9,
-      "dom_nodes": 640,
-      "last_api_ms": 202
+      "api_requests": 2,
+      "api_kb": 6.3,
+      "js_kb": 303.6,
+      "dom_nodes": 641,
+      "last_api_ms": 106
     },
     "/koerper @ desktop": {
       "height": 2211,
       "overflow_x": false,
-      "api_requests": 6,
-      "api_kb": 7.2,
-      "js_kb": 379,
-      "dom_nodes": 656,
-      "last_api_ms": 218
+      "api_requests": 2,
+      "api_kb": 6.3,
+      "js_kb": 387.8,
+      "dom_nodes": 657,
+      "last_api_ms": 113
     },
     "/koerper/ernaehrung @ mobile": {
       "height": 2019,
