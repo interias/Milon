@@ -57,7 +57,7 @@ export default function ExerciseDetailPage() {
 
   return <>
     <header className="mb-5">
-      <Link href="/kraft" className="text-xs font-semibold text-accent hover:underline">← Kraft</Link>
+      <Link href="/training/kraft" className="text-xs font-semibold text-accent hover:underline">← Kraft</Link>
       <h1 className="mt-1 break-words font-display text-2xl font-extrabold tracking-tight">{name} <Info className="align-middle">{data?.muscle ? `${data.muscle} · ` : ""}Entwicklung je Trainingstag</Info></h1>
     </header>
     <div className="mb-4 flex flex-wrap gap-1" aria-label="Zeitraum">

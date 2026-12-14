@@ -40,7 +40,7 @@ export default function Gesundheit() {
   const summary = overview?.steps;
   const cycling = overview?.cycling;
   return <>
-    <PageTitle title="Gesundheit" sub="Schritte, Alltagsbewegung, Schlaf & Erholung" />
+    <PageTitle title="Alltag & Schlaf" sub="Schritte, Alltagsbewegung, Schlaf & Erholung" />
     <Card>
       <h2 className="flex items-center gap-1.5 text-sm font-semibold">Schritte · 7-Tage-Mittel{summary && <Info>
         {summary.last_day && <>

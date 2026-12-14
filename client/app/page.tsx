@@ -154,7 +154,7 @@ export default function Overview() {
       <div className="min-w-0 xl:col-span-2"><TodayPlan /><WeighNote revision={weightRevision} /><TodayKcal first /><TodaySteps />
         <CutCockpit revision={weightRevision} /><WeatherCard /></div>
       <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 xl:flex xl:flex-col">
-        <KpiTile title="Aktivität" subtitle={kcal?.today ? "Aktive Kalorien heute" : "Aktive Kalorien"} href="/gesundheit"
+        <KpiTile title="Aktivität" subtitle={kcal?.today ? "Aktive Kalorien heute" : "Aktive Kalorien"} href="/koerper/alltag"
           value={kcalDay ? de0(kcalDay.total) : null} unit="kcal"
           change={kcal?.avg7 != null ? `Ø ${de0(kcal.avg7)} kcal/Tag (${kcal.avg7_days} T)` : "Noch kein Mittel"}
           meta={<>{kcalDay ? kcalSplit(kcalDay) : ""} · {kcalDay?.provisional ? "heute bisher" : kcalDay ? dm(kcalDay.date) : ""}</>}
@@ -170,7 +170,7 @@ export default function Overview() {
           details={[b?.weight_delta7 != null && b.previous_weight_days7 < 7 && `Vorheriges Fenster: ${b.previous_weight_days7}/7 Messtage`,
             "Neutral bewertet · Körperziel noch offen"]}
           empty={<StateNote resource={body} />} />
-        <KpiTile title="Laufen" subtitle="Puls bei 6:00 /km · Minute 30" href="/laufen"
+        <KpiTile title="Laufen" subtitle="Puls bei 6:00 /km · Minute 30" href="/training/laufen"
           value={run ? de(run.hr, 1) : null} unit="bpm"
           change={priorRun ? `${signed(run!.hr! - priorRun.hr!, 1)} bpm seit ${dm(priorRun.month)}` : "Kein Vergleich vor 8 Wochen"}
           meta={<>Stand {run ? dm(run.month) : "–"} · {run?.runs} Läufe{vo2 ? <> · VO₂eq {de(vo2.vo2_eq, 1)}</> : null}</>}
@@ -179,7 +179,7 @@ export default function Overview() {
             currentRun?.hr == null && "Aktuell nicht auswertbar; letzter verfügbarer Wert.",
             vo2 ? `Eigenes VO₂eq: ${de(vo2.vo2_eq, 1)} ml/kg/min · vorläufige Schätzung, ${dm(vo2.date)}` : "Eigenes VO₂-Äquivalent noch nicht verfügbar."]}
           empty={<StateNote resource={running} empty="Noch keine ausreichend gestützte Schätzung bei 6:00 /km." />} />
-        <KpiTile title="Kraft" subtitle="Gesamtstärke · Basis 100" href="/kraft"
+        <KpiTile title="Kraft" subtitle="Gesamtstärke · Basis 100" href="/training/kraft"
           value={index?.value != null ? de0(index.value) : null} unit="Index"
           change={index?.window_delta_pct == null ? "Kein Vergleich" : `${signed(index.window_delta_pct, 1)} % in 3 Monaten`}
           meta={<>{lastStrength ? `Bis Woche vom ${dm(lastStrength)}` : "Datenstand fehlt"} · {index?.cohort_size} Übungen</>}
@@ -221,7 +221,7 @@ function WeekCard() {
     <Card className="mt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {week ? <WeekLine data={week} today={today} /> : <p className="text-sm text-muted">Woche wird geladen …</p>}
-        <Link href="/woche" className="text-sm font-semibold text-accent">Wochenplan →</Link>
+        <Link href="/plan/woche" className="text-sm font-semibold text-accent">Wochenplan →</Link>
       </div>
     </Card>
   );

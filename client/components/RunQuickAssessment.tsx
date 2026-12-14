@@ -61,7 +61,7 @@ function CurrentDevelopment() {
       </>}
       <div className={styles.stamp}><Info>{series && <p>Referenz {paceLabel(series.pace_seconds)} /km · Minute {trend?.reference_minute}{latest ? ` · ${latest.runs} Läufe` : ""}</p>}<p>Auswertung: {dateLabel(trend?.updated_at)}{latest ? ` · Fenster bis ${dateLabel(latest.month)}` : ""}</p>{comparison && <p>{dateLabel(comparison.from_month)} → {dateLabel(comparison.to_month)}</p>}</Info></div>
     </>}
-    <Link href="/laufen#running-fitness" scroll={false} className={styles.link}>Entwicklung ansehen <span aria-hidden="true">→</span></Link>
+    <Link href="/training/laufen#running-fitness" scroll={false} className={styles.link}>Entwicklung ansehen <span aria-hidden="true">→</span></Link>
   </>;
 }
 

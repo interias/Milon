@@ -147,7 +147,7 @@ export function TodayPlan({ onPage = false }: { onPage?: boolean }) {
       {kindPicker}
       {timeline}
       <GoalBalance checks={plan.checks} />
-      <Link href="/tagesablauf" className="mt-2 inline-block text-xs text-accent underline underline-offset-4">Verlauf & Vorlagen →</Link>
+      <Link href="/plan/tag" className="mt-2 inline-block text-xs text-accent underline underline-offset-4">Verlauf & Vorlagen →</Link>
     </More>
   </Card>;
   return <Card className="mb-4 min-w-0">

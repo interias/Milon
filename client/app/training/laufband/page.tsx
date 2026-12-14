@@ -63,7 +63,7 @@ export default function Laufband() {
           {st?.connected && <p>Verbunden mit {st.device ?? "Pad"} · Höchsttempo {de(st.max_kmh, 1)} km/h</p>}
           <p>Das Pad startet nach ~3 s Countdown mit 1,0 km/h; das Wunschtempo (Feld oben) setzt der Recorder, sobald das Band läuft.</p>
           <p>Befehle älter als 3 s verwirft der Recorder. Bricht die Verbindung ab, läuft das Band im zuletzt gesetzten Tempo weiter – es wird nie automatisch schneller.</p>
-          <p>Sessions und Schritte stehen auf <Link href="/gesundheit" className="underline underline-offset-4">Gesundheit</Link>.</p>
+          <p>Sessions und Schritte stehen auf <Link href="/koerper/alltag" className="underline underline-offset-4">Gesundheit</Link>.</p>
         </Info>
       </div>
 

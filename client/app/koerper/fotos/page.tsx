@@ -76,8 +76,8 @@ export default function Fortschritt() {
     finally { setDeleting(null); }
   }
 
-  if (err) return (<><PageTitle title="Fortschritt" /><ApiError error={err} /></>);
-  if (!entries) return (<><PageTitle title="Fortschritt" /><Loading /></>);
+  if (err) return (<><PageTitle title="Fotos" /><ApiError error={err} /></>);
+  if (!entries) return (<><PageTitle title="Fotos" /><Loading /></>);
 
   const sorted = [...entries].sort((a, b) => b.taken_on.localeCompare(a.taken_on));
   const close = () => setEditor(null);
@@ -86,7 +86,7 @@ export default function Fortschritt() {
   return (
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <PageTitle title="Fortschritt" sub="Deine Fotos im Zeitverlauf" />
+        <PageTitle title="Fotos" sub="Deine Fotos im Zeitverlauf" />
         {!editor && (
           <button
             type="button" onClick={() => setEditor({})}

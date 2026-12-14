@@ -72,7 +72,7 @@ export default function Woche() {
           {offset >= 0 && <button type="button" aria-pressed={planning} onClick={() => setPlanning(!planning)}
             className={`rounded-md border px-3 py-1 font-semibold ${planning ? "border-accent bg-accent text-white" : "border-accent text-accent"}`}>{planning ? "Fertig" : "Planen"}</button>}
           {planning && offset >= 0 && <Info>Offene Einheiten auf einen anderen Tag ziehen oder per „verschieben auf“ umlegen (belegter Tag = tauschen); Kraft je Tag festlegen. Hinweise zu den Regeln aktualisieren sich sofort.</Info>}
-          <Link href="/rad/plan" className="text-accent">Rad-Plan →</Link><Link href="/kraft" className="text-accent">Kraft →</Link>
+          <Link href="/plan/rad" className="text-accent">Rad-Plan →</Link><Link href="/training/kraft" className="text-accent">Kraft →</Link>
         </span>
       </div>
       <WeekDays data={data} planning={planning && offset >= 0} onChanged={() => setRevision((r) => r + 1)} />

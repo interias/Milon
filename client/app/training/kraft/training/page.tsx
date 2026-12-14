@@ -18,7 +18,7 @@ function ExerciseList({ exercises }: { exercises: TemplateExercise[] }) {
       return <li key={`${ex.name}-${i}`} className="flex items-baseline justify-between gap-3">
         <span className="min-w-0">
           {ex.superset != null && <span className="mr-1 rounded bg-accent-2 px-1 text-[10px] text-white">{"ABCD"[ex.superset] ?? ex.superset}</span>}
-          <Link href={`/kraft/${encodeURIComponent(ex.name)}`} className="hover:text-accent hover:underline">{ex.name}</Link>
+          <Link href={`/training/kraft/${encodeURIComponent(ex.name)}`} className="hover:text-accent hover:underline">{ex.name}</Link>
         </span>
         <span className="shrink-0 text-right tabular-nums text-muted">
           {ex.sets} × {reps ?? "–"}{reps ? " Wdh." : ""}
@@ -50,7 +50,7 @@ export default function Training() {
       // ?start=plan:ok aus der Karte „Nächstes Training“
       const origin = new URLSearchParams(window.location.search).get("start");
       if (origin) {
-        window.history.replaceState(null, "", "/kraft/training");
+        window.history.replaceState(null, "", "/training/kraft/training");
         api.trainingSession().then((value) => { if (!value.session) start(origin === "leer" ? null : origin); });
       }
     });
@@ -87,7 +87,7 @@ export default function Training() {
 
   return <>
     <PageTitle title="Training" sub="Krafttraining starten und loggen – wie in Hevy" />
-    <p className="-mt-4 mb-4 text-xs"><Link href="/kraft" className="text-accent hover:underline">← Kraft</Link></p>
+    <p className="-mt-4 mb-4 text-xs"><Link href="/training/kraft" className="text-accent hover:underline">← Kraft</Link></p>
     {message && <p className="mb-4 rounded border border-line bg-surface-alt px-3 py-2 text-sm" role="status">{message}</p>}
     {error && <p className="mb-4 text-sm text-bad" role="alert">{error}</p>}
 

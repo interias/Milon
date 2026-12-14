@@ -292,7 +292,7 @@ function ExerciseCard({ ex, first, last, onChange, onMove, onRemove, onSetDone }
   return <section className="rounded-card border border-line bg-surface p-3 sm:p-4">
     <div className="flex items-start justify-between gap-2">
       <div className="min-w-0">
-        <Link href={`/kraft/${encodeURIComponent(ex.name)}`} className="block truncate text-sm font-semibold text-accent hover:underline">{ex.superset != null && <span className="mr-1 rounded bg-accent-2 px-1 text-[10px] text-white">Supersatz {"ABCD"[ex.superset] ?? ex.superset}</span>}{ex.name}</Link>
+        <Link href={`/training/kraft/${encodeURIComponent(ex.name)}`} className="block truncate text-sm font-semibold text-accent hover:underline">{ex.superset != null && <span className="mr-1 rounded bg-accent-2 px-1 text-[10px] text-white">Supersatz {"ABCD"[ex.superset] ?? ex.superset}</span>}{ex.name}</Link>
         <p className="text-xs text-muted">{ex.reps_min && ex.reps_max ? `Ziel ${ex.reps_min}–${ex.reps_max} Wdh. · ` : ""}Pause {ex.rest_s ? dur(ex.rest_s) : "aus"}{ex.previous ? ` · vorher ${new Date(`${ex.previous.date}T12:00:00`).toLocaleDateString("de-DE")}` : ""}</p>
       </div>
       <div className="relative shrink-0">

@@ -299,7 +299,7 @@ def week(offset: int = 0, today: date | None = None) -> dict:
                           "duration_min": s["duration_min"], "ratio": round(ratio, 2) if ratio else None,
                           "target": _bike_target(s), "ride": s["ride"], "run": s["run"], "execution": s["execution"],
                           "run_alternative": s["run_alternative"], "warnings": [],
-                          "href": "/rad/plan", "zwo": s["id"] if s["zwo"] else None, "session_id": s["id"],
+                          "href": "/plan/rad", "zwo": s["id"] if s["zwo"] else None, "session_id": s["id"],
                           "hard": hard and color not in ("red", "sick", "skipped")})
             if not s["optional"] or s["status"] in ("done", "run"):
                 totals["bike_planned"] += 0 if s["optional"] else 1
@@ -329,7 +329,7 @@ def week(offset: int = 0, today: date | None = None) -> dict:
             items.append({"type": "gym", "planned": True, "title": title, "program": program, "variant": variant,
                           "label": plan_gym.get(key), "color": color, "done": hit, "day": key,
                           "prescription": _prescription(plans, variant or program) if not past and not hit else [],
-                          "href": "/kraft"})
+                          "href": "/training/kraft"})
             totals["gym_planned"] += 1
             totals["gym_matched"] += hit is not None
             totals["missed"] += color == "red"
@@ -342,7 +342,7 @@ def week(offset: int = 0, today: date | None = None) -> dict:
                           "program": "arme", "variant": variant, "color": color, "label": "Home-Gym", "day": key,
                           "done": {"title": hit["title"], "minutes": hit["minutes"], "program": "arme",
                                    "day": hit["day"].isoformat()} if hit else None,
-                          "prescription": _prescription(plans, variant) if not hit and not past else [], "href": "/kraft",
+                          "prescription": _prescription(plans, variant) if not hit and not past else [], "href": "/training/kraft",
                           **({"start": hit["start"], "end": hit["end"]} if hit and hit["day"] == d else {})})
             totals["home_planned"] += 1
             totals["home_done"] += hit is not None
@@ -355,7 +355,7 @@ def week(offset: int = 0, today: date | None = None) -> dict:
             items.append({"type": "cardio", "planned": True, "title": title, "slot_key": slot, "color": color,
                           "duration_min": target, "target": desc, "ratio": round(hit["minutes"] / target, 2) if hit else None,
                           "done": {"title": hit["title"], "kind": hit["kind"], "minutes": hit["minutes"],
-                                   "day": hit["day"].isoformat()} if hit else None, "hard": False, "day": key, "href": "/woche"})
+                                   "day": hit["day"].isoformat()} if hit else None, "hard": False, "day": key, "href": "/plan/woche"})
             totals["cardio_planned"] += 1
             totals["cardio_done"] += color == "green"
             totals["missed"] += color == "red"
@@ -375,7 +375,7 @@ def week(offset: int = 0, today: date | None = None) -> dict:
                 next(it for it in items if it["type"] == "cardio").update(times, hard=hard)
                 continue
             items.append({"type": "ride", "planned": False, "title": r.title, "color": "green" if slot_day else "grey",
-                          "hard": hard, "minutes": round(float(r.minutes)), "href": f"/rad/{rid}" if rid else "/gesundheit",
+                          "hard": hard, "minutes": round(float(r.minutes)), "href": f"/training/rad/{rid}" if rid else "/koerper/alltag",
                           "slot": CARDIO_SLOTS[slot_day.weekday()][1] if slot_day else None, **times})
         day_runs = runs[runs["day"] == d].sort_values("dur_min", ascending=False) if not runs.empty else runs
         for i, r in enumerate(day_runs.itertuples() if not day_runs.empty else []):
@@ -393,7 +393,7 @@ def week(offset: int = 0, today: date | None = None) -> dict:
             items.append({"type": "run", "planned": False, "title": "Lauf", "color": "green" if slot_day else "grey",
                           "hard": hard, "slot": CARDIO_SLOTS[slot_day.weekday()][1] if slot_day else None,
                           "km": round(float(r.distance_km), 1), "minutes": round(float(r.dur_min)),
-                          "avg_hr": round(float(r.avg_hr)) if pd.notna(r.avg_hr) else None, "href": "/laufen", **times})
+                          "avg_hr": round(float(r.avg_hr)) if pd.notna(r.avg_hr) else None, "href": "/training/laufen", **times})
         for w in workouts:
             if w["day"] != d:
                 continue
@@ -404,7 +404,7 @@ def week(offset: int = 0, today: date | None = None) -> dict:
             if slot_day == d:
                 continue
             items.append({"type": "strength", "planned": False, "title": w["title"], "color": "green" if slot_day else "grey",
-                          "program": w["program"], "minutes": w["minutes"], "href": "/kraft",
+                          "program": w["program"], "minutes": w["minutes"], "href": "/training/kraft",
                           "slot": (plans.get(DEFAULT_HOME[slot_day.weekday()]) or {}).get("title") if slot_day else None,
                           "start": w["start"], "end": w["end"]})
         night = main_sleep.get(d)

@@ -114,7 +114,7 @@ export function SessionCard({ s, open = false, actions }: { s: BikeSession; open
       </details>
       {s.status === "done" && s.ride && (
         <div className="grid gap-1 border-t border-line pt-2">
-          <Link href={`/rad/${encodeURIComponent(s.ride.activity_id)}`} className="truncate text-[11px] text-accent">
+          <Link href={`/training/rad/${encodeURIComponent(s.ride.activity_id)}`} className="truncate text-[11px] text-accent">
             {s.ride.title ?? "Fahrt"} · {de0(s.ride.minutes)} min{s.ride.np ? ` · NP ${de0(s.ride.np)} W` : ""}{s.ride.avg_hr ? ` · Ø ${de0(s.ride.avg_hr)} bpm` : ""} →
           </Link>
           <ExecutionLine ex={s.execution} />
@@ -142,7 +142,7 @@ export function PlanTodayCard({ data }: { data: BikePlanOverview }) {
             <Info>{week?.goal ? <p>{week.goal}</p> : null}<p className={week?.goal ? "mt-1" : ""}>FTP {de0(data.ftp?.watts)} W ({FTP_SOURCE[data.ftp?.source ?? "plan"]})</p></Info></h3>
           {!week && <p className="text-[11px] text-muted">{all.length && today > all[all.length - 1].date ? (data.plan?.planned_end ? "Plan beendet · jetzt gilt die Zielwoche auf „Woche“" : "Plan abgeschlossen") : "Plan beginnt bald"}</p>}
         </div>
-        <Link href="/rad/plan" className="text-xs font-semibold text-accent">Ganzer Plan →</Link>
+        <Link href="/plan/rad" className="text-xs font-semibold text-accent">Ganzer Plan →</Link>
       </div>
       {week && (
         <div className="grid grid-cols-7 gap-1" aria-label="Diese Woche">

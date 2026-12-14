@@ -114,7 +114,7 @@ export function ZwiftAtlas({ worlds }: { worlds: CycWorlds["worlds"] }) {
                 {r.route || r.title}
               </button>
               <span className="shrink-0 tabular-nums text-muted">{dm(r.date.slice(0, 10))}{r.km != null ? ` · ${de(r.km, 1)} km` : ""}</span>
-              <Link href={`/rad/${encodeURIComponent(r.activity_id)}`} className="shrink-0 text-accent underline underline-offset-4">Details</Link>
+              <Link href={`/training/rad/${encodeURIComponent(r.activity_id)}`} className="shrink-0 text-accent underline underline-offset-4">Details</Link>
             </li>
           ))}
         </ul>

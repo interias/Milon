@@ -191,7 +191,7 @@ export function RunActivityDetail({ activityId }: { activityId: string }) {
   }, [activityId, revision]);
   const current = data?.activity_id === activityId ? data : null;
   return <div className={styles.content}>
-    <Link href={`/laufen?lauf=${encodeURIComponent(activityId)}#strecken`} scroll={false} className={styles.backLink}>← Zur Laufübersicht</Link>
+    <Link href={`/training/laufen?lauf=${encodeURIComponent(activityId)}#strecken`} scroll={false} className={styles.backLink}>← Zur Laufübersicht</Link>
     {error && <div className={`${styles.panel} ${styles.empty}`} role="alert">{!current && <h1>Laufdetails</h1>}<p>{error}</p><button type="button" onClick={() => setRevision(value => value + 1)}>Erneut laden</button></div>}
     {!current ? !error && <div className={`${styles.panel} ${styles.empty}`}><h1>Laufdetails</h1><p role="status">Lauf wird geladen …</p></div>
       : !current.available ? <div className={`${styles.panel} ${styles.empty}`}><h1>Lauf nicht verfügbar</h1><p>Für diesen Lauf wurden noch keine Detaildaten importiert.</p><p>Über „Garmin aktualisieren“ in der Laufübersicht kannst du neue Aufzeichnungen abrufen.</p></div>

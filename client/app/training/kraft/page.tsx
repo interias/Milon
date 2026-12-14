@@ -111,7 +111,7 @@ export default function Kraft() {
         </div>
         <RunTrendChart label="Gesamtstärke · geglätteter Wochenverlauf" unit="Index" showPoints={false} points={series.map((point) => ({ date: point.week, value: point.smoothed }))} />
         <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-          {([["Steigende Beiträge", index.drivers_up, "text-good"], ["Fallende Beiträge", index.drivers_down, "text-bad"]] as const).map(([label, drivers, color]) => drivers?.length > 0 && <div key={label}><span className="text-muted">{label}: </span>{drivers.slice(0, 2).map((driver, i) => <span key={driver.exercise}>{i > 0 && " · "}<Link href={`/kraft/${encodeURIComponent(driver.exercise)}`} className={`${color} hover:underline`}>{driver.exercise.split(" (")[0]} {driver.pct > 0 ? "+" : ""}{de(driver.pct, 1)} %</Link></span>)}</div>)}
+          {([["Steigende Beiträge", index.drivers_up, "text-good"], ["Fallende Beiträge", index.drivers_down, "text-bad"]] as const).map(([label, drivers, color]) => drivers?.length > 0 && <div key={label}><span className="text-muted">{label}: </span>{drivers.slice(0, 2).map((driver, i) => <span key={driver.exercise}>{i > 0 && " · "}<Link href={`/training/kraft/${encodeURIComponent(driver.exercise)}`} className={`${color} hover:underline`}>{driver.exercise.split(" (")[0]} {driver.pct > 0 ? "+" : ""}{de(driver.pct, 1)} %</Link></span>)}</div>)}
         </div>
       </> : <p className="mt-4 text-sm text-muted" role="status">{status("index", !indexLoading)}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
@@ -146,7 +146,7 @@ export default function Kraft() {
         <h3 className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-accent">
           {MUSCLE_ICON[muscle] && <img src={`/img/muscle/${MUSCLE_ICON[muscle]}.png`} alt="" className="h-5 w-5 object-contain" />}{muscle}
         </h3>
-        {items.map((exercise) => <Link key={exercise.exercise} href={`/kraft/${encodeURIComponent(exercise.exercise)}`} className="flex items-center justify-between gap-3 border-b border-line py-2 hover:bg-surface-alt">
+        {items.map((exercise) => <Link key={exercise.exercise} href={`/training/kraft/${encodeURIComponent(exercise.exercise)}`} className="flex items-center justify-between gap-3 border-b border-line py-2 hover:bg-surface-alt">
           <div className="min-w-0"><p className="text-sm">{records.has(exercise.exercise) && <span title="Bestleistung in den letzten 30 Tagen">🏆 </span>}{exercise.exercise}</p><p className="mt-0.5 text-xs text-muted">Zuletzt {new Date(`${exercise.last}T12:00:00`).toLocaleDateString("de-DE")}{rules.get(exercise.exercise) && <span className="text-accent"> · {ruleChip(rules.get(exercise.exercise)!)}</span>}</p></div>
           <div className="shrink-0 text-right"><p className="text-sm font-semibold tabular-nums" title="geschätztes 1RM">{de(exercise.e1rm, 1)} kg <span className="font-normal text-muted">›</span></p></div>
         </Link>)}

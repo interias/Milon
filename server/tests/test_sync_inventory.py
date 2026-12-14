@@ -40,7 +40,7 @@ def test_canonical_link_and_stable_external_identity_survive_row_replacement(db)
                         summary_json="{}", series_json="[]", laps_json="[]", zones_json="[]",
                         quality_json="{}", fingerprint="test", fetched_at=start))
     before = api.inventory()
-    assert before["runs"] == [{"id": "run-stable", "date": "2026-09-30", "href": "/laufen/123"}]
+    assert before["runs"] == [{"id": "run-stable", "date": "2026-09-30", "href": "/training/laufen/123"}]
     with Session(db) as session:
         row = session.get(ExerciseSession, 5)
         session.delete(row)
@@ -60,7 +60,7 @@ def test_only_valid_runs_and_hevy_workouts_are_counted(db):
          Workout(external_id="hc-mirror", started_at=start, source="health_connect"))
     value = api.inventory()
     assert value["runs"] == []
-    assert value["workouts"] == [{"id": "hevy-1", "date": "2026-09-30", "href": "/kraft"}]
+    assert value["workouts"] == [{"id": "hevy-1", "date": "2026-09-30", "href": "/training/kraft"}]
 
 
 def test_daily_measurements_are_unique_and_bodyfat_only_is_not_a_weigh_day(db):
@@ -86,4 +86,4 @@ def test_nights_observe_watch_switch_and_exclude_naps(db):
          night(date(2026, 9, 26), GARMIN, "nap", False))
     value = api.inventory()
     assert {row["id"] for row in value["nights"]} == {"2026-09-24", "2026-09-25"}
-    assert next(row["href"] for row in value["nights"] if row["id"] == "2026-09-25") == "/gesundheit?night=2026-09-25"
+    assert next(row["href"] for row in value["nights"] if row["id"] == "2026-09-25") == "/koerper/alltag?night=2026-09-25"
