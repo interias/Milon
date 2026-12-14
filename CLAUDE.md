@@ -768,6 +768,12 @@ Schlankes Zwei-Container-Setup für **Docker Desktop** (verifiziert lauffähig, 
 - **Taschen** bleiben im selben Tab (Drag & Drop): Taschenplätze als eine Zeile „16 +10 +10 +6 +4“ neben dem Staub (Details im Tooltip), Plätze 40 statt 44 px, Briefkasten bleibt (Hinweis einzeilig).
 - **Gemessen (Tab-Fläche):** 375 px 2.101 → 1.259 px, 1024 px 1.538 → 971 px.
 
+## Heldenreise: Abenteuer-Tab in Unterreitern (2026-12-14)
+- **Unterreiter** (`Adventure` in `app/heldenreise/page.tsx`): **Heute & Woche** (Truhe, Aufträge, Gorm, Fest/Event), **Kämpfe** (Drache, Monatsbosse, Instanzen, Duell, Gipfel), **Welt** (Weltkarte). Nur der gewählte wird eingehängt (Code + Kartenkacheln laden erst beim Öffnen); Wahl je Gerät in localStorage `milon.hero.adventure`. „!“ am Unterreiter wie am Tab (Truhe wählbar, Tagesaufgabe offen).
+- **Sprungleiste bleibt** (Handy): ein Sprung in einen anderen Unterreiter öffnet ihn und scrollt hin. Neue Hash-Links `#ab-<abschnitt>` (z. B. `#ab-drache`) öffnen Abenteuer → richtigen Unterreiter; das Cut-Cockpit verlinkt so den Speckdrachen.
+- **Eingeklappt:** Instanzen zeigen die letzten 3 („Alle n zeigen“), das Expeditionsbuch startet zugeklappt (Zusammenfassung + „Aufklappen“, auch im Expeditionsmodus).
+- **Gemessen (Tab-Fläche):** 375 px 8.451 → 1.171 (Heute & Woche) / 2.294 (Kämpfe) / 1.840 (Welt); 1024 px 7.020 → 1.025 / 2.136 / 1.883.
+
 ## Kraft: Herleitung der Gesamtstärke (2026-12-14)
 - `strength_index().derivation`: Monatskette (`chain[{month, raw, shown}]`), letzter Monatsschritt je Übung (Gewicht, e1RM vorher/nachher, Δ, gedeckelt, Beitrag, Faktor), Basismonat des Δ. UI: Knopf „So wird gerechnet“ auf `/kraft` → `components/StrengthIndexDerivation.tsx` (6 Schritte mit deinen Zahlen). Test `test_index_derivation_recomputes_the_shown_numbers`.
 - **MTS Incline Press = Brust (2026-12-14, User-Entscheid):** `_muscle_group` kennt „incline press“/„chest press“ (vorher „Sonstige“, eigene Gruppe mit vollem Gewicht). Folge: Index 124 → 126, 3M +3,9 → +5,8 %, 12M +6,9 → +8,1 %, Gesamt +24,3 → +25,7 %. Kein Übungsname fällt mehr unter „Sonstige“. „schrägbank“ bewusst kein Stichwort (Schrägbank-Curl = Bizeps).

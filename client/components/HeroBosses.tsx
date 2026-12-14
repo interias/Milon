@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { Hero } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
 import { Icon } from "@/components/Hero";
@@ -61,7 +62,11 @@ export function HeroRaid({ data }: { data: Hero }) {
 // --- Instanzen: lange Läufe als Dungeons ---------------------------------------------------
 const TIER_COLOR: Record<string, string> = { normal: "var(--rar-blau)", heroisch: "var(--rar-lila)", mythisch: "var(--rar-orange)" };
 
+const DUNGEONS_SHOWN = 3;
+
 export function HeroDungeons({ data }: { data: Hero }) {
+  const [all, setAll] = useState(false);
+  const list = all ? data.dungeons : data.dungeons.slice(0, DUNGEONS_SHOWN);
   return (
     <Card>
       <CardTitle title="Instanzen" sub="Jeder Lauf ab 10 km · Normal ab 10 · Heroisch ab 15 · Mythisch ab 21,1 km · Kilometermarken sind die Bosse" />
@@ -69,7 +74,7 @@ export function HeroDungeons({ data }: { data: Hero }) {
         <p className="text-xs text-muted">Noch keine Instanz betreten – dein nächster Lauf ab 10 km öffnet die erste.</p>
       ) : (
         <ul className="space-y-2.5">
-          {data.dungeons.map((d) => (
+          {list.map((d) => (
             <li key={d.id} className="rounded-md border border-wow-line bg-black/25 p-2.5">
               <div className="flex items-baseline justify-between gap-2">
                 <p className="truncate font-display text-[13px] font-bold" style={{ color: TIP_YELLOW }}>{d.name}</p>
@@ -90,6 +95,8 @@ export function HeroDungeons({ data }: { data: Hero }) {
           ))}
         </ul>
       )}
+      {data.dungeons.length > DUNGEONS_SHOWN && <button type="button" onClick={() => setAll((v) => !v)} className="mt-2 text-[11px] font-semibold text-wow-gold">
+        {all ? "Nur die letzten 3 ▴" : `Alle ${data.dungeons.length} zeigen ▾`}</button>}
     </Card>
   );
 }
