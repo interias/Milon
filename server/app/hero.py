@@ -492,6 +492,10 @@ SET_GOLD = {"des Frostpfads": 1.5}  # 4er Jahreszeit-Set: Gold aus Läufen/Kraft
 SET_GOLD_DEFAULT = 1.25
 
 
+def _pct(x: float) -> str:
+    return f"{x * 100:g} %".replace(".", ",")
+
+
 def _hour(unit) -> int | None:
     t = getattr(unit, "started_at", None)
     return None if t is None or pd.isna(t) else int(t.hour)
@@ -515,6 +519,8 @@ def set_kind(suffix: str | None) -> str | None:
         return None
     if suffix == "der Nacht":
         return "nacht"
+    if suffix in hero_festivals.SUFFIXES:
+        return "fest"
     if any(suffix == s for _, s in _TIME_SUFFIX):
         return "zeit"
     if _zone_index(suffix) is not None:
@@ -586,12 +592,12 @@ def affix_text(item: dict) -> str | None:
     if k == "zeit":
         start = ([0] + [h for h, _ in _TIME_SUFFIX])[[s for _, s in _TIME_SUFFIX].index(suffix)]
         end = next(h for h, s in _TIME_SUFFIX if s == suffix)
-        return f"Angelegt: +{TIME_AFFIX_PCT:.0%} EP für Einheiten zwischen {start} und {end} Uhr."
+        return f"Angelegt: +{_pct(TIME_AFFIX_PCT)} EP für Einheiten zwischen {start} und {end} Uhr."
     zi = _zone_index(suffix)
     if zi is not None:
         if zi == 3:
-            return f"Angelegt: +{ZONE_AFFIX_PCT:.0%} EP auf die erste Einheit in Zone 4 je Woche."
-        return f"Angelegt: +{ZONE_AFFIX_PCT:.0%} EP für Läufe und Fahrten in Zone {zi + 1}."
+            return f"Angelegt: +{_pct(ZONE_AFFIX_PCT)} EP auf die erste Einheit in Zone 4 je Woche."
+        return f"Angelegt: +{_pct(ZONE_AFFIX_PCT)} EP für Läufe und Fahrten in Zone {zi + 1}."
     return None
 
 
@@ -602,23 +608,27 @@ def set_bonus_text(suffix: str | None) -> list[dict]:
         return []
     if k == "nacht":
         return [{"pieces": 2, "text": "Keine Wirkung – die Nacht gehört dem Schlaf."}]
+    if k == "fest":
+        name = hero_festivals.FESTIVALS[hero_festivals.SUFFIXES[suffix]]["name"]
+        return [{"pieces": 2, "text": f"Während „{name}“: +1 Sammelstück je Lauf beim Monats-Event und Gold +{_pct(hero_festivals.FEST_GOLD - 1)} (jeder Jahrgang zählt)."},
+                {"pieces": 4, "text": f"Während „{name}“: festliche Szene um deinen Helden."}]
     if k == "zeit":
-        return [{"pieces": 2, "text": f"+{SET_TIME_PCT:.0%} EP für Einheiten im selben Zeitfenster."},
+        return [{"pieces": 2, "text": f"+{_pct(SET_TIME_PCT)} EP für Einheiten im selben Zeitfenster."},
                 {"pieces": 4, "text": f"Erledigte Tagesaufgabe +{SET_DAILY_XP} EP."}]
     if k == "zone":
         zi = _zone_index(suffix)
         if zi <= 1:
-            return [{"pieces": 2, "text": f"+{SET_EASY_PCT:.0%} EP für lockere Einheiten (Zone 1–2)."},
+            return [{"pieces": 2, "text": f"+{_pct(SET_EASY_PCT)} EP für lockere Einheiten (Zone 1–2)."},
                     {"pieces": 4, "text": "Fokus-Bonus doppelt."}]
-        return [{"pieces": 2, "text": f"+{SET_HARD_PCT:.0%} EP für die ersten 2 harten Einheiten (Zone 3–4) je Woche."},
-                {"pieces": 4, "text": f"+{SET_HARD4_PCT:.0%} EP auf alle Trainings-EP."}]
+        return [{"pieces": 2, "text": f"+{_pct(SET_HARD_PCT)} EP für die ersten 2 harten Einheiten (Zone 3–4) je Woche."},
+                {"pieces": 4, "text": f"+{_pct(SET_HARD4_PCT)} EP auf alle Trainings-EP."}]
     if k == "saison":
         season = _season_of(suffix)
         gold = SET_GOLD.get(suffix, SET_GOLD_DEFAULT)
-        return [{"pieces": 2, "text": f"+{SET_SEASON_PCT:.0%} EP im {season}."},
+        return [{"pieces": 2, "text": f"+{_pct(SET_SEASON_PCT)} EP im {season}."},
                 {"pieces": 4, "text": f"Gold aus Läufen und Krafttrainings im {season} ×{gold:g}".replace(".", ",") + "."}]
-    return [{"pieces": 2, "text": f"+{SET_OTHER_PCT[0]:.0%} EP auf alle Trainings-EP."},
-            {"pieces": 4, "text": f"+{SET_OTHER_PCT[1]:.0%} EP auf alle Trainings-EP (statt 3 %)."}]
+    return [{"pieces": 2, "text": f"+{_pct(SET_OTHER_PCT[0])} EP auf alle Trainings-EP."},
+            {"pieces": 4, "text": f"+{_pct(SET_OTHER_PCT[1])} EP auf alle Trainings-EP (statt 3 %)."}]
 
 
 class Mods:
@@ -654,13 +664,24 @@ class Mods:
         return float(SET_DAILY_XP) if any(n >= 4 and set_kind(s) == "zeit"
                                           for s, n in _set_counts(self.gear(d)).items()) else 0.0
 
+    def fest_pieces(self, d: date) -> int:
+        """Angelegte Teile des Fests, das am Tag d läuft (jeder Jahrgang zählt)."""
+        fest = hero_festivals.active(d)
+        return sum(1 for it in self.gear(d).values() if fest and it.get("festival") == fest["key"]) if fest else 0
+
+    def fest_bonus(self, d: date) -> bool:
+        """Saisonbonus (außerhalb des EP-Deckels): ab 2 Teilen des laufenden Fests."""
+        return self.fest_pieces(d) >= 2
+
     def gold_factor(self, d: date) -> float:
-        """4er Jahreszeit-Set: Gold aus Läufen/Krafttrainings in seiner Jahreszeit (größter Faktor zählt)."""
-        f = 1.0
+        """4er Jahreszeit-Set: Gold aus Läufen/Krafttrainings in seiner Jahreszeit (größter Faktor zählt);
+        Saisonbonus des laufenden Fests multipliziert obendrauf."""
+        f = hero_festivals.FEST_GOLD if self.fest_bonus(d) else 1.0
+        g = 1.0
         for s, n in _set_counts(self.gear(d)).items():
             if n >= 4 and set_kind(s) == "saison" and _season(d.month) == _season_of(s):
-                f = max(f, SET_GOLD.get(s, SET_GOLD_DEFAULT))
-        return f
+                g = max(g, SET_GOLD.get(s, SET_GOLD_DEFAULT))
+        return f * g
 
     def gear_pct(self, d: date, kind: str, unit, ctx: dict | None = None) -> float:
         """Summe der Ausrüstungs-Boni für eine Einheit, gedeckelt auf GEAR_CAP."""
@@ -1059,6 +1080,7 @@ _CHEST_FLAVOR = {
     "gipfel": "Vom Gipfel mitgebracht – Höhenmeter für Höhenmeter in Zwift erklommen.",
     "drache": "Aus dem Hort des Speckdrachen – erkämpft Bissen für Bissen, Schritt für Schritt.",
     "verlies": "Aus einem Verlies im Nebel geborgen – je weiter der Weg, desto reicher der Hort.",
+    "fest": "Festtagsgewand – nur in diesen Tagen zu verdienen, jedes Jahr ein neuer Jahrgang.",
 }
 
 
@@ -1660,7 +1682,7 @@ def _equipment() -> dict[str, str]:
         return {e.slot: e.item_id for e in session.exec(select(HeroEquip)).all()}
 
 
-_SNAPSHOT_KEYS = ("id", "name", "set", "slot", "rarity", "reason", "source", "date")
+_SNAPSHOT_KEYS = ("id", "name", "set", "slot", "rarity", "reason", "source", "date", "ilvl", "festival")
 
 
 def _snapshot(item: dict) -> str:
@@ -1942,6 +1964,50 @@ def event_loot(daily: dict | None, events: list[dict], entries: list[dict]) -> l
     return out
 
 
+def festival_loot(runs: pd.DataFrame, indoor: pd.DataFrame, workouts: pd.DataFrame, start: date, today: date,
+                  mods: Mods, entries: list[dict]) -> list[dict]:
+    """Fest-Sets als Jahrgänge: im Festfenster (ab Starttag) geben die 1., 3., 5. und 7. Einheit (Lauf, Fahrt,
+    Krafttraining) je ein episches Teil. Stufe = Ø der am Tag angelegten Teile + 10 (ohne Ausrüstung wie Beute)."""
+    times = [t for df in (runs, indoor, workouts) if df is not None and not df.empty
+             for t in pd.to_datetime(df["started_at"]).tolist()]
+    times = sorted(t.to_pydatetime() for t in times)
+    out = []
+    for key, year, w_start, w_end in hero_festivals.windows_until(start, today):
+        fest = hero_festivals.FESTIVALS[key]
+        lo, hi = max(w_start, start), min(w_end, today)
+        units = [t for t in times if lo <= t.date() <= hi]
+        for n, slot in hero_festivals.PIECES.items():
+            if len(units) < n:
+                break
+            when = units[n - 1]
+            worn = [it["ilvl"] for it in mods.gear(when.date()).values() if it.get("ilvl")]
+            ilvl = round(sum(worn) / len(worn)) + 10 if worn else \
+                100 + 2 * _level_at(entries, when.date()) + 8 * RARITIES.index("lila")
+            out.append({"id": f"season:{key}:{year}:{slot}", "name": f"{fest['bases'][slot]} {fest['suffix']} · Jahrgang {year}",
+                        "set": fest["suffix"], "slot": slot, "slot_label": SLOTS[slot][0], "rarity": "lila",
+                        "rarity_label": RARITY_LABEL["lila"], "ilvl": ilvl, "flavor": flavor("lila", "fest"),
+                        "source": "fest", "reason": f"{'Fest-Auftrag: ' if n == 7 else ''}{n}. Einheit während „{fest['name']}“ {year}",
+                        "date": when.date().isoformat(), "festival": key, "vintage": year})
+    return out
+
+
+def festival_view(data: dict, today: date) -> dict | None:
+    """Laufendes Fest: Fenster, Einheiten bisher, verdiente Teile dieses Jahrgangs, nächstes Teil, Saisonbonus."""
+    fest = hero_festivals.active(today)
+    if not fest:
+        return None
+    lo = max(date.fromisoformat(fest["start"]), data["start"])
+    units = sum(int(((df["day"] >= lo) & (df["day"] <= today)).sum())
+                for df in (data["runs"], data["indoor"], data["workouts"]) if df is not None and not df.empty)
+    earned = [it for it in data["drops"] if it.get("festival") == fest["key"] and it.get("vintage") == fest["year"]]
+    nxt = next(((n, slot) for n, slot in hero_festivals.PIECES.items() if n > units), None)
+    pieces = data["mods"].fest_pieces(today)
+    return {**fest, "units": units, "earned": [it["id"] for it in earned], "total": len(hero_festivals.PIECES),
+            "next_at": nxt[0] if nxt else None, "next_slot": SLOTS[nxt[1]][0] if nxt else None,
+            "worn": pieces, "bonus": pieces >= 2, "scene_on": pieces >= 4,
+            "rule": "1., 3., 5. und 7. Einheit (Lauf, Fahrt, Krafttraining) im Fenster geben je ein Teil"}
+
+
 def map_loot(world: dict, start: date) -> list[dict]:
     """Beute aus Verliesen der Weltkarte (ab Starttag); Gegenstandsstufe folgt der Stufe des Verlieses."""
     out = []
@@ -2146,6 +2212,7 @@ def _load(today: date) -> dict:
             factor = 1.5 if mods.talent(50, won) == "bossjaeger" else 1.0
             extra.append((won, b["xp"] * factor, b["name"], "boss"))
     base["other"], base["checkins"] = other, _safe(_checkin_days, {})
+    base["fest_bonus"] = mods.fest_bonus
     daily = _safe(lambda: hero_events.dailies(start, today, base), None)
     if daily:
         extra += [(d, xp + mods.daily_bonus(d), title, "taeglich") for d, xp, title in daily["xp"]]
@@ -2247,6 +2314,7 @@ def _load(today: date) -> dict:
     loot += _safe(lambda: climb_loot(climb_events, book["entries"]), [])
     loot += _safe(lambda: dragon_loot(dragon_events, book["entries"]), [])
     loot += _safe(lambda: map_loot(world, start), [])
+    loot += _safe(lambda: festival_loot(runs, indoor, workouts, start, today, mods, book["entries"]), [])
     loot += _safe(lambda: live_event_loot(live_events, book["entries"]), [])
     return {"runs": runs, "indoor": indoor, "workouts": workouts, "steps": steps, "sick": sick, "book": book,
             "protein": protein, "protein_target": target, "sleep": sleep, "buffs": buffs, "spec_hist": spec_hist,
@@ -2356,6 +2424,7 @@ def overview(today: date | None = None) -> dict:
         "dreams": data["dreams"],
         "daily": {k: v for k, v in data["daily"].items() if k in ("today", "streak", "last7")} if data["daily"] else None,
         "event": next((e for e in data["events"] if e["month"] == today.replace(day=1).isoformat()), None),
+        "festival": _safe(lambda: festival_view(data, today), None),
         "duels": {"last": data["duels"][-1] if data["duels"] else None,
                   "won": sum(1 for d in data["duels"] if d["won"]), "total": len(data["duels"]),
                   "shadows": [hero_extras.shadow(runs, today, 91, "vor 3 Monaten"),

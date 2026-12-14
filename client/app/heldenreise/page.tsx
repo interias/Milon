@@ -7,7 +7,7 @@ import { play } from "@/lib/hero-sound";
 import { applyEquip, applyEquipBest, applyItems, applyOutfit, applyUnequip } from "@/lib/hero-gear";
 import { HeroOutfits, OutfitSuggestion, type OutfitActions } from "@/components/HeroOutfits";
 import { WelcomeBack, useLastVisit } from "@/components/HeroLife";
-import { HeroEvent, HeroTrainer } from "@/components/HeroEvents";
+import { HeroEvent, HeroFestival, HeroTrainer } from "@/components/HeroEvents";
 import { HeroDuel, HeroMounts, HeroMythic, HeroSagaCard } from "@/components/HeroDuels";
 import { HeroAuction, HeroPotions } from "@/components/HeroTrade";
 import { HeroClimbCard, HeroDreamsCard } from "@/components/HeroClimb";
@@ -191,7 +191,7 @@ export default function Heldenreise() {
                   {hero.dragon && <div id="ab-drache" className="scroll-mt-32"><HeroDragonCard data={hero} /></div>}
                   <div className="grid items-start gap-4 @3xl:grid-cols-2 [&>*]:min-w-0 [&>*]:scroll-mt-32">
                     <div id="ab-gorm"><HeroTrainer data={hero} /></div>
-                    <div id="ab-event"><HeroEvent data={hero} /></div>
+                    <div id="ab-event" className="space-y-4"><HeroFestival data={hero} /><HeroEvent data={hero} /></div>
                   </div>
                   <div className="grid items-start gap-4 @3xl:grid-cols-2 [&>*]:min-w-0 [&>*]:scroll-mt-32">
                     <div id="ab-truhe"><HeroVaultCard data={hero} onClaim={claim} /></div>

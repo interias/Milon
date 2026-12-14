@@ -7,7 +7,7 @@ import { dm } from "@/lib/format";
 
 const TIP_YELLOW = "#ffd100";
 const HELM = <><path d="M12 2a8 8 0 0 0-8 8v4h16v-4a8 8 0 0 0-8-8Z" /><path d="M4 14v3a2 2 0 0 0 2 2h3l3 3 3-3h3a2 2 0 0 0 2-2v-3" /><path d="M9 14v2" /><path d="M15 14v2" /></>;
-const EVENT_COLOR: Record<string, string> = { blaetter: "#ff8a3d", schnee: "#9fd8ff", blueten: "#ff9ec7", gluehwuermchen: "#ffe066", funken: "#ffb347" };
+const EVENT_COLOR: Record<string, string> = { blaetter: "#ff8a3d", schnee: "#9fd8ff", blueten: "#ff9ec7", gluehwuermchen: "#ffe066", funken: "#ffb347", eier: "#ff9ec7" };
 
 // --- Questgeber: Meister Gorm + Tagesaufgabe -----------------------------------------------
 export function HeroTrainer({ data }: { data: Hero }) {
@@ -84,6 +84,36 @@ export function HeroEvent({ data }: { data: Hero }) {
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#0a0807]"><div className="h-full rounded-full" style={{ width: `${pct * 100}%`, background: col }} /></div>
       <p className="mt-1 text-[11px]" style={{ color: e.done ? "#1eff00" : "var(--color-muted)" }}>
         {e.done ? `Abgeschlossen am ${dm(e.done_on!)} – die Festtagsbeute liegt in deinen Taschen.` : `${e.tokens}/${e.goal} ${e.token}`}
+      </p>
+    </Card>
+  );
+}
+// --- Fest mit Jahrgangs-Set (Osterzeit, Sonnenwende, Herbstfest, Winterhauch) ----------------
+export function HeroFestival({ data }: { data: Hero }) {
+  const f = data.festival;
+  if (!f) return null;
+  const col = EVENT_COLOR[f.scene] ?? TIP_YELLOW;
+  const slots = ["Kopf", "Schultern", "Brust", "Füße"];
+  const items = f.earned.map((id) => data.inventory.find((it) => it.id === id)).filter(Boolean);
+  return (
+    <Card>
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="font-display text-base font-bold" style={{ color: col }}>{f.glyph} {f.name} · Jahrgang {f.year}</h3>
+        <span className="text-[11px] text-muted">{dm(f.start)}–{dm(f.end)}</span>
+      </div>
+      <p className="text-[12px] text-muted">{f.rule}. Bisher {f.units} Einheit{f.units === 1 ? "" : "en"}
+        {f.next_at ? ` · nächstes Teil (${f.next_slot}) bei Einheit ${f.next_at}` : " · Set komplett"}.</p>
+      <div className="mt-2 grid grid-cols-4 gap-1.5">
+        {slots.map((label, i) => {
+          const got = i < f.earned.length;
+          return <span key={label} className="rounded border px-1.5 py-1 text-center text-[11px]"
+                       style={{ borderColor: got ? "var(--rar-lila)" : "#3a2d1a", color: got ? "var(--rar-lila)" : "#5a4a35" }}>
+            {got ? "✓ " : ""}{label}</span>;
+        })}
+      </div>
+      {items.length > 0 && <p className="mt-1.5 text-[12px]">{items.map((it, i) => <span key={it!.id}>{i ? ", " : ""}<HeroLink name={it!.name} color="var(--rar-lila)" item={it!} /></span>)}</p>}
+      <p className="mt-1.5 text-[11px]" style={{ color: f.bonus ? "#1eff00" : "var(--color-muted)" }}>
+        Saisonbonus {f.bonus ? "aktiv" : `ab 2 angelegten Teilen (jetzt ${f.worn})`}: +1 Sammelstück je Lauf, Gold +25 %{f.scene_on ? " · Festszene an" : " · ab 4 Teilen Festszene"}.
       </p>
     </Card>
   );
