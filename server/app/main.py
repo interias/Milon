@@ -19,7 +19,7 @@ from .api import strength_log as strength_log_api
 from .api import page as page_api
 from . import cache_warmer
 from .compute_gate import ComputeGate
-from .config import DATA_DIR, PROGRESS_DIR, settings
+from .config import DATA_DIR, settings
 from .db import init_db
 from .sync import scheduler
 
@@ -93,8 +93,8 @@ app.include_router(scale_api.router)
 app.include_router(strength_log_api.router)
 app.include_router(page_api.router)
 
-# Statische Auslieferung der Fortschritts-Fotos
-app.mount("/media/progress", StaticFiles(directory=str(PROGRESS_DIR)), name="progress-media")
+# Fortschritts-Fotos (+ Vorschaubilder ?w=), dauerhaft cachebar
+app.include_router(progress.media_router)
 COACH_IMAGES_DIR = DATA_DIR / "coach-images"
 COACH_IMAGES_DIR.mkdir(exist_ok=True)
 app.mount("/media/coach-images", StaticFiles(directory=str(COACH_IMAGES_DIR)), name="coach-images")

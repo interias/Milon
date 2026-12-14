@@ -3,12 +3,16 @@ Bilder werden serverseitig vereinheitlicht (RGB, max. Kante 1080 px, JPEG q85) u
 statischen Dateisystem (data/progress/) abgelegt. Ausgeliefert über /media/progress/<datei>."""
 from __future__ import annotations
 
+import os
+import re
 import uuid
 from datetime import date as date_cls
 from datetime import datetime
 from io import BytesIO
+from pathlib import Path
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from PIL import Image, ImageOps
 from sqlalchemy import select
 from sqlmodel import Session
@@ -54,8 +58,51 @@ def _unlink(filename: str | None) -> None:
     if filename:
         try:
             (PROGRESS_DIR / filename).unlink(missing_ok=True)
+            for width in THUMB_WIDTHS:
+                (THUMB_DIR / str(width) / filename).unlink(missing_ok=True)
         except OSError:
             pass
+
+
+# Vorschaubilder (Phase 3): /media/progress/<datei>?w=320 — einmal erzeugt, liegen unter
+# data/progress/thumbs/<breite>/. Dateinamen sind zufällige IDs, ein Bild ändert sich nie unter
+# seinem Namen (neues Foto = neuer Name) → dauerhaft cachebar.
+THUMB_DIR = PROGRESS_DIR / "thumbs"
+THUMB_WIDTHS = (160, 320, 640)
+THUMB_Q = 80
+IMMUTABLE = "public, max-age=31536000, immutable"
+_NAME = re.compile(r"^[0-9a-f]{32}\.jpg$")
+
+media_router = APIRouter(prefix="/media/progress", tags=["progress"])
+
+
+def thumbnail(filename: str, width: int) -> Path:
+    """Pfad des Vorschaubilds (erzeugt es beim ersten Aufruf). Nie breiter als das Original."""
+    target = THUMB_DIR / str(width) / filename
+    if target.exists():
+        return target
+    with Image.open(PROGRESS_DIR / filename) as img:
+        img = img.convert("RGB")
+        if img.width > width:
+            img = img.resize((width, round(img.height * width / img.width)), Image.Resampling.LANCZOS)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_suffix(".tmp")
+        img.save(tmp, "JPEG", quality=THUMB_Q, optimize=True, progressive=True)
+        os.replace(tmp, target)  # atomar: parallele Abrufe sehen nie eine halbe Datei
+    return target
+
+
+@media_router.get("/{filename}")
+def media(filename: str, w: int | None = None) -> FileResponse:
+    if not _NAME.match(filename) or not (PROGRESS_DIR / filename).is_file():
+        raise HTTPException(404, "Foto nicht gefunden")
+    if w is None:
+        path = PROGRESS_DIR / filename
+    elif w in THUMB_WIDTHS:
+        path = thumbnail(filename, w)
+    else:
+        raise HTTPException(422, f"Breite muss eine von {THUMB_WIDTHS} sein")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": IMMUTABLE})
 
 
 @router.get("")

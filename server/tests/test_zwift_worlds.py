@@ -79,6 +79,8 @@ def test_map_image_is_fetched_once_and_cached(tmp_path, monkeypatch):
     first = http.get("/metrics/cycling/map/watopia.jpg")
     assert first.status_code == 200 and first.headers["content-type"] == "image/jpeg"
     assert http.get("/metrics/cycling/map/watopia.jpg").content == first.content
+    assert "immutable" not in first.headers["cache-control"]
+    assert "immutable" in http.get("/metrics/cycling/map/watopia.jpg?v=2").headers["cache-control"]
     assert calls == ["https://cdn.zwift.com/static/images/maps/MiniMap_Watopia_2.png"]
     assert (tmp_path / "maps" / "watopia.jpg").exists()
     assert http.get("/metrics/cycling/map/atlantis.jpg").status_code == 404

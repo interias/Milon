@@ -145,7 +145,7 @@ export default function Fortschritt() {
                   {VIEWS.filter(([view]) => e.photos[view]).map(([view, label]) => (
                     <button type="button" key={view} onClick={() => setViewer({ entry: e, view })} aria-label={`${label} vom ${entryDate(e.taken_on)} vergrößern`} className="block min-w-0 rounded-lg text-left focus-visible:outline-accent">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={mediaUrl(e.photos[view]!)} alt={label} loading="lazy" className="aspect-[3/4] w-full rounded-lg object-cover" />
+                      <img src={mediaUrl(e.photos[view]!, 320)} srcSet={`${mediaUrl(e.photos[view]!, 320)} 320w, ${mediaUrl(e.photos[view]!, 640)} 640w`} sizes="(min-width: 640px) 20vw, 50vw" alt={label} loading="lazy" decoding="async" className="aspect-[3/4] w-full rounded-lg object-cover" />
                       <span className="mt-1 block text-center text-xs text-muted">{label}</span>
                     </button>
                   ))}
