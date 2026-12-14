@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type AppSettings, type SettingsUpdate } from "@/lib/api";
-import { Card, CardTitle, PageTitle, Loading, ApiError } from "@/components/ui";
+import { Card, CardTitle, PageTitle, Loading, ApiError, Disclosure } from "@/components/ui";
 import CoachGoals from "@/components/CoachGoals";
 import { Info } from "@/components/Info";
 import { SourceStatus } from "@/components/SourceStatus";
@@ -39,6 +39,8 @@ function BudgetBar({ b }: { b: AppSettings["llm_budget"] }) {
     </div>
   );
 }
+
+const SECTIONS = [["set-koerper", "Körper & Ziele"], ["set-training", "Training"], ["set-coach", "Coach"], ["set-wetter", "Wetter"], ["set-automatik", "Automatik"], ["set-zugaenge", "Zugänge"]] as const;
 
 export default function Einstellungen() {
   const [s, setS] = useState<AppSettings | null>(null);
@@ -172,10 +174,105 @@ export default function Einstellungen() {
   return (
     <>
       <PageTitle title="Einstellungen" sub="Coach-Ziele, Keys, Modell & Automatik · lokal gespeichert" />
+      <nav aria-label="Bereiche der Einstellungen" className="-mt-1 mb-4 flex flex-wrap gap-2">
+        {SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`} className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-accent hover:border-accent">{label}</a>)}
+      </nav>
 
-      <CoachGoals />
-
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="space-y-2">
+        <Disclosure title="Körper & Ziele" hint="Größe, Geburtsdatum, Protein- und Kalorienziel" anchors={["set-koerper"]}>
+          <div id="set-koerper" className="scroll-mt-28 space-y-4">
+        <Card className="md:col-span-2">
+          <CardTitle title="Körper" sub="Für den Ruheumsatz in der Energiebilanz (Mifflin-St Jeor)" />
+          <div className="flex flex-wrap gap-3">
+            <label className="block w-40">
+              <span className="mb-1 block text-[11px] text-muted">Größe in cm</span>
+              <input type="number" inputMode="decimal" min={100} max={250} step={1}
+                value={height} onChange={(e) => setHeight(e.target.value)} placeholder="z. B. 178" className={INPUT} />
+            </label>
+            <label className="block w-48">
+              <span className="mb-1 block text-[11px] text-muted">Geburtsdatum</span>
+              <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} className={INPUT} />
+            </label>
+            <label className="block w-48">
+              <span className="mb-1 block text-[11px] text-muted">Protein-Ziel in g/Tag</span>
+              <input type="number" inputMode="decimal" min={0} max={400} step={5}
+                value={protein} onChange={(e) => setProtein(e.target.value)} placeholder="leer = 1,8 g/kg" className={INPUT} />
+            </label>
+            <label className="block w-48">
+              <span className="mb-1 block text-[11px] text-muted">Kalorienziel in kcal/Tag</span>
+              <input type="number" inputMode="decimal" min={0} max={6000} step={50}
+                value={kcalGoal} onChange={(e) => setKcalGoal(e.target.value)} placeholder="leer = automatisch" className={INPUT} />
+            </label>
+          </div>
+        </Card>
+          </div>
+        </Disclosure>
+        <Disclosure title="Training" hint="Puls-Zonen, FTP, Laufband" anchors={["set-training"]}>
+          <div id="set-training" className="scroll-mt-28 space-y-4">
+        <Card className="md:col-span-2">
+          <CardTitle title="Laufen · Puls-Zonen" sub={<>
+            <p>Basis für die Karte „Pace je Puls-Zone“ auf der Laufen-Seite</p>
+            <p>Zonen-Grenzen: Z1 &lt;70 % · Z2 70–80 % · Z3 80–90 % · Z4 ≥90 % von HFmax.
+            <strong> 0</strong> = automatisch aus den Daten ableiten (robustes 95.-Perzentil, Boden 180) —
+            fest eingetragen ist robuster gegen Sensor-Ausreißer.</p>
+          </>} />
+          <label className="block max-w-xs">
+            <span className="mb-1 block text-[11px] text-muted">Maximalpuls (HFmax) in bpm</span>
+            <input
+              type="number" inputMode="numeric" min={0} max={230} step={1}
+              value={hrMax} onChange={(e) => setHrMax(e.target.value)}
+              placeholder="z. B. 180" className={INPUT}
+            />
+          </label>
+        </Card>
+        <Card className="md:col-span-2">
+          <CardTitle title="Rad · FTP" sub={<>
+            <p>Basis für Leistungszonen, IF und TSS der Indoor-Fahrten (Zwift/Rolle)</p>
+            <p><strong>0</strong> = automatisch: eFTP aus deinen Fahrten (95 % der besten 20 min der letzten 90 Tage),
+            ohne brauchbare Fahrt Garmins FTP. Solange nur lockere Fahrten vorliegen (Wert unter 85 % der Garmin-FTP), gilt Garmins FTP als Untergrenze. Ein fester Wert übersteuert die Schätzung.</p>
+          </>} />
+          <label className="block max-w-xs">
+            <span className="mb-1 block text-[11px] text-muted">FTP in Watt</span>
+            <input
+              type="number" inputMode="numeric" min={0} max={1000} step={1}
+              value={ftp} onChange={(e) => setFtp(e.target.value)}
+              placeholder="0 = automatisch" className={INPUT}
+            />
+          </label>
+        </Card>
+        <Card className="md:col-span-2">
+          <CardTitle title="Laufband" sub={<>
+            <p>Walking-Pad unterm Schreibtisch · Sessions kommen vom Recorder auf dem PC (tools/walkpad)</p>
+            <p>Das Pad meldet keine Schritte: Schritte = Distanz ÷ Schrittlänge (gilt auch rückwirkend). Kalibrieren: 100 Schritte zählen und
+            die Distanz-Anzeige des Pads durch 100 teilen. Die Steigung stellst du am Pad von Hand ein; sie wird nicht übertragen.</p>
+          </>} />
+          <div className="flex flex-wrap gap-4">
+            <label className="block w-40">
+              <span className="mb-1 block text-[11px] text-muted">Schrittlänge in m</span>
+              <input type="number" inputMode="decimal" min={0.3} max={1.5} step={0.01} value={stride} onChange={(e) => setStride(e.target.value)} className={INPUT} />
+            </label>
+            <label className="block w-40">
+              <span className="mb-1 block text-[11px] text-muted">Steigung in % (6 = Klappe oben, 0 = weg)</span>
+              <input type="number" inputMode="decimal" min={0} max={15} step={1} value={padIncline} onChange={(e) => setPadIncline(e.target.value)} className={INPUT} />
+            </label>
+            <label className="block w-40">
+              <span className="mb-1 block text-[11px] text-muted">Höchsttempo Fernbedienung (km/h)</span>
+              <input type="number" inputMode="decimal" min={1} max={6} step={0.1} value={padMax} onChange={(e) => setPadMax(e.target.value)} className={INPUT} />
+            </label>
+            <label className="block w-40">
+              <span className="mb-1 block text-[11px] text-muted">Gym-Laufband (Hevy): Standard-Steigung in %</span>
+              <input type="number" inputMode="decimal" min={0} max={20} step={0.5} value={gymIncline} onChange={(e) => setGymIncline(e.target.value)} className={INPUT} />
+            </label>
+            <label className="flex items-center gap-2 self-end pb-2 text-sm">
+              <input type="checkbox" checked={padUpload} onChange={(e) => setPadUpload(e.target.checked)} />Walks zu Garmin Connect hochladen
+            </label>
+          </div>
+        </Card>
+          </div>
+        </Disclosure>
+        <Disclosure title="Coach" hint="Ziele, KI-Anbieter, Modell, Budget" anchors={["set-coach"]}>
+          <div id="set-coach" className="scroll-mt-28 space-y-4">
+          <CoachGoals />
         <Card className="md:col-span-2">
           <CardTitle title="Coach · KI-Anbieter" sub="Anthropic (Claude) oder OpenRouter — greift sofort, ohne .env-Editieren" />
           <div className="grid gap-4 md:grid-cols-2">
@@ -222,112 +319,10 @@ export default function Einstellungen() {
             </div>
           </div>
         </Card>
-
-        <Card>
-          <CardTitle title="Automatik" sub={<>
-            <p>Geplante Syncs (Hevy / Ernährung / Health Connect)</p>
-            <p>Hevy alle 6 h · BISS jede Minute bzw. FDDB alle 30 min · HC-Ordner-Scan alle 10 min. Manuell über „↻ Daten aktualisieren".</p>
-            <p>Ernährungstagebuch: Nur die gewählte Quelle wird abgerufen. Der FDDB-Zugang bleibt gespeichert, die alten FDDB-Tage bleiben erhalten.</p>
-          </>} />
-          <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" checked={scheduler} onChange={(e) => setScheduler(e.target.checked)} className="h-5 w-5" style={{ accentColor: "var(--color-accent)" }} />
-            Scheduler aktiv
-          </label>
-          <label className="mt-4 block text-sm">Ernährungstagebuch
-            <select value={food} onChange={(e) => setFood(e.target.value as "biss" | "fddb")} className={INPUT}>
-              <option value="biss">BISS (eigene App, ab {new Date(s.biss_since).toLocaleDateString("de-DE")})</option>
-              <option value="fddb">FDDB (Rückfall)</option>
-            </select>
-          </label>
-        </Card>
-
-        <Card className="md:col-span-2">
-          <CardTitle title="Körper" sub="Für den Ruheumsatz in der Energiebilanz (Mifflin-St Jeor)" />
-          <div className="flex flex-wrap gap-3">
-            <label className="block w-40">
-              <span className="mb-1 block text-[11px] text-muted">Größe in cm</span>
-              <input type="number" inputMode="decimal" min={100} max={250} step={1}
-                value={height} onChange={(e) => setHeight(e.target.value)} placeholder="z. B. 178" className={INPUT} />
-            </label>
-            <label className="block w-48">
-              <span className="mb-1 block text-[11px] text-muted">Geburtsdatum</span>
-              <input type="date" value={birth} onChange={(e) => setBirth(e.target.value)} className={INPUT} />
-            </label>
-            <label className="block w-48">
-              <span className="mb-1 block text-[11px] text-muted">Protein-Ziel in g/Tag</span>
-              <input type="number" inputMode="decimal" min={0} max={400} step={5}
-                value={protein} onChange={(e) => setProtein(e.target.value)} placeholder="leer = 1,8 g/kg" className={INPUT} />
-            </label>
-            <label className="block w-48">
-              <span className="mb-1 block text-[11px] text-muted">Kalorienziel in kcal/Tag</span>
-              <input type="number" inputMode="decimal" min={0} max={6000} step={50}
-                value={kcalGoal} onChange={(e) => setKcalGoal(e.target.value)} placeholder="leer = automatisch" className={INPUT} />
-            </label>
           </div>
-        </Card>
-
-        <Card className="md:col-span-2">
-          <CardTitle title="Laufen · Puls-Zonen" sub={<>
-            <p>Basis für die Karte „Pace je Puls-Zone“ auf der Laufen-Seite</p>
-            <p>Zonen-Grenzen: Z1 &lt;70 % · Z2 70–80 % · Z3 80–90 % · Z4 ≥90 % von HFmax.
-            <strong> 0</strong> = automatisch aus den Daten ableiten (robustes 95.-Perzentil, Boden 180) —
-            fest eingetragen ist robuster gegen Sensor-Ausreißer.</p>
-          </>} />
-          <label className="block max-w-xs">
-            <span className="mb-1 block text-[11px] text-muted">Maximalpuls (HFmax) in bpm</span>
-            <input
-              type="number" inputMode="numeric" min={0} max={230} step={1}
-              value={hrMax} onChange={(e) => setHrMax(e.target.value)}
-              placeholder="z. B. 180" className={INPUT}
-            />
-          </label>
-        </Card>
-
-        <Card className="md:col-span-2">
-          <CardTitle title="Rad · FTP" sub={<>
-            <p>Basis für Leistungszonen, IF und TSS der Indoor-Fahrten (Zwift/Rolle)</p>
-            <p><strong>0</strong> = automatisch: eFTP aus deinen Fahrten (95 % der besten 20 min der letzten 90 Tage),
-            ohne brauchbare Fahrt Garmins FTP. Solange nur lockere Fahrten vorliegen (Wert unter 85 % der Garmin-FTP), gilt Garmins FTP als Untergrenze. Ein fester Wert übersteuert die Schätzung.</p>
-          </>} />
-          <label className="block max-w-xs">
-            <span className="mb-1 block text-[11px] text-muted">FTP in Watt</span>
-            <input
-              type="number" inputMode="numeric" min={0} max={1000} step={1}
-              value={ftp} onChange={(e) => setFtp(e.target.value)}
-              placeholder="0 = automatisch" className={INPUT}
-            />
-          </label>
-        </Card>
-
-        <Card className="md:col-span-2">
-          <CardTitle title="Laufband" sub={<>
-            <p>Walking-Pad unterm Schreibtisch · Sessions kommen vom Recorder auf dem PC (tools/walkpad)</p>
-            <p>Das Pad meldet keine Schritte: Schritte = Distanz ÷ Schrittlänge (gilt auch rückwirkend). Kalibrieren: 100 Schritte zählen und
-            die Distanz-Anzeige des Pads durch 100 teilen. Die Steigung stellst du am Pad von Hand ein; sie wird nicht übertragen.</p>
-          </>} />
-          <div className="flex flex-wrap gap-4">
-            <label className="block w-40">
-              <span className="mb-1 block text-[11px] text-muted">Schrittlänge in m</span>
-              <input type="number" inputMode="decimal" min={0.3} max={1.5} step={0.01} value={stride} onChange={(e) => setStride(e.target.value)} className={INPUT} />
-            </label>
-            <label className="block w-40">
-              <span className="mb-1 block text-[11px] text-muted">Steigung in % (6 = Klappe oben, 0 = weg)</span>
-              <input type="number" inputMode="decimal" min={0} max={15} step={1} value={padIncline} onChange={(e) => setPadIncline(e.target.value)} className={INPUT} />
-            </label>
-            <label className="block w-40">
-              <span className="mb-1 block text-[11px] text-muted">Höchsttempo Fernbedienung (km/h)</span>
-              <input type="number" inputMode="decimal" min={1} max={6} step={0.1} value={padMax} onChange={(e) => setPadMax(e.target.value)} className={INPUT} />
-            </label>
-            <label className="block w-40">
-              <span className="mb-1 block text-[11px] text-muted">Gym-Laufband (Hevy): Standard-Steigung in %</span>
-              <input type="number" inputMode="decimal" min={0} max={20} step={0.5} value={gymIncline} onChange={(e) => setGymIncline(e.target.value)} className={INPUT} />
-            </label>
-            <label className="flex items-center gap-2 self-end pb-2 text-sm">
-              <input type="checkbox" checked={padUpload} onChange={(e) => setPadUpload(e.target.checked)} />Walks zu Garmin Connect hochladen
-            </label>
-          </div>
-        </Card>
-
+        </Disclosure>
+        <Disclosure title="Wetter" hint="Orte für Wetter und Laufempfehlung" anchors={["set-wetter"]}>
+          <div id="set-wetter" className="scroll-mt-28 space-y-4">
         <Card className="md:col-span-2">
           <CardTitle title="Wetter · Orte" sub="Tagesverlauf oben auf der Übersicht (Open-Meteo, ohne Konto) · auf der Karte durchblätterbar" />
           {places.length > 0 && <ul className="mb-3 max-w-md divide-y divide-line rounded-lg border border-line">
@@ -347,7 +342,32 @@ export default function Einstellungen() {
             Höchstens 8 Orte; ohne Orte ist die Wetterkarte ausgeblendet.
           </p>
         </Card>
-
+          </div>
+        </Disclosure>
+        <Disclosure title="Automatik & Datenquellen" hint="Abrufe, Ernährungsquelle, Stand je Quelle" anchors={["set-automatik"]}>
+          <div id="set-automatik" className="scroll-mt-28 space-y-4">
+        <Card>
+          <CardTitle title="Automatik" sub={<>
+            <p>Geplante Syncs (Hevy / Ernährung / Health Connect)</p>
+            <p>Hevy alle 6 h · BISS jede Minute bzw. FDDB alle 30 min · HC-Ordner-Scan alle 10 min. Manuell über „↻ Daten aktualisieren".</p>
+            <p>Ernährungstagebuch: Nur die gewählte Quelle wird abgerufen. Der FDDB-Zugang bleibt gespeichert, die alten FDDB-Tage bleiben erhalten.</p>
+          </>} />
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" checked={scheduler} onChange={(e) => setScheduler(e.target.checked)} className="h-5 w-5" style={{ accentColor: "var(--color-accent)" }} />
+            Scheduler aktiv
+          </label>
+          <label className="mt-4 block text-sm">Ernährungstagebuch
+            <select value={food} onChange={(e) => setFood(e.target.value as "biss" | "fddb")} className={INPUT}>
+              <option value="biss">BISS (eigene App, ab {new Date(s.biss_since).toLocaleDateString("de-DE")})</option>
+              <option value="fddb">FDDB (Rückfall)</option>
+            </select>
+          </label>
+        </Card>
+          <SourceStatus />
+          </div>
+        </Disclosure>
+        <Disclosure title="Zugänge" hint="Keys und Logins der Quellen" anchors={["set-zugaenge"]}>
+          <div id="set-zugaenge" className="scroll-mt-28 space-y-4">
         <Card className="md:col-span-2">
           <CardTitle title="Quellen-Zugänge" />
           <div className="grid gap-3 sm:grid-cols-2">
@@ -363,6 +383,8 @@ export default function Einstellungen() {
             {secret("fddb_phpsessid", "FDDB PHPSESSID")}
           </div>
         </Card>
+          </div>
+        </Disclosure>
       </div>
 
       {msg && <p className={`mt-3 text-sm font-semibold ${msg.startsWith("Fehler") ? "text-bad" : "text-good"}`}>{msg}</p>}
@@ -373,7 +395,6 @@ export default function Einstellungen() {
       >
         {busy ? "speichert …" : "Speichern"}
       </button>
-      <SourceStatus />
     </>
   );
 }
