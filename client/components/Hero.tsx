@@ -5,6 +5,7 @@ import type { Achievement, Hero, HeroAttribute, HeroBuff, HeroItem, HeroVault, R
 import { Card, CardTitle } from "@/components/ui";
 import { Dialog } from "@/components/Dialog";
 import { de0, dm } from "@/lib/format";
+import { CLASS_COLOR, CLASS_NAME, ClassMap, ClassReading } from "@/components/HeroClassMap";
 import { AttributeRadar, HeroFigure } from "@/components/HeroVisuals";
 import { Companion, HeroScene, SoundToggle } from "@/components/HeroLife";
 import { play } from "@/lib/hero-sound";
@@ -335,50 +336,28 @@ function SpecChooser({ data, onChoose, onClose }: { data: Hero; onChoose: (spec:
   );
 }
 
-const CLASS_COLOR: Record<string, string> = { krieger: "#c69b6d", todesritter: "#c41e3a", druide: "#ff7c0a", paladin: "#f48cba",
-  jaeger: "#aad372", schurke: "#fff468", moench: "#00ff98", schamane: "#0070dd" };
-const CLASS_NAME: Record<string, string> = { krieger: "Krieger", todesritter: "Todesritter", druide: "Druide", paladin: "Paladin",
-  jaeger: "Jäger", schurke: "Schurke", moench: "Mönch", schamane: "Schamane" };
-
-const CLASS_COL: Record<string, string> = { krieger: "kraft", todesritter: "kraft", druide: "hybrid", paladin: "hybrid",
-  jaeger: "ausdauer", schurke: "ausdauer" };
-const COL_NAME: Record<string, string> = { kraft: "Kraft", hybrid: "Hybrid", ausdauer: "Ausdauer" };
-
-/** Warum diese Klasse? Regel, eigene Position, Abstand zur Nachbarklasse und Verlauf der letzten Wochen. */
+/** Warum diese Klasse? Regel, Klassenkarte, Abstand zur Nachbarklasse und Wechsel der letzten Wochen. */
 function ClassBreakdown({ data, onClose }: { data: Hero; onClose: () => void }) {
   const h = data.hero;
   const d = h.class_detail;
-  const hist = (h.class_history ?? []).filter((p) => p.share != null);
-  const share = d?.endurance_share;
-  const pct = (v: number) => `${Math.round(v * 100)} %`;
-  const zones: [string, number, number][] = d ? [["krieger", 0, d.krieger_max], ["druide", d.krieger_max, d.jaeger_min], ["jaeger", d.jaeger_min, 1]] : [];
-  const W = 300, H = 90;
-  const px = (i: number) => hist.length > 1 ? (i / (hist.length - 1)) * W : W / 2;
-  const py = (v: number) => H - v * H;
+  const hist = h.class_history ?? [];
+  const col = (k: string) => (["krieger", "todesritter"].includes(k) ? "kraft" : ["jaeger", "schurke"].includes(k) ? "ausdauer" : "hybrid");
   return (
     <Dialog title={`Warum ${h.class_label}?`} onClose={onClose}>
       {!d ? <p className="text-sm text-muted">{h.class_desc}</p> : <div className="space-y-4 text-sm">
         <p className="text-muted">Die Klasse folgt deinen <b className="text-ink">Trainings-EP der letzten 90 Tage</b> ({dm(d.from)}–{dm(d.to)}):
-          Wie viel davon kommt aus Ausdauer (Laufen + Rad) und wie viel aus Kraft? Alltag zählt nur für den Mönch.</p>
+          links–rechts, wie viel aus Ausdauer (Laufen + Rad) statt Kraft kommt; unten–oben, wie hart du trainierst. Alltag zählt nur für den Mönch.</p>
 
         {d.monk_reason ? <p className="rounded-md border px-3 py-2" style={{ borderColor: CLASS_COLOR.moench }}>
           <b style={{ color: CLASS_COLOR.moench }}>Mönch</b>, weil: {d.monk_reason}.</p> : null}
 
-        {share != null && <div>
-          <p className="mb-1.5 font-display text-[11px] uppercase tracking-wider text-muted">Ausdauer-Anteil deiner Trainings-EP</p>
-          <div className="relative h-7 overflow-hidden rounded-md border border-black">
-            {zones.map(([k, a, b]) => <div key={k} className="absolute inset-y-0 grid place-items-center text-[11px] font-bold text-black/80"
-              style={{ left: `${a * 100}%`, width: `${(b - a) * 100}%`, background: `${CLASS_COLOR[k]}${CLASS_COL[k] === CLASS_COL[h.class] ? "" : "66"}` }}>{COL_NAME[CLASS_COL[k]]}</div>)}
-            <div className="absolute inset-y-0 w-1 -translate-x-1/2 bg-white shadow-[0_0_0_1px_#000]" style={{ left: `${share * 100}%` }} />
-          </div>
-          <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted">
-            <span>0 % · nur Kraft</span><span>{pct(d.krieger_max)}</span><span>{pct(d.jaeger_min)}</span><span>100 % · nur Ausdauer</span>
-          </div>
-          <p className="mt-2">Du stehst bei <b style={{ color: TIP_YELLOW }}>{pct(share)}</b> Ausdauer.
-            {h.class !== "jaeger" && d.to_jaeger_xp ? <> Bis <b style={{ color: CLASS_COLOR.jaeger }}>Jäger</b> fehlen ≈ {de0(d.to_jaeger_xp)} EP Ausdauer (≈ {de0(d.to_jaeger_xp / 2.4)} min lockeres Laufen).</> : null}
-            {h.class !== "krieger" && d.to_krieger_xp ? <> Bis <b style={{ color: CLASS_COLOR.krieger }}>Krieger</b> fehlen ≈ {de0(d.to_krieger_xp)} EP Kraft (≈ {de0(d.to_krieger_xp / 6)} Arbeitssätze).</> : null}
-            <span className="text-muted"> Ältere Tage fallen nach 90 Tagen heraus — das verschiebt den Anteil auch ohne neues Training.</span></p>
-        </div>}
+        <ClassMap detail={d} history={hist} affinity={h.class} />
+        <ClassReading detail={d} affinity={h.class} />
+
+        {d.endurance_share != null && <p className="text-[12px]">
+          {col(h.class) !== "ausdauer" && d.to_jaeger_xp ? <> Bis zur Ausdauer-Spalte (Jäger/Schurke) fehlen ≈ {de0(d.to_jaeger_xp)} EP Ausdauer (≈ {de0(d.to_jaeger_xp / 2.4)} min lockeres Laufen).</> : null}
+          {col(h.class) !== "kraft" && d.to_krieger_xp ? <> Bis zur Kraft-Spalte (Krieger/Todesritter) fehlen ≈ {de0(d.to_krieger_xp)} EP Kraft (≈ {de0(d.to_krieger_xp / 6)} Arbeitssätze).</> : null}
+          <span className="text-muted"> Ältere Tage fallen nach 90 Tagen heraus — das verschiebt die Werte auch ohne neues Training.</span></p>}
 
         <div>
           <p className="mb-1.5 font-display text-[11px] uppercase tracking-wider text-muted">EP der letzten 90 Tage</p>
@@ -395,21 +374,10 @@ function ClassBreakdown({ data, onClose }: { data: Hero; onClose: () => void }) 
           <p className="mt-1.5 text-[11px] text-muted">Einheiten: {d.sessions} (mind. {d.min_sessions}) {d.sessions >= d.min_sessions ? "✓" : "✗"} · Alltag ≤ Training {d.xp.alltag <= d.xp.laufen + d.xp.rad + d.xp.kraft ? "✓" : "✗"}</p>
         </div>
 
-        {hist.length > 1 && <div>
-          <p className="mb-1.5 font-display text-[11px] uppercase tracking-wider text-muted">Verlauf · Ausdauer-Anteil je Woche (90-Tage-Fenster)</p>
-          <svg viewBox={`-4 -4 ${W + 8} ${H + 8}`} className="h-auto w-full" aria-label="Verlauf des Ausdauer-Anteils">
-            {zones.map(([k, a, b]) => <rect key={k} x={0} width={W} y={py(b)} height={(b - a) * H} fill={CLASS_COLOR[k]} opacity={0.12} />)}
-            {[d.krieger_max, d.jaeger_min].map((v) => <line key={v} x1={0} x2={W} y1={py(v)} y2={py(v)} stroke="#6b5636" strokeDasharray="3 3" />)}
-            <polyline fill="none" stroke={TIP_YELLOW} strokeWidth={1.5} points={hist.map((p, i) => `${px(i)},${py(p.share!)}`).join(" ")} />
-            {hist.map((p, i) => <circle key={p.date} cx={px(i)} cy={py(p.share!)} r={3} fill={CLASS_COLOR[p.class] ?? "#888"} stroke="#000">
-              <title>{`${dm(p.date)} · ${CLASS_NAME[p.class] ?? p.class} · ${pct(p.share!)} Ausdauer`}</title></circle>)}
-          </svg>
-          <div className="flex justify-between text-[11px] text-muted"><span>{dm(hist[0].date)}</span><span>heute</span></div>
-          {(() => {
-            const changes = (h.class_history ?? []).filter((p, i, a) => i > 0 && p.class !== a[i - 1].class);
-            return changes.length ? <p className="mt-1 text-[11px] text-muted">Wechsel: {changes.map((p) => `${dm(p.date)} → ${CLASS_NAME[p.class] ?? p.class}`).join(" · ")}</p> : null;
-          })()}
-        </div>}
+        {(() => {
+          const changes = hist.filter((p, i, a) => i > 0 && p.class !== a[i - 1].class);
+          return changes.length ? <p className="text-[11px] text-muted">Wechsel: {changes.map((p) => `${dm(p.date)} → ${CLASS_NAME[p.class] ?? p.class}`).join(" · ")}</p> : null;
+        })()}
       </div>}
     </Dialog>
   );
