@@ -20,3 +20,6 @@ design/assets/**/.raw/
 # OS
 .DS_Store
 Thumbs.db
+
+# Mess-Tor: Berichte (Baseline client/perf/baseline.json wird committed)
+client/perf/out/

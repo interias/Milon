@@ -7,7 +7,9 @@
     "dev": "next dev",
     "test": "node --experimental-strip-types --test tests/*.test.cjs",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "perf": "node scripts/perf-gate.mjs",
+    "perf:baseline": "node scripts/perf-gate.mjs --update"
   },
   "dependencies": {
     "marked": "^18.0.5",

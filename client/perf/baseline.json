@@ -1,0 +1,319 @@
+{
+  "updated": "2026-12-14",
+  "tolerance": {
+    "height": {
+      "rel": 0.1,
+      "abs": 120
+    },
+    "api_requests": {
+      "rel": 0,
+      "abs": 2
+    },
+    "api_kb": {
+      "rel": 0.3,
+      "abs": 20
+    },
+    "js_kb": {
+      "rel": 0.1,
+      "abs": 15
+    },
+    "dom_nodes": {
+      "rel": 0.15,
+      "abs": 100
+    },
+    "last_api_ms": {
+      "rel": 0.75,
+      "abs": 400
+    }
+  },
+  "pages": {
+    "/ @ mobile": {
+      "height": 1871,
+      "overflow_x": false,
+      "api_requests": 10,
+      "api_kb": 7.8,
+      "js_kb": 292.3,
+      "dom_nodes": 279,
+      "last_api_ms": 286
+    },
+    "/ @ desktop": {
+      "height": 1428,
+      "overflow_x": false,
+      "api_requests": 18,
+      "api_kb": 34.6,
+      "js_kb": 421.5,
+      "dom_nodes": 936,
+      "last_api_ms": 1270
+    },
+    "/plan/woche @ mobile": {
+      "height": 1641,
+      "overflow_x": false,
+      "api_requests": 2,
+      "api_kb": 2.6,
+      "js_kb": 326.4,
+      "dom_nodes": 348,
+      "last_api_ms": 101
+    },
+    "/plan/woche @ desktop": {
+      "height": 1307,
+      "overflow_x": false,
+      "api_requests": 2,
+      "api_kb": 2.6,
+      "js_kb": 410.5,
+      "dom_nodes": 360,
+      "last_api_ms": 101
+    },
+    "/plan/tag @ mobile": {
+      "height": 1206,
+      "overflow_x": false,
+      "api_requests": 3,
+      "api_kb": 2.8,
+      "js_kb": 306.4,
+      "dom_nodes": 464,
+      "last_api_ms": 128
+    },
+    "/plan/tag @ desktop": {
+      "height": 1037,
+      "overflow_x": false,
+      "api_requests": 3,
+      "api_kb": 2.8,
+      "js_kb": 390.5,
+      "dom_nodes": 476,
+      "last_api_ms": 106
+    },
+    "/plan/rad @ mobile": {
+      "height": 2391,
+      "overflow_x": false,
+      "api_requests": 3,
+      "api_kb": 10.2,
+      "js_kb": 326,
+      "dom_nodes": 2059,
+      "last_api_ms": 324
+    },
+    "/plan/rad @ desktop": {
+      "height": 1728,
+      "overflow_x": false,
+      "api_requests": 3,
+      "api_kb": 10.2,
+      "js_kb": 410.2,
+      "dom_nodes": 2071,
+      "last_api_ms": 311
+    },
+    "/training/laufen @ mobile": {
+      "height": 2090,
+      "overflow_x": false,
+      "api_requests": 6,
+      "api_kb": 25.1,
+      "js_kb": 330.8,
+      "dom_nodes": 637,
+      "last_api_ms": 178
+    },
+    "/training/laufen @ desktop": {
+      "height": 1939,
+      "overflow_x": false,
+      "api_requests": 6,
+      "api_kb": 25.1,
+      "js_kb": 415,
+      "dom_nodes": 651,
+      "last_api_ms": 200
+    },
+    "/training/rad @ mobile": {
+      "height": 2235,
+      "overflow_x": false,
+      "api_requests": 6,
+      "api_kb": 12.7,
+      "js_kb": 348.8,
+      "dom_nodes": 379,
+      "last_api_ms": 215
+    },
+    "/training/rad @ desktop": {
+      "height": 1896,
+      "overflow_x": false,
+      "api_requests": 6,
+      "api_kb": 12.7,
+      "js_kb": 432.9,
+      "dom_nodes": 391,
+      "last_api_ms": 195
+    },
+    "/training/kraft @ mobile": {
+      "height": 2420,
+      "overflow_x": false,
+      "api_requests": 6,
+      "api_kb": 7.8,
+      "js_kb": 330.8,
+      "dom_nodes": 528,
+      "last_api_ms": 196
+    },
+    "/training/kraft @ desktop": {
+      "height": 1888,
+      "overflow_x": false,
+      "api_requests": 6,
+      "api_kb": 7.8,
+      "js_kb": 427.6,
+      "dom_nodes": 541,
+      "last_api_ms": 206
+    },
+    "/training/laufband @ mobile": {
+      "height": 1447,
+      "overflow_x": false,
+      "api_requests": 2,
+      "api_kb": 2.1,
+      "js_kb": 207.6,
+      "dom_nodes": 444,
+      "last_api_ms": 135
+    },
+    "/training/laufband @ desktop": {
+      "height": 1204,
+      "overflow_x": false,
+      "api_requests": 2,
+      "api_kb": 2.1,
+      "js_kb": 415,
+      "dom_nodes": 470,
+      "last_api_ms": 158
+    },
+    "/koerper @ mobile": {
+      "height": 2486,
+      "overflow_x": false,
+      "api_requests": 6,
+      "api_kb": 7.2,
+      "js_kb": 294.9,
+      "dom_nodes": 640,
+      "last_api_ms": 202
+    },
+    "/koerper @ desktop": {
+      "height": 2211,
+      "overflow_x": false,
+      "api_requests": 6,
+      "api_kb": 7.2,
+      "js_kb": 379,
+      "dom_nodes": 656,
+      "last_api_ms": 218
+    },
+    "/koerper/ernaehrung @ mobile": {
+      "height": 2019,
+      "overflow_x": false,
+      "api_requests": 5,
+      "api_kb": 3.6,
+      "js_kb": 294.9,
+      "dom_nodes": 451,
+      "last_api_ms": 282
+    },
+    "/koerper/ernaehrung @ desktop": {
+      "height": 1338,
+      "overflow_x": false,
+      "api_requests": 5,
+      "api_kb": 3.6,
+      "js_kb": 379,
+      "dom_nodes": 465,
+      "last_api_ms": 238
+    },
+    "/koerper/alltag @ mobile": {
+      "height": 2715,
+      "overflow_x": false,
+      "api_requests": 6,
+      "api_kb": 8.9,
+      "js_kb": 294.9,
+      "dom_nodes": 1238,
+      "last_api_ms": 353
+    },
+    "/koerper/alltag @ desktop": {
+      "height": 2361,
+      "overflow_x": false,
+      "api_requests": 6,
+      "api_kb": 8.9,
+      "js_kb": 379,
+      "dom_nodes": 1254,
+      "last_api_ms": 370
+    },
+    "/koerper/fotos @ mobile": {
+      "height": 1770,
+      "overflow_x": false,
+      "api_requests": 8,
+      "api_kb": 591.1,
+      "js_kb": 294.9,
+      "dom_nodes": 255,
+      "last_api_ms": 145
+    },
+    "/koerper/fotos @ desktop": {
+      "height": 1723,
+      "overflow_x": false,
+      "api_requests": 8,
+      "api_kb": 591.1,
+      "js_kb": 379,
+      "dom_nodes": 267,
+      "last_api_ms": 180
+    },
+    "/coach @ mobile": {
+      "height": 1540,
+      "overflow_x": false,
+      "api_requests": 4,
+      "api_kb": 6.5,
+      "js_kb": 286.8,
+      "dom_nodes": 196,
+      "last_api_ms": 461
+    },
+    "/coach @ desktop": {
+      "height": 933,
+      "overflow_x": false,
+      "api_requests": 4,
+      "api_kb": 6.5,
+      "js_kb": 352.6,
+      "dom_nodes": 206,
+      "last_api_ms": 287
+    },
+    "/heldenreise @ mobile": {
+      "height": 2635,
+      "overflow_x": false,
+      "api_requests": 4,
+      "api_kb": 92.5,
+      "js_kb": 300.3,
+      "dom_nodes": 749,
+      "last_api_ms": 163
+    },
+    "/heldenreise @ desktop": {
+      "height": 2010,
+      "overflow_x": false,
+      "api_requests": 4,
+      "api_kb": 92.5,
+      "js_kb": 340.1,
+      "dom_nodes": 756,
+      "last_api_ms": 184
+    },
+    "/jahr @ mobile": {
+      "height": 8055,
+      "overflow_x": false,
+      "api_requests": 2,
+      "api_kb": 7.1,
+      "js_kb": 265.7,
+      "dom_nodes": 3058,
+      "last_api_ms": 106
+    },
+    "/jahr @ desktop": {
+      "height": 5659,
+      "overflow_x": false,
+      "api_requests": 2,
+      "api_kb": 7.1,
+      "js_kb": 340.1,
+      "dom_nodes": 3067,
+      "last_api_ms": 94
+    },
+    "/einstellungen @ mobile": {
+      "height": 812,
+      "overflow_x": false,
+      "api_requests": 3,
+      "api_kb": 3,
+      "js_kb": 267.7,
+      "dom_nodes": 196,
+      "last_api_ms": 91
+    },
+    "/einstellungen @ desktop": {
+      "height": 900,
+      "overflow_x": false,
+      "api_requests": 3,
+      "api_kb": 3,
+      "js_kb": 340.1,
+      "dom_nodes": 206,
+      "last_api_ms": 99
+    }
+  }
+}
