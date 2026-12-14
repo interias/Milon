@@ -200,6 +200,7 @@ def test_snapshot_exposes_action_feedback_without_inventing_results(monkeypatch)
     for module, names in ((snapshot.body, ["summary", "adaptive_tdee", "weight_forecast"]),
                           (snapshot.nutrition, ["summary"]), (snapshot.running, ["summary"]),
                           (snapshot.strength, ["summary", "strength_index"]),
+                          (snapshot.strength_trend, ["coach_view"]),
                           (snapshot.health, ["steps_summary", "cycling_summary", "resting_hr_trend"])):
         for name in names:
             monkeypatch.setattr(module, name, lambda *args, **kwargs: {})

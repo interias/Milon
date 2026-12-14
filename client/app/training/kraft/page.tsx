@@ -3,12 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type TonnagePoint, type Exercise, type StrengthIndex, type StrengthRule } from "@/lib/api";
-import { Card, PageTitle, More, RangeSwitch, Disclosure, Loading } from "@/components/ui";
-import { RunTrendChart } from "@/components/RunTrendChart";
+import { StrengthTrendCard } from "@/components/StrengthTrend";
+import { Card, PageTitle, Disclosure, Loading } from "@/components/ui";
 import { Dialog } from "@/components/Dialog";
 import { StrengthDetails } from "@/components/StrengthDetails";
-import dynamic from "next/dynamic";
-const StrengthIndexDerivation = dynamic(() => import("@/components/StrengthIndexDerivation").then((m) => m.StrengthIndexDerivation));
 import { NextTraining } from "@/components/NextTraining";
 import { WeeklyVolume } from "@/components/WeeklyVolume";
 import { EgymCard } from "@/components/EgymCard";
@@ -22,9 +20,7 @@ const MUSCLE_ICON: Record<string, string> = {
   Beine: "beine", Brust: "brust", Rücken: "ruecken", Schultern: "schultern",
   Bizeps: "bizeps", Trizeps: "trizeps", Core: "core",
 };
-const PERIODS = [["1m", "1M"], ["3m", "3M"], ["6m", "6M"], ["12m", "12M"], ["all", "Gesamt"]] as const;
 const CATALOG_KEY = "milon.kraft.catalog.open";
-const month = (date: string) => new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString("de-DE", { month: "short", year: "numeric" });
 
 function Tonnage() {
   const [tonnage, setTonnage] = useState<TonnagePoint[] | null>(null);
@@ -43,13 +39,10 @@ export default function Kraft() {
   const [exercises, setExercises] = useState<Exercise[] | null>(null);
   const [records, setRecords] = useState<Set<string>>(new Set());
   const [index, setIndex] = useState<StrengthIndex | null>(null);
-  const [period, setPeriod] = useState("3m");
-  const [indexLoading, setIndexLoading] = useState(true);
   const [errors, setErrors] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [details, setDetails] = useState(false);
-  const [howto, setHowto] = useState(false);
   const [rules, setRules] = useState<Map<string, StrengthRule>>(new Map());
   const [catalogOpen, setCatalogOpen] = useState(false);
   useEffect(() => {
@@ -76,15 +69,11 @@ export default function Kraft() {
     return () => { active = false; };
   }, [catalogOpen, exercises]);
   useEffect(() => {
+    if (!details || index) return;
     let active = true;
-    setIndexLoading(true);
-    setIndex(null);
-    setErrors((values) => values.filter((value) => value !== "index"));
-    api.strengthIndex(period).then((value) => { if (active) setIndex(value); })
-      .catch(() => { if (active) setErrors((values) => [...values, "index"]); })
-      .finally(() => { if (active) setIndexLoading(false); });
+    api.strengthIndex("3m").then((value) => { if (active) setIndex(value); }).catch(() => {});
     return () => { active = false; };
-  }, [period]);
+  }, [details, index]);
 
   const today = new Date();
   today.setHours(23, 59, 59, 999);
@@ -98,10 +87,6 @@ export default function Kraft() {
   });
   const groups = new Map<string, Exercise[]>();
   for (const exercise of filtered) groups.set(exercise.muscle, [...(groups.get(exercise.muscle) ?? []), exercise]);
-  const latestWeek = index?.series?.at(-1)?.week;
-  const chartStart = latestWeek && period !== "all" ? new Date(`${latestWeek}T12:00:00Z`) : null;
-  if (chartStart && period !== "all") chartStart.setUTCMonth(chartStart.getUTCMonth() - parseInt(period));
-  const series = (index?.series ?? []).filter((point) => !chartStart || new Date(`${point.week}T12:00:00Z`) >= chartStart);
   const status = (key: string, loaded: boolean) => errors.includes(key) ? "Daten konnten nicht geladen werden." : loaded ? "Noch nicht genügend Daten." : "Wird geladen …";
 
   return <>
@@ -109,30 +94,7 @@ export default function Kraft() {
     <StrengthGuard />
     <NextTraining />
     <div className="mt-4"><TrainingEntry /></div>
-    <Card className="mt-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="flex items-center gap-1.5 text-sm font-semibold">Gesamtstärke{index?.value != null && <Info>Basis 100 = {month(index.base_week)}{latestWeek ? ` · zuletzt Woche ab ${dm(latestWeek)}` : ""}</Info>}</h2>
-        <RangeSwitch label="Zeitraum der Gesamtstärke" value={period} options={PERIODS} onChange={setPeriod} />
-      </div>
-      {index?.value != null ? <>
-        <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
-          <span className="font-display text-4xl font-extrabold text-accent">{de(index.value, 0)}</span>
-          <span className={`text-sm font-semibold ${index.trend === "steigt" ? "text-good" : index.trend === "faellt" ? "text-bad" : "text-muted"}`}>{index.window_delta_pct > 0 ? "+" : ""}{de(index.window_delta_pct, 1)} % · {period === "all" ? "seit Start" : period.toUpperCase()}</span>
-        </div>
-        <More label="Verlauf & Treiber">
-        <RunTrendChart label="Gesamtstärke · geglätteter Wochenverlauf" unit="Index" showPoints={false} points={series.map((point) => ({ date: point.week, value: point.smoothed }))} />
-        <div className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
-          {([["Steigende Beiträge", index.drivers_up, "text-good"], ["Fallende Beiträge", index.drivers_down, "text-bad"]] as const).map(([label, drivers, color]) => drivers?.length > 0 && <div key={label}><span className="text-muted">{label}: </span>{drivers.slice(0, 2).map((driver, i) => <span key={driver.exercise}>{i > 0 && " · "}<Link href={`/training/kraft/${encodeURIComponent(driver.exercise)}`} className={`${color} hover:underline`}>{driver.exercise.split(" (")[0]} {driver.pct > 0 ? "+" : ""}{de(driver.pct, 1)} %</Link></span>)}</div>)}
-        </div>
-        </More>
-      </> : <Loading />}
-      {errors.includes("index") && <p className="mt-2 text-sm text-muted" role="status">{status("index", true)}</p>}
-      <div className="mt-4 flex flex-wrap gap-2">
-        {index?.derivation && <button type="button" className="rounded border border-accent px-3 py-2 text-sm font-semibold text-accent" onClick={() => setHowto(true)}>So wird gerechnet</button>}
-        <button type="button" className="btn btn-secondary" onClick={() => setDetails(true)}>Weitere Kraftanalysen</button>
-      </div>
-      {howto && index && <StrengthIndexDerivation index={index} period={period} onClose={() => setHowto(false)} />}
-    </Card>
+    <StrengthTrendCard onDetails={() => setDetails(true)} />
 
     <div className="mt-4"><WeeklyVolume /></div>
 

@@ -32,7 +32,7 @@ BUNDLES: dict[str, list[str]] = {
         "/metrics/body/weigh-comment", "/metrics/cut",
         # unterhalb der ersten Ansicht (WhenVisible) — am Desktop sofort im Bild
         "/metrics/activity/active-kcal?days=14", "/metrics/body/summary", "/metrics/running/standardized-hr",
-        "/metrics/running/fitness", "/metrics/strength/index?period=3m", "/hero/summary",
+        "/metrics/running/fitness", "/metrics/strength/trend?period=3m", "/hero/summary",
         "/metrics/activity/consistency?days=0", "/metrics/activity/day-badge",
     ],
     "running": [
@@ -44,7 +44,7 @@ BUNDLES: dict[str, list[str]] = {
         "/metrics/cycling/power-curve", "/metrics/cycling/eftp?weeks=26",
     ],
     "strength": [
-        "/metrics/strength/plan", "/metrics/strength/index?period=3m", "/metrics/strength/volume",
+        "/metrics/strength/plan", "/metrics/strength/trend?period=3m", "/metrics/strength/volume",
         "/metrics/cut", "/training/session",
     ],
     "body": [

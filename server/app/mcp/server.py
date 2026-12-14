@@ -12,7 +12,7 @@ from mcp.server.fastmcp import FastMCP
 from ..coach import snapshot
 from ..db import init_db
 from .. import checkins
-from ..metrics import achievements, activity, body, composition, health, run_analysis, run_fitness_service, run_zones, running, sleep, strength
+from ..metrics import achievements, activity, body, composition, health, run_analysis, run_fitness_service, run_zones, running, sleep, strength, strength_trend
 
 mcp = FastMCP("Milon")
 
@@ -224,10 +224,10 @@ def get_forecast() -> dict:
 
 @mcp.tool()
 def get_strength_index(period: str = "3m") -> dict:
-    """Gesamtstärke-Index (wöchentlich aufgelöst, driftfrei am Monats-Backbone verankert,
-    Basis 100 = Trainingsstart): Wert, Δ, Trend (steigt/stagniert/faellt) + Treiber-/Bremse-Übungen.
-    period = 1m|3m|6m|12m|all (seit Trainingsstart)."""
-    return strength.strength_index(period)
+    """Kraft-Trend mit Spanne: Änderung in % ± 95-%-Intervall aus allen Trainingstagen (Muskelgruppen
+    gleich gewichtet, nur ähnliche Wdh. ±3), absolut und je kg Körpergewicht, je Muskelgruppe, Kilo-Vergleich
+    je Übung, Anteil nahe Bestform. Nur bei significant=true als Trend deuten. period = 1m|3m|6m|12m."""
+    return strength_trend.coach_view(period if period in strength_trend.PERIODS else "3m")
 
 
 @mcp.tool()

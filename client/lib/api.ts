@@ -569,6 +569,25 @@ export type ExerciseStatus = {
 export type ExerciseDetail = {
   exercise: string; muscle: string; period: string;
   stats: ExerciseStats | null; deltas: ExerciseDelta | null; series: ExerciseDayPoint[]; status?: ExerciseStatus;
+  trend?: ExerciseTrend;
+};
+export type ExerciseTrend = { verdict: TrendVerdict; label: string; n: number; days?: number; reps_from?: number; reps_to?: number;
+  pct_per_month?: number | null; ci?: number | null; significant?: boolean };
+/** Kraft-Trend mit Spanne (strength_trend.py): pct ± ci über den Zeitraum, Urteil nur bei Signifikanz. */
+export type StrengthTrendResult = { days: number; n: number; exercises: number; pct: number | null; ci: number | null;
+  pct_per_month: number | null; significant: boolean; verdict: TrendVerdict; label: string };
+export type StrengthTrendGroup = StrengthTrendResult & { group: string; months: { month: string; value: number | null }[]; active: string[] };
+export type StrengthKilo = { exercise: string; group: string; weight: number; reps: number; rpe: number | null; date: string;
+  then: { weight: number; reps: number; date: string; weight_at_reps: number } | null; pct?: number };
+export type StrengthTrend = {
+  period: string; days: number; today: string; empty?: boolean;
+  headline: StrengthTrendResult;
+  relative: StrengthTrendResult & { weight_now: number | null; weight_then: number | null };
+  cut: boolean;
+  series: { week: string; value: number; smoothed: number; relative: number | null; relative_smoothed: number | null }[];
+  groups: StrengthTrendGroup[]; exercises: StrengthKilo[];
+  near_best: { share: number | null; count: number; of: number };
+  rep_band: number; caveat: string;
 };
 export type PR = {
   date: string; exercise: string; muscle: string; e1rm: number; top_weight: number;
@@ -1099,6 +1118,7 @@ export const api = {
   strengthExercise: (name: string, period = "all") =>
     get<ExerciseDetail>(`/metrics/strength/exercise?name=${encodeURIComponent(name)}&period=${period}`),
   strengthRecords: (days = 120, limit = 25) => get<PR[]>(`/metrics/strength/records?days=${days}&limit=${limit}`),
+  strengthTrend: (period = "3m") => get<StrengthTrend>(`/metrics/strength/trend?period=${period}`),
   strengthIndex: (period = "3m") => get<StrengthIndex>(`/metrics/strength/index?period=${period}`),
   strengthEnergy: () => get<StrengthEnergy>(`/metrics/strength/energy`),
   strengthPlan: () => get<NextTraining>("/metrics/strength/plan"),

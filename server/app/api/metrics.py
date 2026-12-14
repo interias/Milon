@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field, model_validator
 
 from .. import zwift_worlds
+from ..metrics import strength_trend
 from ..metrics import calorie_target, egym, gym_cardio, race_prediction, week_plan, weight_phase
 from ..metrics import achievements, active_kcal, activity, day_badge, body, composition, cycling, endurance, health, nutrition, run_analysis, run_fitness_service, running, strength, strength_plan, year_review
 
@@ -528,7 +529,8 @@ def strength_exercises() -> list[dict]:
 
 @router.get("/strength/exercise")
 def strength_exercise(name: str, period: str = "all") -> dict:
-    return strength.exercise_detail(name, period)
+    out = strength.exercise_detail(name, period)
+    return {**out, "trend": strength_trend.exercise_trend(name)} if out else out
 
 
 @router.get("/strength/records")
@@ -539,6 +541,11 @@ def strength_records(days: int = 120, limit: int = 25) -> list[dict]:
 @router.get("/strength/index")
 def strength_index(period: str = "3m") -> dict:
     return strength.strength_index(period)
+
+
+@router.get("/strength/trend")
+def strength_trend_route(period: Literal["1m", "3m", "6m", "12m"] = "3m") -> dict:
+    return strength_trend.strength_trend(period)
 
 
 @router.get("/strength/plan")

@@ -7,9 +7,26 @@ from zoneinfo import ZoneInfo
 
 from ..config import settings
 from .. import checkins, coach_actions
-from ..metrics import body, composition, health, nutrition, running, sleep, strength, weight_phase
+from ..metrics import body, composition, health, nutrition, running, sleep, strength, strength_trend, weight_phase
 from . import rad as rad_context
 
+
+
+def _pm(t: dict) -> str:
+    """„+1,6 % ± 5,4 % → gleich geblieben“ bzw. „zu wenig Daten“."""
+    if not t or t.get("pct") is None:
+        return "zu wenig Daten"
+    return f"{t['pct']:+.1f} % ± {t['ci']:.1f} % → {t['label']}"
+
+
+def _kraft_trend_line(kt: dict) -> str:
+    if not kt or kt.get("empty"):
+        return "KRAFT-TREND: –"
+    groups = "; ".join(f"{g['group']} {_pm(g)}" for g in kt.get("groups", []))
+    rel = kt.get("relative") or {}
+    cut = " (Cut läuft: Ziel = Kraft je kg halten)" if kt.get("cut") else ""
+    return (f"KRAFT-TREND 3 Monate (alle Trainingstage, 95-%-Intervall, nur bei Signifikanz als Trend deuten): "
+            f"{_pm(kt.get('headline') or {})}; je kg Körpergewicht {_pm(rel)}{cut}. Muskelgruppen: {groups}.")
 
 def _pace(p: float | None) -> str:
     if not p:
@@ -66,7 +83,7 @@ def build_snapshot() -> dict:
         "radfahren": health.cycling_summary(),
         "ruhepuls": health.resting_hr_trend(days=30),
         "gewicht_prognose": body.weight_forecast(),
-        "kraft_index": strength.strength_index("3m"),
+        "kraft_trend": _safe(lambda: strength_trend.coach_view("3m")),
         "schlaf": sleep.overview(30)["summary"],
         "checkins": checkins.summary(30),
         "wochenmassnahmen": coach_actions.coach_context(),
@@ -119,8 +136,7 @@ def snapshot_text() -> str:
         "",
         f"KRAFT: Top-e1RM {k.get('top_lift')} {k.get('top_e1rm')} kg; Wochen-Tonnage ~{(k.get('week_tonnage_kg') or 0)/1000:.1f} t; "
         f"RPE Ø {k.get('rpe')}. Tonnage (6 Wo): {ton}. e1RM-Hauptübungen: {lifts}.",
-        (lambda ki: f"GESAMTSTÄRKE-Index: {ki.get('value')} (Basis 100), {ki.get('window_delta_pct')} % über 3 Monate → {ki.get('trend')}."
-         if ki else "GESAMTSTÄRKE-Index: –")(snap.get("kraft_index") or {}),
+        _kraft_trend_line(snap.get("kraft_trend") or {}),
         "",
         f"GESUNDHEIT: Schritte zuletzt {st.get('last')} am {st.get('last_day')}, "
         f"Ø {st.get('avg7')}/Tag ({st.get('days7')}/7 erfasste Tage), "
