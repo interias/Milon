@@ -64,13 +64,14 @@ export default function Laufen() {
   }, [week]);
   if (err) return <><PageTitle title="Laufen" /><ApiError error={err} /></>;
   if (!week) return <><PageTitle title="Laufen" /><Loading /></>;
-  const { current, previous } = week;
+  const { current } = week;
+  const previous = week.previous_to_date ?? week.previous;
   return <>
     <PageTitle title="Laufen" sub="Training, Fitness & Bestleistungen" />
     <section aria-labelledby="running-training">
       <h2 id="running-training" className="mb-3 font-display text-lg font-extrabold">Training</h2>
       <Card>
-        <p className="flex items-center gap-1.5 text-sm font-semibold">Diese Woche<Info>Seit {dm(week.week_start)} · Veränderung gegenüber der gesamten Vorwoche · aktuelle Woche noch laufend</Info></p>
+        <p className="flex items-center gap-1.5 text-sm font-semibold">Diese Woche<Info>Seit {dm(week.week_start)} · Veränderung gegenüber der Vorwoche bis zum selben Wochentag und Uhrzeit (ganze Vorwoche: {de(week.previous.km, 1)} km)</Info></p>
         <div className="mt-3 grid grid-cols-3 gap-3 tabular-nums">
           {[
             { label: "Kilometer", value: de(current.km, 1), change: `${delta(current.km, previous.km, 1)} km` },

@@ -183,6 +183,8 @@ def status(today: date | None = None) -> dict:
                  "presets": [{"preset": k, "kind": v[0], "name": v[1], "rate_min_pct": round(v[2], 3),
                               "rate_max_pct": round(v[3], 3)} for k, v in PRESETS.items()]}
     s = body._weight_daily().dropna()
+    if not isinstance(s.index, pd.DatetimeIndex):  # leere Reihe hat einen RangeIndex (#191)
+        s = pd.Series(s.values, index=pd.DatetimeIndex(s.index if len(s) else []), dtype=float)
     lo_day = pd.Timestamp(today) - pd.Timedelta(days=WINDOW_DAYS - 1)
     if current:
         lo_day = max(lo_day, pd.Timestamp(current["start"]))

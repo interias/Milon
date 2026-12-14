@@ -26,6 +26,7 @@ from .. import garmin_indoor, zwift_worlds
 from ..config import settings
 from ..db import engine
 from . import stats
+from ..data_cache import cached
 
 EFTP_WINDOW_DAYS = 90
 EFTP_FACTOR = 0.95
@@ -602,6 +603,7 @@ def _wkg_hr_pairs(series: dict, weight: float) -> tuple[np.ndarray, np.ndarray]:
     return rolling[keep] / weight, hr_now[keep]
 
 
+@cached
 def wkg_hr(today: date | None = None) -> dict:
     """Puls je W/kg-Klasse aus den Sekunden-Serien (Fahrten mit gültigem Puls und Leistung):
     letzte 6 Wochen vs. die 6 davor. Rechts/unten verschobene Kurve = gleicher Puls bei mehr W/kg.

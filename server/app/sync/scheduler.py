@@ -18,6 +18,7 @@ from sqlmodel import Session, select
 from ..config import INCOMING_DIR, settings
 from ..db import engine
 from ..ingest import biss, fddb, garmin, health_connect, hevy, hevy_routines
+from .. import sync_seen
 from ..models import SyncState
 
 _scheduler: BackgroundScheduler | None = None
@@ -33,21 +34,32 @@ def _tz():
 
 
 def record_sync(source: str, status: str, detail: str | None = None, cursor: str | None = None) -> None:
+    """Merkt das Ergebnis eines Abgleichs. Unverändertes Ergebnis → nur im Speicher (`sync_seen`), damit
+    `tracker.db` gleich bleibt und der Daten-Cache nicht jede Minute verfällt."""
+    now = datetime.now(ZoneInfo(settings.timezone)).replace(tzinfo=None)
+    try:
+        result = json.loads(detail or "{}")
+    except (ValueError, TypeError):
+        result = {}
+    success = status == "ok" and (not isinstance(result, dict) or result.get("mode") != "not_configured")
+    text = (detail or "")[:500]
     with Session(engine) as s:
-        row = s.get(SyncState, source) or SyncState(source=source)
-        row.last_sync = datetime.now(ZoneInfo(settings.timezone)).replace(tzinfo=None)
-        try:
-            result = json.loads(detail or "{}")
-        except (ValueError, TypeError):
-            result = {}
-        if status == "ok" and (not isinstance(result, dict) or result.get("mode") != "not_configured"):
-            row.last_success_at = row.last_sync
+        row = s.get(SyncState, source)
+        if (row is not None and row.status == status and row.detail == text
+                and (cursor is None or row.cursor == cursor) and (row.last_success_at is not None or not success)):
+            sync_seen.note(source, now, now if success else None)
+            return
+        row = row or SyncState(source=source)
+        row.last_sync = now
+        if success:
+            row.last_success_at = now
         row.status = status
-        row.detail = (detail or "")[:500]
+        row.detail = text
         if cursor is not None:
             row.cursor = cursor
         s.merge(row)
         s.commit()
+    sync_seen.note(source, now, now if success else None)
 
 
 def sync_hevy() -> None:
@@ -162,10 +174,9 @@ def status() -> dict:
             jobs.append({"id": j.id, "next_run": j.next_run_time.isoformat() if j.next_run_time else None})
     with Session(engine) as s:
         rows = s.exec(select(SyncState)).all()
-        state = [
-            {"source": r.source,
-             "last_sync": r.last_sync.isoformat() if r.last_sync else None,
-             "status": r.status, "detail": r.detail, "cursor": r.cursor}
-            for r in rows
-        ]
+        state = []
+        for r in rows:
+            last, _ = sync_seen.times(r.source, r.last_sync, r.last_success_at)
+            state.append({"source": r.source, "last_sync": last.isoformat() if last else None,
+                          "status": r.status, "detail": r.detail, "cursor": r.cursor})
     return {"enabled": settings.scheduler_enabled, "running": _scheduler is not None, "jobs": jobs, "state": state}

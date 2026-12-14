@@ -13,6 +13,7 @@ from ..db import engine
 from ..garmin_activity import GarminActivity
 from ..garmin_daily import GarminDaily, METHODS
 from ..ingest.garmin import configured as garmin_configured
+from .. import sync_seen
 from ..models import BodyMeasurement, ExerciseSession, NutritionEntry, RestingHrDaily, SleepSession, StepsDaily, SyncState, Vo2Max, Workout
 
 
@@ -116,8 +117,9 @@ def source_status(*, now: datetime | None = None) -> dict:
     sources = []
     for key, label, purpose, hours, note in specs:
         state = states.get("health_connect" if key == "arboleaf" else key)
-        last_attempt = _instant(state.last_sync, local=True) if state else None
-        last_success = _instant(state.last_success_at, local=True) if state else None
+        seen = sync_seen.times(state.source, state.last_sync, state.last_success_at) if state else (None, None)
+        last_attempt = _instant(seen[0], local=True) if state else None
+        last_success = _instant(seen[1], local=True) if state else None
         detail = _object(state.detail) if state else {}
         if last_success is None and state and state.status == "ok" and detail and detail.get("mode") != "not_configured":
             last_success = last_attempt

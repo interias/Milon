@@ -2592,3 +2592,21 @@ def coach_summary(today: date | None = None) -> dict:
             "truhe_laeufe_diese_woche": cur["runs"],
             "truhe_naechster_slot_bei": open_slots[0] if open_slots else None,
             "attribute": {a["label"]: a["score"] for a in o["attributes"]}}
+
+
+def summary() -> dict:
+    """Ausschnitt von `overview()` für das Helden-Widget (Stufe, EP, Tagesaufgabe, Truhe, Event)."""
+    data = overview()
+    h, vault, daily = data["hero"], data.get("vault") or {}, data.get("daily") or {}
+    keys = ("level", "xp", "next", "progress", "week_xp", "class_label", "class_color", "title", "title_chosen")
+    current = vault.get("current") or {}
+    event = data.get("event")
+    return {
+        "hero": {k: h.get(k) for k in keys},
+        "companion": {"name": (data.get("companion") or {}).get("name")} if data.get("companion") else None,
+        "daily": {"today": daily.get("today")} if daily.get("today") else None,
+        "vault": {"current": {"runs": current.get("runs", 0),
+                              "slots": [{"threshold": s.get("threshold")} for s in current.get("slots", [])]},
+                  "claimable": len(vault.get("claimable") or []), "veteran": bool(vault.get("veteran"))},
+        "event": {k: event.get(k) for k in ("name", "tokens", "goal")} if event else None,
+    }

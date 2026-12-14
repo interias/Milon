@@ -19,6 +19,7 @@ from sqlmodel import Field, Session, SQLModel
 
 from ..config import settings
 from ..db import engine
+from ..data_cache import cached
 
 KINDS = ("routine", "deep", "family", "walk", "meeting", "meal", "training", "work", "winddown", "sleep")
 TYPES = {"gym": "Werktag mit Gym", "lauf": "Werktag mit Lauf/Rad", "ruhe": "Werktag ohne Training", "wochenende": "Wochenende"}
@@ -335,6 +336,7 @@ def plan(day: date | None = None, now: datetime | None = None) -> dict:
             "checks": cs, "score": {"hits": sum(c["state"] == "hit" for c in judged), "total": len(judged)}}
 
 
+@cached
 def history(days: int = 14, now: datetime | None = None) -> list[dict]:
     now = now or _now()
     out = []

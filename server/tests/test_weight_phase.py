@@ -131,3 +131,9 @@ def test_status_without_phase_names_the_zone(weights):
     st = weight_phase.status(TODAY)
     assert st["verdict"] == "keine_phase" and st["zone"]["key"] == "cut" and st["label"] == "Cut 0,5–1 %/Woche"
     assert [z["key"] for z in st["zones"]][0] == "fast_loss" and st["zones"][0]["min_pct"] is None
+
+
+def test_status_with_empty_weight_series_has_no_verdict(weights):
+    weights(pd.Series(dtype=float))  # RangeIndex statt DatetimeIndex (#191)
+    out = weight_phase.status(TODAY)
+    assert out["verdict"] == "wenig_daten" and out["n"] == 0

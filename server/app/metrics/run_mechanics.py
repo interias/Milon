@@ -14,6 +14,7 @@ from ..ingest.run_windows import GARMIN_PACKAGE
 from ..models import RunAnnotation, Workout, WorkoutSet
 from .run_insights import _eligible, _intervals, _match, _number, steady_minutes, MATCH_METHOD
 from .strength import _muscle_group
+from ..data_cache import cached
 
 METRICS = {
     "step_speed_loss_pct": ("Schrittbremsung", "%", "Anteil der Laufgeschwindigkeit, der beim Bodenkontakt verloren geht (SSL%)."),
@@ -97,6 +98,7 @@ def activity(activity_id):
             **compare_mechanics(summary, series, bool(_eligible(row, summary, quality, annotations)))}
 
 
+@cached
 def load(weeks=12, today=None):
     from ..garmin_load import tolerance_status
 

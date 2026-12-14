@@ -24,6 +24,15 @@ def _fast_sqlite(dbapi_connection, _record):
 
 
 @pytest.fixture(autouse=True)
+def _fresh_sync_seen():
+    """Letzte Abgleich-Zeiten im Speicher gelten je Prozess; Tests starten ohne."""
+    from app import sync_seen
+    sync_seen._seen.clear()
+    yield
+    sync_seen._seen.clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_real_llm_provider(monkeypatch):
     """server/.env may hold a real ANTHROPIC_API_KEY; tests must never reach the live API."""
     monkeypatch.setattr(settings, "anthropic_api_key", "")

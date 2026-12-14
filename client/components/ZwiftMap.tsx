@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, zwiftMapUrl, type CycSegments, type CycWorlds, type CycWorldTracks } from "@/lib/api";
 import { de, dm } from "@/lib/format";
 import { Info } from "@/components/Info";
@@ -71,18 +71,29 @@ export function ZwiftAtlas({ worlds }: { worlds: CycWorlds["worlds"] }) {
   const [data, setData] = useState<CycWorldTracks | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  // Kartenbild (~0,9 MB) und Spuren erst laden, wenn die Karte in die Nähe des Bildschirms kommt.
+  const box = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
   useEffect(() => {
-    if (!world) return;
+    const el = box.current;
+    if (!el || near) return;
+    if (typeof IntersectionObserver === "undefined") { setNear(true); return; }
+    const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) setNear(true); }, { rootMargin: "400px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [near]);
+  useEffect(() => {
+    if (!world || !near) return;
     let live = true;
     setFailed(false);
     api.cycTracks(world).then((d) => { if (live) { setData(d); setPicked(d.rides[0]?.activity_id ?? null); } })
       .catch(() => { if (live) setFailed(true); });
     return () => { live = false; };
-  }, [world]);
+  }, [world, near]);
   if (!mapped.length) return null;
   const current = data && data.world === world ? data : null;
   return (
-    <div className="mb-4">
+    <div className="mb-4" ref={box}>
       {mapped.length > 1 && <div className="mb-2 flex flex-wrap gap-1.5">
         {mapped.map((w) => (
           <button key={w.slug} type="button" onClick={() => setWorld(w.slug)} aria-pressed={w.slug === world}

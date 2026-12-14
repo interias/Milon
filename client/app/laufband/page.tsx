@@ -7,6 +7,7 @@ import { Card, PageTitle } from "@/components/ui";
 import { Info } from "@/components/Info";
 import { WalkpadDailyStats, WalkpadLiveStats } from "@/components/WalkpadStats";
 import { de } from "@/lib/format";
+import { pollVisible } from "@/lib/poll";
 
 const STATUS: Record<string, string> = { running: "läuft", paused: "pausiert", stopped: "gestoppt" };
 const BTN = "rounded-lg border border-line px-3 py-3 text-base font-semibold disabled:opacity-40";
@@ -35,9 +36,8 @@ export default function Laufband() {
   useEffect(() => {
     let active = true;
     const poll = () => api.walkpadControl().then((s) => { if (active) setSt(s); }).catch(() => { if (active) setSt(null); });
-    poll();
-    const t = setInterval(poll, 1000);
-    return () => { active = false; clearInterval(t); };
+    const stop = pollVisible(poll, 1000);
+    return () => { active = false; stop(); };
   }, []);
 
   const send = (body: Parameters<typeof api.walkpadCommand>[0]) => {

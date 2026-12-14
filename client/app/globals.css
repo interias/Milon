@@ -40,6 +40,11 @@
 @media (prefers-reduced-motion: reduce) { .ach-fade { animation: none } }
 
 html, body { height: 100%; }
+/* Sichtbarer Fokus bei Tastaturbedienung (Maus-/Touch-Klicks zeigen ihn nicht). */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
 body {
   background: var(--color-bg);
   color: var(--color-ink);

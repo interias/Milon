@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, type Hero } from "@/lib/api";
+import { api, type HeroSummary } from "@/lib/api";
 import { de0 } from "@/lib/format";
 
 // Kompakter Einheitenrahmen für die Übersicht: Stufe, EP, Tagesaufgabe, Truhe, Event — Link zur Heldenreise.
 export function HeroWidget() {
-  const [hero, setHero] = useState<Hero | null>(null);
-  useEffect(() => { api.hero().then(setHero).catch(() => {}); }, []);
+  const [hero, setHero] = useState<HeroSummary | null>(null);
+  useEffect(() => { api.heroSummary().then(setHero).catch(() => {}); }, []);
   if (!hero) return null;
   const h = hero.hero, cur = hero.vault.current, d = hero.daily?.today, ev = hero.event;
   const max = Math.max(...cur.slots.map((s) => s.threshold));
@@ -16,7 +16,7 @@ export function HeroWidget() {
     ...(d ? [[d.done ? "✓" : "!", `Tagesaufgabe: ${d.title}`, !d.done] as [string, string, boolean]] : []),
     [`${cur.runs}/${max}`, "Läufe/Fahrten für die Wochentruhe", false],
     ...(ev ? [[`${ev.tokens}/${ev.goal}`, ev.name, false] as [string, string, boolean]] : []),
-    ...(hero.vault.claimable.length || hero.vault.veteran ? [["!", "Truhe wählbar", true] as [string, string, boolean]] : []),
+    ...(hero.vault.claimable || hero.vault.veteran ? [["!", "Truhe wählbar", true] as [string, string, boolean]] : []),
   ];
   return (
     <Link href="/heldenreise" aria-label="Zur Heldenreise"

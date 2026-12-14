@@ -22,6 +22,7 @@ from sqlmodel import Field, Session, SQLModel, delete, select
 from . import garmin_indoor
 from .config import settings
 from .db import engine
+from .data_cache import cached
 
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
 HR_TRIM_S = 300             # Z2-Ausführung ohne Ein-/Ausrollen
@@ -644,6 +645,7 @@ def _execution(s: BikePlanSession, ride, series: dict, history: list[dict], ftp:
     return _power_execution(series, json.loads(s.steps_json), ftp)
 
 
+@cached
 def overview(today: date | None = None) -> dict:
     """Aktiver Plan mit Wochen, Einheiten (Watt aus der Plan-FTP am Tag), Status und Ausführung."""
     from .metrics import cycling
