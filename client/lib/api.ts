@@ -46,7 +46,8 @@ async function send<T>(method: "POST" | "PUT" | "DELETE", path: string, body?: u
 }
 
 // URL eines Fortschritts-Fotos (statisch vom Backend ausgeliefert).
-export const mediaUrl = (filename: string) => `${BASE}/media/progress/${filename}`;
+/** Fortschrittsfoto; `width` (160/320/640) liefert ein serverseitig erzeugtes Vorschaubild. */
+export const mediaUrl = (filename: string, width?: 160 | 320 | 640) => `${BASE}/media/progress/${filename}${width ? `?w=${width}` : ""}`;
 // Zwift-Workout (.zwo) einer Plan-Einheit, über den /api-Proxy.
 export const bikeZwoUrl = (id: number) => `${BASE}/bike-plan/session/${id}.zwo`;
 // Strecken-Download eines entdeckten Verlieses (GPX-Track bzw. FIT-Course), über den /api-Proxy.

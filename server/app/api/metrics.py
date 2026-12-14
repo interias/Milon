@@ -343,15 +343,19 @@ def cycling_tracks(world: str) -> dict:
 
 
 @router.get("/cycling/map/{world}.jpg")
-def cycling_map(world: str) -> Response:
-    """Kartenbild einer Zwift-Welt (einmal von Zwifts CDN geholt, lokal zwischengespeichert)."""
+def cycling_map(world: str, v: str | None = None) -> Response:
+    """Kartenbild einer Zwift-Welt (einmal von Zwifts CDN geholt, lokal zwischengespeichert).
+
+    Mit Version in der Adresse (`?v=2`, Client zählt sie bei jeder Bildänderung hoch) unveränderlich cachebar.
+    """
     try:
         image = zwift_worlds.map_image(world)
     except Exception as exc:  # noqa: BLE001 -- CDN unreachable or not an image
         raise HTTPException(502, "Kartenbild nicht erreichbar") from exc
     if image is None:
         raise HTTPException(404, "Unbekannte Zwift-Welt")
-    return Response(image, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=604800"})
+    cache = "public, max-age=31536000, immutable" if v else "public, max-age=604800"
+    return Response(image, media_type="image/jpeg", headers={"Cache-Control": cache})
 
 
 @router.get("/health/resting-hr")
