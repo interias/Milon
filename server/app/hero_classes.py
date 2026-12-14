@@ -332,3 +332,41 @@ def change(hist: list[dict], value: str | None, today: date, affinity: str, sham
 
 def spent_copper(hist: list[dict]) -> int:
     return sum(int(h.get("gold", 0)) for h in hist)
+
+
+# --- Meisterschaft (Paket 6) -----------------------------------------------------------------
+MASTERY_RANKS = [2000, 5000, 9000, 14000, 20000, 27000, 35000, 44000, 54000, 65000]
+MASTERY_REWARDS = {3: "Titel", 6: "Rahmen", 10: "Aura"}   # rein kosmetisch
+MASTERY_TITLES = {"krieger": "Waffenmeister", "todesritter": "Runenfürst", "druide": "Erzdruide",
+                  "paladin": "Lichtbringer", "jaeger": "Meisterjäger", "schurke": "Schattenklinge",
+                  "schamane": "Sturmrufer", "moench": "Großmeister der Stille"}
+
+
+def full_bonus(cls: str) -> float:
+    return HYBRID_BONUS if cls in ("druide", "paladin", "schamane") else BONUS
+
+
+def match_frac(cls: str | None, kind: str, unit, week: dict) -> float:
+    """Wie weit passt eine Einheit zur Klasse (0..1)? Grundlage der Meisterschafts-EP."""
+    return bonus_pct(cls, kind, unit, week) / full_bonus(cls) if cls else 0.0
+
+
+def mastery_rank(xp: float) -> dict:
+    rank = sum(1 for t in MASTERY_RANKS if xp >= t)
+    floor = MASTERY_RANKS[rank - 1] if rank else 0
+    nxt = MASTERY_RANKS[rank] if rank < len(MASTERY_RANKS) else None
+    return {"rank": rank, "xp": round(xp), "floor": floor, "next": nxt,
+            "progress": round((xp - floor) / (nxt - floor), 3) if nxt else 1.0}
+
+
+def mastery_view(xp_by_class: dict[str, float], chosen: str | None) -> dict:
+    """Meisterschaft je Klasse (Fortschritt bleibt beim Wechsel erhalten) + Belohnungen der gewählten."""
+    classes = []
+    for k in SELECTABLE:
+        r = mastery_rank(xp_by_class.get(k, 0.0))
+        classes.append({"key": k, "label": CLASSES[k]["label"], "color": CLASSES[k]["color"], **r,
+                        "title": MASTERY_TITLES[k], "rewards": [{"rank": n, "kind": v, "earned": r["rank"] >= n}
+                                                                 for n, v in MASTERY_REWARDS.items()]})
+    cur = next((c for c in classes if c["key"] == chosen), None)
+    return {"ranks": MASTERY_RANKS, "classes": classes, "current": cur,
+            "frame": bool(cur and cur["rank"] >= 6), "aura": bool(cur and cur["rank"] >= 10)}

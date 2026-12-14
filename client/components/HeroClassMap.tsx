@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { HeroClassChoice } from "@/lib/api";
+import type { HeroClassChoice, HeroMastery } from "@/lib/api";
 import type { HeroClassDetail, HeroClassPoint } from "@/lib/api";
 import { dm } from "@/lib/format";
 
@@ -139,6 +139,32 @@ export function ClassChooser({ choice: c, onChoose }: { choice: HeroClassChoice;
         </div>
       </div>}
       {error && <p role="alert" className="text-xs text-bad">{error}</p>}
+    </div>
+  );
+}
+
+/** Meisterschaft: passende Trainings-EP je Klasse, 10 Ränge; Rang 3 Titel, 6 Rahmen, 10 Aura (rein kosmetisch). */
+export function ClassMastery({ mastery: m }: { mastery: HeroMastery }) {
+  const started = m.classes.filter((c) => c.xp > 0 && c.key !== m.current?.key);
+  const de = (v: number) => v.toLocaleString("de-DE");
+  const row = (c: HeroMastery["classes"][number]) => (
+    <div key={c.key}>
+      <div className="flex justify-between text-[11px]"><span><b style={{ color: c.color }}>{c.label}</b> · Rang {c.rank}/{m.ranks.length}</span>
+        <span className="tabular-nums text-muted">{de(c.xp)}{c.next ? ` / ${de(c.next)}` : ""} EP</span></div>
+      <div className="h-1.5 overflow-hidden rounded bg-black/60"><div className="h-full" style={{ width: pct(c.progress), background: c.color }} /></div>
+    </div>);
+  return (
+    <div className="space-y-2">
+      <p className="font-display text-[11px] uppercase tracking-wider text-muted">Meisterschaft</p>
+      {m.current ? <>
+        {row(m.current)}
+        <p className="text-[11px] text-muted">
+          {m.current.rewards.map((r) => <span key={r.rank} className="mr-2" style={{ color: r.earned ? YELLOW : undefined }}>
+            {r.earned ? "✓" : "○"} Rang {r.rank}: {r.kind === "Titel" ? `Titel „${m.current!.title}“` : r.kind === "Rahmen" ? "Porträtrahmen" : "Aura"}</span>)}
+        </p>
+      </> : <p className="text-[12px] text-muted">Wähle eine Klasse: Ihre passenden Trainings-EP zählen als Meisterschaft.</p>}
+      {started.length > 0 && <div className="space-y-1.5 opacity-80">{started.map(row)}</div>}
+      <p className="text-[11px] text-muted">Rein kosmetisch. Der Fortschritt bleibt beim Wechsel erhalten.</p>
     </div>
   );
 }
