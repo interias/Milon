@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, type AnalysisRun, type RunningFitnessData, type RunningFitnessReferenceUpdate } from "@/lib/api";
 import { de, dm } from "@/lib/format";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 const inputClass = "min-w-0 rounded border border-line bg-surface px-3 py-2 text-base sm:text-sm";
 const buttonClass = "rounded border border-line px-3 py-2 text-xs disabled:opacity-40";
 
@@ -30,7 +30,7 @@ function RunEditor({ run, busy, onSave }: { run: AnalysisRun; busy: boolean; onS
 
 export function RunAnalysisSettings() {
   const [open, setOpen] = useState(false);
-  return <div className="mt-3 text-right"><button className="text-xs text-muted underline underline-offset-4" onClick={() => setOpen(true)}>Laufanalyse einstellen</button>{open && <RunAnalysisDialog title="Laufanalyse einstellen" onClose={() => setOpen(false)}><SettingsContent /></RunAnalysisDialog>}</div>;
+  return <div className="mt-3 text-right"><button className="text-xs text-muted underline underline-offset-4" onClick={() => setOpen(true)}>Laufanalyse einstellen</button>{open && <Dialog title="Laufanalyse einstellen" onClose={() => setOpen(false)}><SettingsContent /></Dialog>}</div>;
 }
 
 function SettingsContent() {

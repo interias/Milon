@@ -9,7 +9,8 @@ import { TrendBadge } from "@/components/RunningMoreAnalyses";
 import { CurveTable, EFTP_SOURCE, Empty, LogCurve, RideRow, WeeklyZones, WkgHrChart, hasPower } from "@/components/Cycling";
 import { PlanTodayCard } from "@/components/BikePlan";
 import { Info } from "@/components/Info";
-import { ZwiftAtlas } from "@/components/ZwiftMap";
+import dynamic from "next/dynamic";
+const ZwiftAtlas = dynamic(() => import("@/components/ZwiftMap").then((m) => m.ZwiftAtlas));
 import { de, de0, dm } from "@/lib/format";
 
 const LIST_LIMIT = 20;

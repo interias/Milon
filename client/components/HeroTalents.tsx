@@ -45,7 +45,7 @@ export function HeroQuestLog({ data }: { data: Hero }) {
                   <span className="ml-2 font-sans text-[10px] font-normal uppercase tracking-wider text-muted">{CAT[q.category]}</span>
                 </p>
                 <p className="text-[12px]" style={{ color: q.done ? "#9d9d9d" : "#fff" }}>– {fmt(q.progress)}/{fmt(q.target)} {q.goal}</p>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#0a0807]">
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-wow-ink">
                   <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${pct * 100}%`, background: q.done ? "#1eff00" : "#b36cf0" }} />
                 </div>
               </li>
@@ -86,7 +86,7 @@ export function HeroTalentTree({ data, onChoose }: { data: Hero; onChoose: (row:
               <p className="mt-0.5 hidden truncate text-[9px] uppercase tracking-wider text-muted sm:block">{row.name}</p>
             </div>
             {row.options.length === 0 ? (
-              <div className="flex h-14 items-center gap-2 rounded-md border border-dashed border-[#3a2d1a] px-3 text-[11px] text-muted">
+              <div className="flex h-14 items-center gap-2 rounded-md border border-dashed border-wow-edge-dim px-3 text-[11px] text-muted">
                 <Icon size={16}>{LOCK}</Icon> Reihe ab Stufe {row.level} – noch verborgen
               </div>
             ) : (

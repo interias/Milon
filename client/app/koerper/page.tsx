@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type BodySummary, type WeightPoint } from "@/lib/api";
 import { Card, PageTitle } from "@/components/ui";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { BodyDetails } from "@/components/BodyDetails";
 import { EnergyBalance } from "@/components/EnergyBalance";
 import { BodyCircumferences } from "@/components/BodyCircumferences";
@@ -78,6 +78,6 @@ export default function Koerper() {
       <Link className="py-2 text-muted underline underline-offset-4" href="/fortschritt">Foto-Fortschritt ansehen</Link>
     </div>
     <EnergyBalance compact />
-    {details && <RunAnalysisDialog title="Weitere Körperanalysen" onClose={() => setDetails(false)}><BodyDetails /></RunAnalysisDialog>}
+    {details && <Dialog title="Weitere Körperanalysen" onClose={() => setDetails(false)}><BodyDetails /></Dialog>}
   </>;
 }

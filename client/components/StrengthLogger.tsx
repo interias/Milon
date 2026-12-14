@@ -8,7 +8,7 @@ import {
   api, type CatalogExercise, type LogExercise, type LogSession, type LogSet, type LogSetValues, type LogState,
   type SetType, type TemplateExercise, type TrainingTemplate,
 } from "@/lib/api";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { de, de0, dur } from "@/lib/format";
 import { Info } from "@/components/Info";
 
@@ -115,7 +115,7 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (items: CatalogExe
   const custom: CatalogExercise | null = q && !items.some((item) => item.name.toLocaleLowerCase("de-DE") === q)
     ? { template_id: null, name: query.trim(), alt: null, type: "weight_reps", muscle: "Sonstige", equipment: null, last: null, count: 0, plan: false } : null;
 
-  return <RunAnalysisDialog title="Übung hinzufügen" onClose={onClose}>
+  return <Dialog title="Übung hinzufügen" onClose={onClose}>
     <input autoFocus aria-label="Übung suchen" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Übung suchen …"
       className="w-full rounded border border-line bg-surface-alt px-3 py-2 text-base sm:text-sm" />
     <div className="mt-2 flex flex-wrap gap-1">
@@ -147,7 +147,7 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (items: CatalogExe
       <button type="button" disabled={!chosen.length} onClick={() => onPick(chosen)} className="rounded bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
         Hinzufügen{chosen.length ? ` (${chosen.length})` : ""}</button>
     </div>
-  </RunAnalysisDialog>;
+  </Dialog>;
 }
 
 // ---------- Vorlagen-Editor ----------
@@ -182,7 +182,7 @@ export function TemplateEditor({ initial, onSaved, onClose }: { initial: Partial
     try { await api.trainingTemplateDelete(initial.id); onSaved(); } catch (e) { setError(e instanceof Error ? e.message : "Löschen fehlgeschlagen."); setBusy(false); }
   }
   const num = "w-14 rounded border border-line bg-surface-alt px-1.5 py-1 text-center text-base tabular-nums sm:text-sm";
-  return <RunAnalysisDialog title={initial.id ? "Vorlage bearbeiten" : "Neue Vorlage"} onClose={onClose}>
+  return <Dialog title={initial.id ? "Vorlage bearbeiten" : "Neue Vorlage"} onClose={onClose}>
     <label className="block text-xs text-muted">Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Home Push" className="mt-1 w-full rounded border border-line bg-surface-alt px-3 py-2 text-base text-ink sm:text-sm" /></label>
     <label className="mt-2 block text-xs text-muted">Notiz<input value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1 w-full rounded border border-line bg-surface-alt px-3 py-2 text-base text-ink sm:text-sm" /></label>
     <div className="mt-4 divide-y divide-line">
@@ -214,13 +214,13 @@ export function TemplateEditor({ initial, onSaved, onClose }: { initial: Partial
       {initial.id ? (confirmDelete
         ? <button type="button" onClick={remove} disabled={busy} className="rounded border border-bad px-3 py-2 text-sm text-bad">Sicher? Löschen</button>
         : <button type="button" onClick={() => setConfirmDelete(true)} className="rounded border border-line px-3 py-2 text-sm text-bad">Vorlage löschen</button>) : <span />}
-      <button type="button" onClick={save} disabled={busy || !name.trim() || !exercises.length} className="rounded bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Speichere …" : "Speichern"}</button>
+      <button type="button" onClick={save} disabled={busy || !name.trim() || !exercises.length} className="btn btn-primary">{busy ? "Speichere …" : "Speichern"}</button>
     </div>
     {picking && <ExercisePicker onClose={() => setPicking(false)} onPick={(items) => {
       setExercises((list) => [...list, ...items.map((item) => ({ template_id: item.template_id, name: item.name, type: item.type, sets: 3, reps_min: 8, reps_max: 12, rest_s: 90, superset: null, notes: null }))]);
       setPicking(false);
     }} />}
-  </RunAnalysisDialog>;
+  </Dialog>;
 }
 
 // ---------- Laufendes Training ----------
@@ -370,7 +370,7 @@ function FinishDialog({ session, state, onClose, onSaved }: { session: LogSessio
       onSaved(await api.trainingFinish({ title, notes, to_hevy: toHevy, template_name: asTemplate ? templateName : null }));
     } catch (e) { setError(e instanceof Error ? e.message : "Speichern fehlgeschlagen."); setBusy(false); }
   }
-  return <RunAnalysisDialog title="Training beenden" onClose={onClose}>
+  return <Dialog title="Training beenden" onClose={onClose}>
     <p className="text-sm tabular-nums">{dur(since(session.started_at))} · {done.length} Sätze · {de0(volume)} kg Volumen</p>
     {open > 0 && <p className="mt-1 text-xs text-warn">{open} {open === 1 ? "Satz ist" : "Sätze sind"} nicht abgehakt und {open === 1 ? "wird" : "werden"} nicht gespeichert.</p>}
     <label className="mt-3 block text-xs text-muted">Titel<input value={title} onChange={(e) => setTitle(e.target.value)} className="mt-1 w-full rounded border border-line bg-surface-alt px-3 py-2 text-base text-ink sm:text-sm" /></label>
@@ -381,10 +381,10 @@ function FinishDialog({ session, state, onClose, onSaved }: { session: LogSessio
     {asTemplate && <input aria-label="Name der Vorlage" value={templateName} onChange={(e) => setTemplateName(e.target.value)} className="mt-1 w-full rounded border border-line bg-surface-alt px-3 py-2 text-base sm:text-sm" />}
     {error && <p className="mt-3 text-sm text-bad" role="alert">{error}</p>}
     <div className="mt-4 flex justify-end gap-2">
-      <button type="button" onClick={onClose} className="rounded border border-line px-3 py-2 text-sm">Weiter trainieren</button>
-      <button type="button" onClick={save} disabled={busy || !done.length} className="rounded bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Speichere …" : "Speichern"}</button>
+      <button type="button" onClick={onClose} className="btn btn-secondary">Weiter trainieren</button>
+      <button type="button" onClick={save} disabled={busy || !done.length} className="btn btn-primary">{busy ? "Speichere …" : "Speichern"}</button>
     </div>
-  </RunAnalysisDialog>;
+  </Dialog>;
 }
 
 export function Logger({ session, onEnded }: { session: LogSession; onEnded: (result: LogSession | null) => void }) {

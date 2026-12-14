@@ -25,11 +25,11 @@ export function HeroTrainer({ data }: { data: Hero }) {
         <div className="min-w-0 flex-1">
           <p className="font-display text-sm font-bold" style={{ color: TIP_YELLOW }}>{t.name}</p>
           <p className="text-[11px] text-muted">{t.role}</p>
-          <p className="mt-1.5 rounded-md border border-[#3a2d1a] bg-black/30 px-3 py-2 text-[13px] italic" style={{ color: "#efe3c8" }}>„{t.quote}“</p>
+          <p className="mt-1.5 rounded-md border border-wow-edge-dim bg-black/30 px-3 py-2 text-[13px] italic" style={{ color: "#efe3c8" }}>„{t.quote}“</p>
         </div>
       </div>
       {d?.today && (
-        <div className="mt-3 border-t border-[#3a2d1a] pt-3">
+        <div className="mt-3 border-t border-wow-edge-dim pt-3">
           <div className="flex items-baseline justify-between gap-2">
             <p className="font-display text-[13px] font-bold" style={{ color: open ? TIP_YELLOW : "#9d9d9d" }}>
               Tagesaufgabe: {d.today.title}{open ? "" : " ✓"}
@@ -81,7 +81,7 @@ export function HeroEvent({ data }: { data: Hero }) {
           </span>
         ))}
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#0a0807]"><div className="h-full rounded-full" style={{ width: `${pct * 100}%`, background: col }} /></div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-wow-ink"><div className="h-full rounded-full" style={{ width: `${pct * 100}%`, background: col }} /></div>
       <p className="mt-1 text-[11px]" style={{ color: e.done ? "#1eff00" : "var(--color-muted)" }}>
         {e.done ? `Abgeschlossen am ${dm(e.done_on!)} – die Festtagsbeute liegt in deinen Taschen.` : `${e.tokens}/${e.goal} ${e.token}`}
       </p>

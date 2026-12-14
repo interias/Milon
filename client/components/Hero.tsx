@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { Achievement, Hero, HeroAttribute, HeroBuff, HeroItem, HeroVault, Rarity, Weather } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { de0, dm } from "@/lib/format";
 import { AttributeRadar, HeroFigure } from "@/components/HeroVisuals";
 import { Companion, HeroScene, SoundToggle } from "@/components/HeroLife";
@@ -103,7 +103,7 @@ const BTN_STYLE = { background: "linear-gradient(180deg, #3b2c18, #1d150c)", bor
 function ItemTooltipBody({ item, worn = false }: { item: HeroItem; worn?: boolean }) {
   const SOURCE: Record<HeroItem["source"], string> = { beute: "Beute nach einem Lauf", truhe: "Aus der Wochentruhe", veteran: "Aus der Veteranentruhe", auftrag: "Auftragsbeute", boss: "Hort eines Monatsbosses", instanz: "Schatz einer Instanz", taeglich: "Fleißbelohnung", event: "Festtagsbeute", auktion: "Auktionshaus", gipfel: "Von einem Zwift-Gipfel", drache: "Hort des Speckdrachen", fest: "Festtagsgewand" };
   return <>
-    {worn && <p className="mb-0.5 text-[11px] text-[#9d9d9d]">Derzeit angelegt</p>}
+    {worn && <p className="mb-0.5 text-[11px] text-wow-poor">Derzeit angelegt</p>}
     <p className="text-[15px] font-bold leading-snug" style={{ color: rc(item.rarity) }}>{item.name}</p>
     <p style={{ color: TIP_YELLOW }}>Gegenstandsstufe {item.ilvl + (item.glanz ?? 0)}{item.upgrades ? <span style={{ color: "#1eff00" }}> · Aufwertung {item.upgrades}/3</span> : null}
       {item.glanz ? <span style={{ color: "#ffe9a8" }}> · Jahresglanz +{item.glanz}</span> : null}</p>
@@ -116,7 +116,7 @@ function ItemTooltipBody({ item, worn = false }: { item: HeroItem; worn?: boolea
     {item.set && <p className="mt-1" style={{ color: TIP_YELLOW }}>Garnitur {item.set}{item.set_worn ? ` (${item.set_worn} angelegt)` : ""}</p>}
     {item.set_bonus?.map((b) => <p key={b.pieces} className="text-[12px]" style={{ color: b.active ? "#1eff00" : "#9d9d9d" }}>({b.pieces}) Set: {b.text}</p>)}
     <p className="mt-1 italic" style={{ color: TIP_YELLOW }}>„{item.flavor}“</p>
-    <p className="mt-1 text-[12px] text-[#9d9d9d]">{item.ride_min ? "Beute nach einer Radfahrt" : SOURCE[item.source]} · {dm(item.date)}{item.run_km ? ` · ${item.run_km.toLocaleString("de-DE")} km` : ""}{item.ride_min ? ` · ${item.ride_min} min` : ""}</p>
+    <p className="mt-1 text-[12px] text-wow-poor">{item.ride_min ? "Beute nach einer Radfahrt" : SOURCE[item.source]} · {dm(item.date)}{item.run_km ? ` · ${item.run_km.toLocaleString("de-DE")} km` : ""}{item.ride_min ? ` · ${item.ride_min} min` : ""}</p>
     {item.price != null && <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-white">Verkaufspreis: <Money copper={item.price} /></p>}
   </>;
 }
@@ -166,7 +166,7 @@ export function useItemTip(gear?: Gear) {
         {compare && compare.id !== tip.item.id && <div className="wow-tip w-72 opacity-95"><ItemTooltipBody item={compare} worn /></div>}
       </div>
     )}
-    {open && <RunAnalysisDialog title={open.name} onClose={() => setOpen(null)}>
+    {open && <Dialog title={open.name} onClose={() => setOpen(null)}>
       <div className="flex flex-wrap justify-center gap-2">
         <div className="wow-tip w-full max-w-sm"><ItemTooltipBody item={open} /><IlvlDiff item={open} worn={worn(open)} /></div>
         {!open.equipped && worn(open) && worn(open)!.id !== open.id && <div className="wow-tip w-full max-w-sm"><ItemTooltipBody item={worn(open)!} worn /></div>}
@@ -205,14 +205,14 @@ export function useItemTip(gear?: Gear) {
       </div>}
       {gear && !open.archived && open.archivable && !open.equipped && <p className="mt-2 text-center text-[11px] text-muted">Ab Episch und Bestzeiten sind Erinnerungen: nicht verkauf- oder zerlegbar.</p>}
       {gear && <p className="mt-2 text-center text-[11px] text-muted">Arkanstaub: {gear.dust}</p>}
-    </RunAnalysisDialog>}
+    </Dialog>}
   </>;
   return { bind, node };
 }
 
 export function Slot({ item, slot, bind, size = 44, upgrade = false, isNew = false }: { item?: HeroItem; slot?: string; bind?: ReturnType<ReturnType<typeof useItemTip>["bind"]>; size?: number; upgrade?: boolean; isNew?: boolean }) {
   if (!item) {
-    return <span className="wow-slot text-[#4b3a22]" style={{ width: size, height: size }} title={slot ? `${SLOT_NAME[slot]} – leer` : undefined}>
+    return <span className="wow-slot text-wow-edge" style={{ width: size, height: size }} title={slot ? `${SLOT_NAME[slot]} – leer` : undefined}>
       {slot && <Icon size={size * 0.45}>{SLOT_ICON[slot]}</Icon>}
     </span>;
   }
@@ -234,7 +234,7 @@ function XpBar({ data, fromXp }: { data: Hero; fromXp?: number | null }) {
   useEffect(() => { const t = setTimeout(() => setShown(h.progress), 350); return () => clearTimeout(t); }, [h.progress]);
   const rested = Math.min(1 - h.progress, h.rested / span);
   return (
-    <div className="relative h-4 w-full overflow-hidden rounded-[3px] border border-[#000] bg-[#0a0807]" style={{ boxShadow: "0 0 0 1px #5b4526" }}>
+    <div className="relative h-4 w-full overflow-hidden rounded-[3px] border border-[#000] bg-wow-ink" style={{ boxShadow: "0 0 0 1px #5b4526" }}>
       {rested > 0 && <div className="absolute inset-y-0" style={{ left: `${h.progress * 100}%`, width: `${rested * 100}%`, background: "var(--wow-rested)", opacity: .55 }} />}
       <div className="absolute inset-y-0 left-0 transition-[width] duration-[1600ms] ease-out"
            style={{ width: `${shown * 100}%`, background: "linear-gradient(180deg, #b36cf0, var(--wow-xp) 55%, #5c2391)" }} />
@@ -286,7 +286,7 @@ function BuffBar({ buffs }: { buffs: HeroBuff[] }) {
              style={tip ? { left: Math.max(12, Math.min(tip.x + 14, (typeof window !== "undefined" ? window.innerWidth : 800) - 280)), top: tip.y + 14 } : undefined}>
           <p className="font-bold" style={{ color: show.b.kind === "debuff" ? "#ff6a5c" : TIP_YELLOW }}>{show.b.name}</p>
           <p className="text-white">{show.b.effect}</p>
-          <p className="mt-1 text-[12px] text-[#9d9d9d]">{show.b.kind === "debuff" ? "Debuff" : "Buff"} · {show.b.source}</p>
+          <p className="mt-1 text-[12px] text-wow-poor">{show.b.kind === "debuff" ? "Debuff" : "Buff"} · {show.b.source}</p>
         </div>
       )}
     </div>
@@ -303,7 +303,7 @@ function SpecChooser({ data, onChoose, onClose }: { data: Hero; onChoose: (spec:
   }
   const autoLabel = data.specs.find((s) => s.key === h.spec_auto)?.label ?? "noch offen";
   return (
-    <RunAnalysisDialog title="Spezialisierung wählen" onClose={onClose}>
+    <Dialog title="Spezialisierung wählen" onClose={onClose}>
       <p className="mb-3 text-sm text-muted">Deine Klasse folgt deinem Training. Die Spezialisierung wählst du als <b className="text-ink">Trainingsfokus</b>:
         passende Läufe geben ab heute +10 % EP. Die Neigung zeigt, wie gut dein bisheriges Training dazu passt.</p>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -317,17 +317,17 @@ function SpecChooser({ data, onChoose, onClose }: { data: Hero; onChoose: (spec:
             <p className="mt-1 text-xs" style={{ color: "#1eff00" }}>{sp.focus}</p>
             <div className="mt-2 flex items-center gap-2 text-[11px] text-muted">
               <span>Neigung</span>
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#0a0807]"><div className="h-full rounded-full" style={{ width: `${(sp.score ?? 0) * 100}%`, background: h.class_color }} /></div>
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-wow-ink"><div className="h-full rounded-full" style={{ width: `${(sp.score ?? 0) * 100}%`, background: h.class_color }} /></div>
               <span className="tabular-nums">{sp.score != null ? Math.round(sp.score * 100) : "–"}</span>
             </div>
           </button>;
         })}
       </div>
       <button type="button" disabled={busy || h.spec_chosen == null} onClick={() => pick(null)}
-              className="mt-3 w-full rounded-md border border-[#4b3a22] p-2.5 text-left text-xs text-muted hover:brightness-110">
+              className="mt-3 w-full rounded-md border border-wow-edge p-2.5 text-left text-xs text-muted hover:brightness-110">
         <b style={{ color: TIP_YELLOW }}>Automatisch</b> – folgt deiner Neigung (aktuell {autoLabel}), ohne Fokus-Bonus{h.spec_chosen == null ? " · aktiv" : ""}
       </button>
-    </RunAnalysisDialog>
+    </Dialog>
   );
 }
 
@@ -346,7 +346,7 @@ function ClassBreakdown({ data, onClose }: { data: Hero; onClose: () => void }) 
   const px = (i: number) => hist.length > 1 ? (i / (hist.length - 1)) * W : W / 2;
   const py = (v: number) => H - v * H;
   return (
-    <RunAnalysisDialog title={`Warum ${h.class_label}?`} onClose={onClose}>
+    <Dialog title={`Warum ${h.class_label}?`} onClose={onClose}>
       {!d ? <p className="text-sm text-muted">{h.class_desc}</p> : <div className="space-y-4 text-sm">
         <p className="text-muted">Die Klasse folgt deinen <b className="text-ink">Trainings-EP der letzten 90 Tage</b> ({dm(d.from)}–{dm(d.to)}):
           Wie viel davon kommt aus Ausdauer (Laufen + Rad) und wie viel aus Kraft? Alltag zählt nur für den Mönch.</p>
@@ -401,7 +401,7 @@ function ClassBreakdown({ data, onClose }: { data: Hero; onClose: () => void }) 
           })()}
         </div>}
       </div>}
-    </RunAnalysisDialog>
+    </Dialog>
   );
 }
 
@@ -475,7 +475,7 @@ export function HeroHeader({ data, onSpec, onTitle, fromXp }: { data: Hero; onSp
               {Object.entries(h.spec_scores).map(([k, v]) => (
                 <div key={k} className="flex items-center gap-2 text-[11px]">
                   <span className={`w-16 shrink-0 ${k === h.spec ? "font-bold" : "text-muted"}`} style={k === h.spec ? { color: TIP_YELLOW } : undefined}>{SPEC_SHORT[k] ?? k}</span>
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#0a0807]">
+                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-wow-ink">
                     <div className="h-full rounded-full" style={{ width: `${v * 100}%`, background: k === h.spec ? h.class_color : "#4b3a22" }} />
                   </div>
                   <span className="w-8 text-right tabular-nums text-muted">{Math.round(v * 100)}</span>
@@ -545,7 +545,7 @@ export function HeroCharacter({ data, gear, weather }: { data: Hero; gear: Gear;
       </div>
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-stretch gap-3">
         {column(LEFT_SLOTS)}
-        <div className="relative min-w-0 rounded-md border border-[#2c2216]"
+        <div className="relative min-w-0 rounded-md border border-wow-line"
              style={{ background: `radial-gradient(ellipse at 50% 85%, color-mix(in srgb, ${data.hero.class_color} 22%, transparent), rgba(0,0,0,.35) 70%)` }}>
           <p className="absolute inset-x-0 top-1.5 z-10 text-center font-display text-[11px] uppercase tracking-wider text-muted">
             Ø Gegenstandsstufe <b className="text-sm" style={{ color: TIP_YELLOW }}>{data.ilvl_avg ?? "–"}</b>
@@ -557,7 +557,7 @@ export function HeroCharacter({ data, gear, weather }: { data: Hero; gear: Gear;
             return m ? <span className="pet-stolz absolute bottom-2 right-3 z-10 text-[34px] leading-none" title={`${m.name} – dein Reittier`}
                              style={{ filter: "drop-shadow(0 0 6px rgba(255,209,0,.45))" }}>{m.glyph}</span> : null;
           })()}
-          <button type="button" onClick={() => setPosed((v) => !v)} className="absolute bottom-1 left-1/2 z-10 -translate-x-1/2 rounded border border-[#4b3a22] bg-black/50 px-2 py-0.5 text-[10px] text-muted hover:text-[#ffd100]">
+          <button type="button" onClick={() => setPosed((v) => !v)} className="absolute bottom-1 left-1/2 z-10 -translate-x-1/2 rounded border border-wow-edge bg-black/50 px-2 py-0.5 text-[10px] text-muted hover:text-wow-gold">
             {posed ? "Ausrüstung zeigen" : "Pose zeigen"}
           </button>
           <div className="relative h-[244px] px-2 pb-5 pt-7"><HeroFigure color={data.hero.class_color} equipment={gear.equipment} pose={posed ? data.hero.class : null}
@@ -574,7 +574,7 @@ export function HeroCharacter({ data, gear, weather }: { data: Hero; gear: Gear;
           <AttributeRadar items={data.attributes} color={data.hero.class_color} />
           <p className="text-center text-[10px] text-muted">gestrichelt: vor 30 Tagen</p>
         </div>
-        <div className="grid grid-cols-2 gap-x-3 rounded-md border border-[#2c2216] bg-black/30 px-3 py-1 sm:block">
+        <div className="grid grid-cols-2 gap-x-3 rounded-md border border-wow-line bg-black/30 px-3 py-1 sm:block">
           {data.attributes.map((a) => <StatRow key={a.key} a={a} />)}
         </div>
       </div>
@@ -608,7 +608,7 @@ function VaultChoice({ vault, title, onClaim }: { vault: HeroVault; title: strin
     try { await onClaim(vault.week, slot); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(false); }
   }
   return (
-    <div className="rounded-md border border-[#3a2d1a] bg-black/25 p-3">
+    <div className="rounded-md border border-wow-edge-dim bg-black/25 p-3">
       <p className="mb-2 font-display text-sm" style={{ color: "var(--wow-gold-soft)" }}>{title}</p>
       <div className="space-y-2">
         {vault.slots.map((s) => (
@@ -627,7 +627,7 @@ function VaultChoice({ vault, title, onClaim }: { vault: HeroVault; title: strin
                 {pending === s.slot ? "Sicher?" : "Wählen"}
               </button>
             </> : <>
-              <span className="wow-slot text-[#4b3a22]"><Icon size={20}>{LOCK}</Icon></span>
+              <span className="wow-slot text-wow-edge"><Icon size={20}>{LOCK}</Icon></span>
               <span className="text-[11px] text-muted">gesperrt · ab {s.threshold} Läufen</span>
             </>}
           </div>
@@ -687,12 +687,12 @@ export function HeroBags({ items, gear, data }: { items: HeroItem[]; gear: Gear;
         <CardTitle title={`Taschen · ${loose.length} / ${size}`} sub="Jeder Lauf droppt Beute – Seltenheit verdient, Gegenstand zufällig. ▲ = besser als angelegt." />
         <span className="flex shrink-0 flex-col items-end gap-1">
           {data?.gold && <Money copper={data.gold.balance} className="text-[12px]" />}
-          <span className="rounded border border-[#3a2d1a] px-2 py-0.5 text-[11px]" style={{ color: "#b552f7" }} title="Aus entzauberten Gegenständen; wertet Gegenstände auf">✦ {gear.dust} Staub</span>
+          <span className="rounded border border-wow-edge-dim px-2 py-0.5 text-[11px]" style={{ color: "#b552f7" }} title="Aus entzauberten Gegenständen; wertet Gegenstände auf">✦ {gear.dust} Staub</span>
         </span>
       </div>
       {bags && (
         <div className="mb-3 flex flex-wrap items-center gap-1.5" aria-label="Taschenplätze">
-          <span className="flex items-center gap-1 rounded border border-[#6b5230] bg-black/30 px-2 py-1 text-[11px]" title="Rucksack">
+          <span className="flex items-center gap-1 rounded border border-wow-edge-mid bg-black/30 px-2 py-1 text-[11px]" title="Rucksack">
             <Icon size={14}>{BAG_ICON}</Icon> Rucksack {bags.backpack}
           </span>
           {Array.from({ length: bags.max_bags }, (_, i) => {
@@ -700,7 +700,7 @@ export function HeroBags({ items, gear, data }: { items: HeroItem[]; gear: Gear;
             return b
               ? <span key={b.id} className="flex items-center gap-1 rounded border px-2 py-1 text-[11px]" style={{ borderColor: "#6b5230", color: TIP_YELLOW }}
                       title={`${b.name} · ${b.slots} Plätze · ${b.source}`}><Icon size={14}>{BAG_ICON}</Icon>+{b.slots}</span>
-              : <span key={`leer-${i}`} className="rounded border border-dashed border-[#3a2d1a] px-2 py-1 text-[11px] text-[#5b4526]"
+              : <span key={`leer-${i}`} className="rounded border border-dashed border-wow-edge-dim px-2 py-1 text-[11px] text-[#5b4526]"
                       title="Leerer Taschenplatz – Taschen findest du in Instanzen und bei Bossen">leer</span>;
           })}
         </div>
@@ -711,7 +711,7 @@ export function HeroBags({ items, gear, data }: { items: HeroItem[]; gear: Gear;
           : <span key={`empty-${i}`} className="wow-slot" />)}
       </div>
       {mail.length > 0 && (
-        <div className="mt-4 rounded-md border border-[#6b5230] bg-black/30 p-3">
+        <div className="mt-4 rounded-md border border-wow-edge-mid bg-black/30 p-3">
           <p className="font-display text-sm font-bold" style={{ color: TIP_YELLOW }}>✉ Briefkasten · {mail.length}</p>
           <p className="mb-2 text-[11px] text-muted">Deine Taschen sind voll. Verkaufe oder entzaubere etwas – dann rückt die Post automatisch nach.</p>
           <div className="flex flex-wrap gap-1.5">{mail.map((it) => <Slot key={it.id} item={it} bind={bind(it)} />)}</div>
@@ -738,7 +738,7 @@ export function HeroPurse({ data }: { data: Hero }) {
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[12px]">
         {Object.entries(g.sources).map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="text-right"><Money copper={v} /></dd></div>)}
       </dl>
-      <details className="mt-3 border-t border-[#3a2d1a] pt-2">
+      <details className="mt-3 border-t border-wow-edge-dim pt-2">
         <summary className="cursor-pointer text-[11px] font-semibold text-muted">Was bringt wie viel? ▾</summary>
         <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
           {rates.map(([k, label]) => <div key={k} className="contents"><dt className="text-muted">{label}</dt><dd className="text-right"><Money copper={g.rates[k]} /></dd></div>)}
@@ -782,7 +782,7 @@ function LinkTooltipBody({ name, color, item, ach, lines }: { name: string; colo
       <p style={{ color: TIP_YELLOW }}>Erfolg · {ACH_RARITY[ach.rarity] ?? ach.rarity} · {ach.points} Punkte</p>
       <p className="text-white">{ach.desc}</p>
       {ach.flavor && <p className="mt-1 italic" style={{ color: TIP_YELLOW }}>„{ach.flavor}“</p>}
-      <p className="mt-1 text-[12px] text-[#9d9d9d]">{ach.earned ? `Errungen${ach.earned_date ? ` am ${dm(ach.earned_date)}` : ""}` : "Noch nicht errungen"}</p>
+      <p className="mt-1 text-[12px] text-wow-poor">{ach.earned ? `Errungen${ach.earned_date ? ` am ${dm(ach.earned_date)}` : ""}` : "Noch nicht errungen"}</p>
     </>;
   }
   return <>
@@ -816,7 +816,7 @@ export function HeroLink({ name, color, item, ach, lines }: { name: string; colo
       <div className="wow-tip pointer-events-none fixed z-50 w-72"
            style={{ left: Math.max(12, Math.min(tip.x + 16, window.innerWidth - 300)), top: Math.max(12, Math.min(tip.y + 16, window.innerHeight - 220)) }}>
         <LinkTooltipBody name={name} color={color} item={item} ach={ach} lines={lines} />
-        <p className="mt-1.5 border-t border-[#2c3550] pt-1 text-[11px] text-[#9d9d9d]">Rechtsklick: zum Posten kopieren</p>
+        <p className="mt-1.5 border-t border-[#2c3550] pt-1 text-[11px] text-wow-poor">Rechtsklick: zum Posten kopieren</p>
       </div>
     )}
     {copied && (
@@ -824,7 +824,7 @@ export function HeroLink({ name, color, item, ach, lines }: { name: string; colo
             style={{ left: copied.x + 12, top: copied.y - 30, color: "#1eff00" }}>In die Zwischenablage kopiert</span>
     )}
     {open && (
-      <RunAnalysisDialog title={name} onClose={() => setOpen(false)}>
+      <Dialog title={name} onClose={() => setOpen(false)}>
         <div className="wow-tip mx-auto max-w-sm"><LinkTooltipBody name={name} color={color} item={item} ach={ach} lines={lines} /></div>
         <div className="mt-3 text-center">
           <button type="button" className={BTN} style={BTN_STYLE}
@@ -833,7 +833,7 @@ export function HeroLink({ name, color, item, ach, lines }: { name: string; colo
           </button>
           <p className="mt-2 text-[11px] text-muted">{text}</p>
         </div>
-      </RunAnalysisDialog>
+      </Dialog>
     )}
   </>;
 }
@@ -877,7 +877,7 @@ export function HeroLog({ data, listClass = "max-h-96" }: { data: Hero; listClas
       <CardTitle title="Log" sub="Stufenaufstiege, Klassenwechsel, Beute und Erfolge · Namen in [Klammern] überfahren oder antippen, Rechtsklick kopiert zum Posten" />
       <ol className={`wow-chat space-y-0.5 overflow-y-auto p-2.5 ${listClass}`}>
         {data.log.map((e, i) => (
-          <li key={i}><span className="mr-1.5 tabular-nums text-[#8a8a8a]">[{dm(e.date)}]</span><LogLine e={e} /></li>
+          <li key={i}><span className="mr-1.5 tabular-nums text-wow-gray">[{dm(e.date)}]</span><LogLine e={e} /></li>
         ))}
       </ol>
     </Card>
@@ -893,7 +893,7 @@ export function HeroRules({ data }: { data: Hero }) {
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums">
         {rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="text-right font-semibold" style={{ color: TIP_YELLOW }}>{de0(v)}</dd></div>)}
       </dl>
-      <details className="mt-3 border-t border-[#3a2d1a] pt-2">
+      <details className="mt-3 border-t border-wow-edge-dim pt-2">
         <summary className="cursor-pointer text-[11px] font-semibold text-muted">Wie entstehen EP? ▾</summary>
       <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] text-muted">
         <li>Lauf: 2 EP je Minute × Puls-Zone (Z1 1,0 · Z2 1,2 · Z3 1,5 · Z4 1,8).</li>
@@ -960,8 +960,8 @@ export function HeroLogTicker({ data, onOpen }: { data: Hero; onOpen?: () => voi
         <span className="shrink-0 text-[11px] text-muted">{onOpen ? "alle ›" : open ? "▴" : "▾"}</span>
       </button>
       {open && (
-        <ol className="max-h-64 space-y-0.5 overflow-y-auto border-t border-[#2c2216] px-2.5 py-2 text-[12px]">
-          {data.log.map((e, i) => <li key={i}><span className="mr-1.5 tabular-nums text-[#8a8a8a]">[{dm(e.date)}]</span><LogLine e={e} /></li>)}
+        <ol className="max-h-64 space-y-0.5 overflow-y-auto border-t border-wow-line px-2.5 py-2 text-[12px]">
+          {data.log.map((e, i) => <li key={i}><span className="mr-1.5 tabular-nums text-wow-gray">[{dm(e.date)}]</span><LogLine e={e} /></li>)}
         </ol>
       )}
     </div>
@@ -983,7 +983,7 @@ export function HeroTrophyHall({ data, gear }: { data: Hero; gear: Gear }) {
         <span className="text-sm tabular-nums">{h.points.toLocaleString("de-DE")} Punkte · nächste Stufe bei {h.next_at.toLocaleString("de-DE")}</span>
         <span className="text-sm" style={{ color: "#1eff00" }}>+{h.gold_pct} % Gold · +{h.bag_slots} Taschenplätze</span>
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#0a0807]"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: TIP_YELLOW }} /></div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-wow-ink"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: TIP_YELLOW }} /></div>
       <p className="mt-1 text-[11px] text-muted">{h.archived} im Archiv · Archivieren: Gegenstand antippen → „Ins Archiv legen“ (ab Episch oder Bestzeit).</p>
       <div className="mt-3 space-y-3">
         {h.cases.map((c) => (

@@ -10,7 +10,7 @@ import { RunAnalysisSettings } from "@/components/RunAnalysisSettings";
 import { RunningFitness } from "@/components/RunningFitness";
 import { Info } from "@/components/Info";
 import { RunningMoreAnalyses } from "@/components/RunningMoreAnalyses";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { RunZones } from "@/components/RunZones";
 import { RunRoutes } from "@/components/RunRoutes";
 import { RacePrediction } from "@/components/RacePrediction";
@@ -145,13 +145,13 @@ export default function Laufen() {
       </Card>
     </section>
     {extrasError && <p role="status" className="mt-3 text-xs text-muted">Einige Zusatzdaten konnten nicht geladen werden. Bitte die Seite neu laden.</p>}
-    {panel === "analyses" && <RunAnalysisDialog title="Weitere Laufanalysen" onClose={() => setPanel(null)}><RunningMoreAnalyses /></RunAnalysisDialog>}
-    {panel === "records" && <RunAnalysisDialog title="Rekorddetails" onClose={() => setPanel(null)}>
+    {panel === "analyses" && <Dialog title="Weitere Laufanalysen" onClose={() => setPanel(null)}><RunningMoreAnalyses /></Dialog>}
+    {panel === "records" && <Dialog title="Rekorddetails" onClose={() => setPanel(null)}>
       <dl className="space-y-4 text-sm">
         <div><dt className="text-muted">Längster Lauf</dt><dd>{best?.records?.longest_run ? `${de(best.records.longest_run.km, 1)} km · ${dm(best.records.longest_run.date)}` : "Noch kein Wert"}</dd></div>
         <div><dt className="text-muted">Größte Woche</dt><dd>{best?.records?.biggest_week ? `${de(best.records.biggest_week.km, 1)} km · ${best.records.biggest_week.runs} Läufe · Woche vom ${dm(best.records.biggest_week.week)}` : "Noch kein Wert"}</dd></div>
         <div><dt className="text-muted">Beste aerobe Effizienz</dt><dd>{best?.records?.best_ef ? `${de(best.records.best_ef.ef, 2)} m/Herzschlag · ${dm(best.records.best_ef.date)}` : "Noch kein Wert"}</dd></div>
       </dl>
-    </RunAnalysisDialog>}
+    </Dialog>}
   </>;
 }

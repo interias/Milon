@@ -19,7 +19,7 @@ export function TrainingEntry() {
         <h2 className="flex items-center gap-1.5 text-sm font-semibold">{session ? `Training läuft: ${session.title}` : "Training"}{session === null && <Info>Milon-Programm, eigene Vorlage (z. B. Home-Gym) oder leer starten und Sätze loggen</Info>}</h2>
         {session && <p className="mt-1 text-xs text-muted">seit {dur(running)} · {done} Sätze abgehakt</p>}
       </div>
-      <Link href="/kraft/training" className="rounded bg-accent px-4 py-2 text-sm font-semibold text-white">{session ? "Weiter →" : "Training starten →"}</Link>
+      <Link href="/kraft/training" className="btn btn-primary">{session ? "Weiter →" : "Training starten →"}</Link>
     </div>
   </Card>;
 }

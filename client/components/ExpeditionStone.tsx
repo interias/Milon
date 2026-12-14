@@ -81,7 +81,7 @@ export function ExpeditionStone({ token, session, hero, state, onChanged, onAuth
                 {ks.affixes.map((a) => <li key={a.key}><b>{a.name}</b> <span className="text-muted">– {a.desc}</span></li>)}
               </ul>
             )}
-            <button type="button" onClick={abort} disabled={busy} data-testid="stone-abort" className="rounded border border-[#4b3a22] px-2 py-1 text-[12px] text-muted">Stein abbrechen</button>
+            <button type="button" onClick={abort} disabled={busy} data-testid="stone-abort" className="rounded border border-wow-edge px-2 py-1 text-[12px] text-muted">Stein abbrechen</button>
           </div>
         ) : !session ? (
           <p className="text-[13px] text-muted" data-testid="stone-hint">Starte zuerst die Expedition, dann kannst du einen Stein aktivieren.</p>
@@ -91,7 +91,7 @@ export function ExpeditionStone({ token, session, hero, state, onChanged, onAuth
           <form data-testid="stone-form" onSubmit={(e) => { e.preventDefault(); void activate(); }} className="space-y-2 text-[13px]">
             <label className="block">Verlies
               <select value={dungeon} onChange={(e) => setDungeon(e.target.value)} data-testid="stone-dungeon"
-                      className="mt-0.5 w-full rounded border border-[#4b3a22] bg-black/40 px-2 py-2 text-base text-[#efe3c8]">
+                      className="mt-0.5 w-full rounded border border-wow-edge bg-black/40 px-2 py-2 text-base text-wow-text">
                 <option value="">– wählen –</option>
                 {dungeons.map((d) => <option key={d.key} value={d.key}>{d.name}</option>)}
               </select>
@@ -99,7 +99,7 @@ export function ExpeditionStone({ token, session, hero, state, onChanged, onAuth
             {preview && level != null && <>
               <label className="block">Stufe
                 <select value={level} onChange={(e) => setLevel(Number(e.target.value))} data-testid="stone-level"
-                        className="mt-0.5 w-full rounded border border-[#4b3a22] bg-black/40 px-2 py-2 text-base text-[#efe3c8]">
+                        className="mt-0.5 w-full rounded border border-wow-edge bg-black/40 px-2 py-2 text-base text-wow-text">
                   {preview.levels.map((l) => <option key={l} value={l}>+{l}{l === preview.suggested_level.level ? " (Vorschlag)" : ""} · {mmss(preview.time_limits[String(l)] ?? 0)}</option>)}
                 </select>
               </label>
@@ -116,7 +116,7 @@ export function ExpeditionStone({ token, session, hero, state, onChanged, onAuth
                 ))}
               </fieldset>
               <button type="submit" disabled={busy} data-testid="stone-activate"
-                      className="w-full rounded-md border border-[#8a6a1e] bg-[#3a2c0c] px-4 py-3 font-display text-base font-bold text-[#ffd100]">Stein aktivieren</button>
+                      className="w-full rounded-md border border-wow-gold-dim bg-wow-gold-bg px-4 py-3 font-display text-base font-bold text-wow-gold">Stein aktivieren</button>
             </>}
             {msg && <p role="alert" className="text-[12px] text-bad">{msg}</p>}
           </form>
@@ -127,14 +127,14 @@ export function ExpeditionStone({ token, session, hero, state, onChanged, onAuth
         <Card>
           <div data-testid="event-box" data-status={ev.status} className="space-y-1">
             <p className="text-[11px] uppercase tracking-wide text-muted">Ereignis · {EVENT_STATUS[ev.status] ?? ev.status}</p>
-            <p className="wow-title text-[15px] text-[#ffd100]">{ev.name}</p>
+            <p className="wow-title text-[15px] text-wow-gold">{ev.name}</p>
             <p className="text-[13px]">{ev.text}</p>
             {ev.status === "active" && <p className="text-[13px] tabular-nums" data-testid="event-distance">
               {ev.distance_m != null ? dist(ev.distance_m) : "–"}{ev.remaining_s != null ? ` · noch ${mmss(ev.remaining_s)}` : ""}
               {ev.progress != null ? ` · ${Math.round(ev.progress * 100)} %` : ""}
             </p>}
             {ev.reward && <p className="text-[11px] text-muted">Belohnung: {ev.reward.xp} EP{ev.reward.loot ? " und Beute" : ""}{ev.provisional ? " (vorläufig)" : ""}</p>}
-            {ev.status === "active" && <button type="button" onClick={decline} data-testid="event-decline" className="rounded border border-[#4b3a22] px-2 py-1 text-[12px] text-muted">Ablehnen</button>}
+            {ev.status === "active" && <button type="button" onClick={decline} data-testid="event-decline" className="rounded border border-wow-edge px-2 py-1 text-[12px] text-muted">Ablehnen</button>}
           </div>
         </Card>
       )}

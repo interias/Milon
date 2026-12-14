@@ -127,7 +127,7 @@ export function EntryEditor({ initial, onSaved, onCancel }: { initial?: Progress
       <div className="mt-3 flex gap-2">
         <button
           type="button" onClick={save} disabled={saving}
-          className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60"
+          className="btn btn-primary"
         >
           {saving ? "speichert …" : isEdit ? "Änderungen speichern" : "Eintrag speichern"}
         </button>

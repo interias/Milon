@@ -17,6 +17,27 @@
   /* Krankheitstage: blasses Lavendel, gleiche Helligkeit wie die mittlere Teal-Stufe */
   --color-sick: #b7a3d9;
 
+  /* Heldenreise (WoW-Optik) und Sonderfarben als Tokens statt fester Hex-Werte im Code */
+  --color-wow-gold: #ffd100;
+  --color-wow-edge: #4b3a22;
+  --color-wow-edge-dim: #3a2d1a;
+  --color-wow-ink: #0a0807;
+  --color-wow-text: #efe3c8;
+  --color-wow-line: #2c2216;
+  --color-wow-poor: #9d9d9d;
+  --color-wow-muted: #cbb98f;
+  --color-wow-hover: #2a2013;
+  --color-wow-gray: #8a8a8a;
+  --color-sick-ink: #5b3f8c;
+  --color-wow-edge-hi: #5a4424;
+  --color-wow-sand: #a99c80;
+  --color-wow-epic-hi: #c08cff;
+  --color-wow-gold-dim: #8a6a1e;
+  --color-wow-edge-mid: #6b5230;
+  --color-wow-xp: #b36cf0;
+  --color-amber: #ab7f00;
+  --color-wow-gold-bg: #3a2c0c;
+
   --font-display: var(--font-inter-tight), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 
@@ -38,6 +59,23 @@
 @keyframes achFade { from { opacity: 0 } to { opacity: 1 } }
 .ach-fade { animation: achFade .14s ease-out }
 @media (prefers-reduced-motion: reduce) { .ach-fade { animation: none } }
+
+/* Knöpfe: eine Grundform, vier Arten, zwei Größen (Baustein `Button` in components/ui.tsx). */
+@layer components {
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .375rem; min-height: 2.25rem;
+         padding: .5rem 1rem; border-radius: .5rem; font-size: .875rem; line-height: 1.25rem; font-weight: 600;
+         border: 1px solid transparent; transition: filter .15s, background-color .15s; cursor: pointer; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn-sm { min-height: 2rem; padding: .375rem .75rem; font-size: .75rem; line-height: 1rem; }
+  .btn-primary { background: var(--color-accent); color: #fff; }
+  .btn-primary:not(:disabled):hover { filter: brightness(1.1); }
+  .btn-secondary { background: var(--color-surface); border-color: var(--color-line); color: var(--color-ink); }
+  .btn-secondary:not(:disabled):hover { background: var(--color-surface-alt); }
+  .btn-ghost { color: var(--color-accent); padding-inline: .5rem; }
+  .btn-ghost:not(:disabled):hover { background: var(--color-surface-alt); }
+  .btn-danger { background: var(--color-bad); color: #fff; }
+  .btn-danger:not(:disabled):hover { filter: brightness(1.1); }
+}
 
 html, body { height: 100%; }
 /* Sichtbarer Fokus bei Tastaturbedienung (Maus-/Touch-Klicks zeigen ihn nicht). */

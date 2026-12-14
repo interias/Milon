@@ -27,12 +27,12 @@ export function HeroWidget() {
               style={{ color: "#ffd100", background: "#0b0907", boxShadow: `0 0 0 2px #000, 0 0 0 3px ${h.class_color}, 0 0 10px ${h.class_color}66` }}>{h.level}</span>
         <div className="min-w-[160px] flex-1">
           <p className="text-sm font-bold" style={{ color: h.class_color }}>
-            {h.class_label} <span className="font-normal text-[#a99c80]">· &lt;{h.title_chosen ?? h.title}&gt; · {hero.companion?.name ?? ""}</span>
+            {h.class_label} <span className="font-normal text-wow-sand">· &lt;{h.title_chosen ?? h.title}&gt; · {hero.companion?.name ?? ""}</span>
           </p>
           <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/60" style={{ boxShadow: "0 0 0 1px #5b4526" }}>
             <div className="h-full" style={{ width: `${h.progress * 100}%`, background: "linear-gradient(180deg, #b36cf0, #8f3fd6)" }} />
           </div>
-          <p className="mt-0.5 text-[11px] text-[#a99c80]">noch {de0(h.next - h.xp)} EP bis Stufe {h.level + 1} · diese Woche +{de0(h.week_xp)} EP</p>
+          <p className="mt-0.5 text-[11px] text-wow-sand">noch {de0(h.next - h.xp)} EP bis Stufe {h.level + 1} · diese Woche +{de0(h.week_xp)} EP</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {chips.map(([badge, label, alert]) => (

@@ -8,18 +8,31 @@ import { applyEquip, applyEquipBest, applyItems, applyOutfit, applyUnequip } fro
 import { HeroOutfits, OutfitSuggestion, type OutfitActions } from "@/components/HeroOutfits";
 import { WelcomeBack, useLastVisit } from "@/components/HeroLife";
 import { HeroEvent, HeroFestival, HeroTrainer } from "@/components/HeroEvents";
-import { HeroDuel, HeroMounts, HeroMythic, HeroSagaCard } from "@/components/HeroDuels";
-import { HeroAuction, HeroPotions } from "@/components/HeroTrade";
-import { HeroClimbCard, HeroDreamsCard } from "@/components/HeroClimb";
 import { HeroDragonCard } from "@/components/HeroDragon";
-import { HeroWorld } from "@/components/HeroWorld";
 import { PageTitle, Loading, ApiError } from "@/components/ui";
 import { HeroTrophyHall, HeroBags, HeroCharacter, HeroHeader, HeroLinkContext, HeroLog, HeroLogTicker, HeroPurse, HeroRules, HeroVaultCard, Icon, LootReveal, type Gear } from "@/components/Hero";
 import { HeroChronicle, LevelUpBanner } from "@/components/HeroVisuals";
-import { HeroQuestLog, HeroTalentTree } from "@/components/HeroTalents";
-import { HeroDungeons, HeroRaid } from "@/components/HeroBosses";
-import { HeroReputation, HeroTitleChooser } from "@/components/HeroSocial";
-import { AchievementsGrid, AchievementsSummary } from "@/components/Achievements";
+import dynamic from "next/dynamic";
+
+// Teile, die nur in einem Tab erscheinen, kommen als eigene Pakete (erst geladen, wenn gebraucht).
+const HeroDuel = dynamic(() => import("@/components/HeroDuels").then((m) => m.HeroDuel));
+const HeroMounts = dynamic(() => import("@/components/HeroDuels").then((m) => m.HeroMounts));
+const HeroMythic = dynamic(() => import("@/components/HeroDuels").then((m) => m.HeroMythic));
+const HeroSagaCard = dynamic(() => import("@/components/HeroDuels").then((m) => m.HeroSagaCard));
+const HeroAuction = dynamic(() => import("@/components/HeroTrade").then((m) => m.HeroAuction));
+const HeroPotions = dynamic(() => import("@/components/HeroTrade").then((m) => m.HeroPotions));
+const HeroClimbCard = dynamic(() => import("@/components/HeroClimb").then((m) => m.HeroClimbCard));
+const HeroDreamsCard = dynamic(() => import("@/components/HeroClimb").then((m) => m.HeroDreamsCard));
+const HeroWorld = dynamic(() => import("@/components/HeroWorld").then((m) => m.HeroWorld));
+const HeroQuestLog = dynamic(() => import("@/components/HeroTalents").then((m) => m.HeroQuestLog));
+const HeroTalentTree = dynamic(() => import("@/components/HeroTalents").then((m) => m.HeroTalentTree));
+const HeroDungeons = dynamic(() => import("@/components/HeroBosses").then((m) => m.HeroDungeons));
+const HeroRaid = dynamic(() => import("@/components/HeroBosses").then((m) => m.HeroRaid));
+const HeroReputation = dynamic(() => import("@/components/HeroSocial").then((m) => m.HeroReputation));
+const HeroTitleChooser = dynamic(() => import("@/components/HeroSocial").then((m) => m.HeroTitleChooser));
+const AchievementsGrid = dynamic(() => import("@/components/Achievements").then((m) => m.AchievementsGrid));
+const AchievementsSummary = dynamic(() => import("@/components/Achievements").then((m) => m.AchievementsSummary));
+
 
 const cinzel = Cinzel({ subsets: ["latin"], weight: ["600", "700"], variable: "--font-cinzel" });
 
@@ -187,7 +200,7 @@ export default function Heldenreise() {
                            const el = document.getElementById(id);
                            if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 128 });
                          }}
-                         className="shrink-0 rounded-full border border-[#4b3a22] bg-black/30 px-2.5 py-1 text-[11px] text-[#cfc3a8]">{label}</a>
+                         className="shrink-0 rounded-full border border-wow-edge bg-black/30 px-2.5 py-1 text-[11px] text-[#cfc3a8]">{label}</a>
                     ))}
                   </nav>
                   {hero.dragon && <div id="ab-drache" className="scroll-mt-32"><HeroDragonCard data={hero} /></div>}

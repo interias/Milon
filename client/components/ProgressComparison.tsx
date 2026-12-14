@@ -3,7 +3,7 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { mediaUrl, type ProgressEntry } from "@/lib/api";
 import { Card } from "@/components/ui";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 
 const VIEWS = [["front", "Vorne"], ["side", "Seite"], ["back", "Hinten"], ["pose1", "Pose 1"], ["pose2", "Pose 2"]] as const;
 type Photo = { key: string; url: string; date: string; label: string };
@@ -73,7 +73,7 @@ function ComparisonPair({ photos }: { photos: [Photo, Photo] }) {
       </fieldset>)}</div>
     </>}
   </>;
-  return expanded ? <><button type="button" onClick={() => setExpanded(false)} className={buttonClass}>Vergleich geöffnet</button><RunAnalysisDialog wide title="Fotovergleich" onClose={() => setExpanded(false)}>{content}</RunAnalysisDialog></> : content;
+  return expanded ? <><button type="button" onClick={() => setExpanded(false)} className={buttonClass}>Vergleich geöffnet</button><Dialog wide title="Fotovergleich" onClose={() => setExpanded(false)}>{content}</Dialog></> : content;
 }
 
 export function ProgressComparison({ entries }: { entries: ProgressEntry[] }) {

@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { api, coachImageUrl, type Report, type CoachStats, type CoachImage } from "@/lib/api";
 import { Card, CardTitle, PageTitle, Loading, ApiError } from "@/components/ui";
-import { Markdown } from "@/components/Markdown";
+import dynamic from "next/dynamic";
+const Markdown = dynamic(() => import("@/components/Markdown").then((m) => m.Markdown)); // marked erst bei der ersten Antwort
 import { CoachThinking } from "@/components/CoachThinking";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { CoachVisuals } from "@/components/CoachVisuals";
 import { CoachActions } from "@/components/CoachActions";
 
@@ -100,7 +101,7 @@ export default function Coach() {
           disabled={busy !== null} placeholder="Wie ist mein Trend diese Woche?"
           className="min-w-0 flex-1 basis-48 rounded-lg border border-line bg-surface-alt px-3 py-2.5 text-base text-ink placeholder:text-muted focus:border-accent focus:outline-none disabled:opacity-60 sm:text-sm" />
         <button type="submit" disabled={busy !== null || !message.trim()}
-          className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60">{busy === "chat" ? "Erstellt …" : "Senden"}</button>
+          className="btn btn-primary">{busy === "chat" ? "Erstellt …" : "Senden"}</button>
       </form>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => run("daily")} disabled={busy !== null} className="rounded border border-line px-3 py-2 text-xs disabled:opacity-60">Tagesreport erstellen</button>
@@ -131,7 +132,7 @@ export default function Coach() {
           onChange={(event) => setImagePrompt(event.target.value)} placeholder="Zum Beispiel: Läufer bei Sonnenaufgang"
           className="min-w-0 flex-1 basis-48 rounded-lg border border-line bg-surface-alt px-3 py-2.5 text-base focus:border-accent focus:outline-none disabled:opacity-60 sm:text-sm" />
         <button type="submit" disabled={imageBusy || !imagePrompt.trim()}
-          className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{imageBusy ? "Bild entsteht …" : "Bild generieren"}</button>
+          className="btn btn-primary">{imageBusy ? "Bild entsteht …" : "Bild generieren"}</button>
       </form>
       <p className="mt-2 text-xs text-muted">Jeder Klick erzeugt ein kostenpflichtiges Bild über OpenRouter. Gesendet wird nur dein Motiv mit den Designvorgaben.</p>
       {imageBusy && <p role="status" className="mt-3 text-sm text-muted">Deine Illustration wird erstellt …</p>}
@@ -144,12 +145,12 @@ export default function Coach() {
         </figcaption>
       </figure>}
     </Card>
-    {panel === "visuals" && current && <RunAnalysisDialog title={`${reportLabel(current.kind)} · grafische Ansicht`} onClose={() => setPanel(null)} wide>
+    {panel === "visuals" && current && <Dialog title={`${reportLabel(current.kind)} · grafische Ansicht`} onClose={() => setPanel(null)} wide>
       <p className="mb-4 text-xs text-muted">Gespeicherter Datenstand vom {new Date(current.created_at).toLocaleString("de-DE")}</p>
       <section className="mb-5 rounded-card border border-line bg-surface-alt p-4"><Markdown>{current.content}</Markdown></section>
       <CoachVisuals visuals={current.visuals ?? []} />
-    </RunAnalysisDialog>}
-    {panel === "history" && <RunAnalysisDialog title="Verlauf · letzte zehn Einträge" onClose={() => setPanel(null)}>
+    </Dialog>}
+    {panel === "history" && <Dialog title="Verlauf · letzte zehn Einträge" onClose={() => setPanel(null)}>
       {reports.length ? <ul className="divide-y divide-line">{reports.map((report) => <li key={report.id}>
         <button type="button" aria-current={current?.id === report.id ? "true" : undefined}
           onClick={() => { setCurrent(report); setPanel(null); }} className="w-full rounded py-3 text-left hover:bg-surface-alt">
@@ -157,8 +158,8 @@ export default function Coach() {
           <p className="mt-1 break-words text-xs text-muted">{report.content.slice(0, 120)}{report.content.length > 120 ? " …" : ""}</p>
         </button>
       </li>)}</ul> : <p className="text-sm text-muted">Noch keine gespeicherten Antworten.</p>}
-    </RunAnalysisDialog>}
-    {panel === "usage" && <RunAnalysisDialog title="Details & Nutzung" onClose={() => setPanel(null)}>
+    </Dialog>}
+    {panel === "usage" && <Dialog title="Details & Nutzung" onClose={() => setPanel(null)}>
       {stats ? <dl className="grid grid-cols-2 gap-4 text-sm">
         {([
           ["Textreports · Kosten gesamt", fmtUsd(stats.cost_total_usd, stats.cost_known)],
@@ -176,6 +177,6 @@ export default function Coach() {
         <p className="mt-1">Kosten: {current.cost_usd == null ? "nicht verfügbar" : fmtUsd(current.cost_usd, true)}</p>
         <p className="mt-2 break-words text-xs text-muted">Verwendete Tools: {current.tools_used?.length ? current.tools_used.join(", ") : "keine protokolliert"}</p>
       </section>}
-    </RunAnalysisDialog>}
+    </Dialog>}
   </>;
 }

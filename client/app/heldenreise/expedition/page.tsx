@@ -280,7 +280,7 @@ export default function Expedition() {
     <div className={`wow ${cinzel.variable} space-y-3 p-3 sm:p-4`}>
       <div className="flex items-baseline justify-between gap-2">
         <h1 className="font-display text-xl font-bold" style={{ color: "#ffd100" }}>Expedition</h1>
-        <Link href="/heldenreise#abenteuer" className="text-[12px] text-muted hover:text-[#ffd100]">← Heldenreise</Link>
+        <Link href="/heldenreise#abenteuer" className="text-[12px] text-muted hover:text-wow-gold">← Heldenreise</Link>
       </div>
 
       {news.length > 0 && (
@@ -300,8 +300,8 @@ export default function Expedition() {
           <CardTitle title="Live-Token" sub="Einmalig auf diesem Gerät hinterlegen (steht in server/.env als HERO_LIVE_TOKEN). Er wird nur hier im Browser gespeichert." />
           <form onSubmit={(e) => { e.preventDefault(); saveToken(); }} className="flex gap-2">
             <input type="password" autoComplete="off" value={tokenInput} onChange={(e) => setTokenInput(e.target.value)} aria-label="Live-Token"
-                   className="min-w-0 flex-1 rounded border border-[#4b3a22] bg-black/40 px-2 py-2 text-base text-[#efe3c8]" />
-            <button type="submit" className="rounded border border-[#5a4424] bg-[#2a2013] px-3 py-2 text-sm text-[#ffd100]">Speichern</button>
+                   className="min-w-0 flex-1 rounded border border-wow-edge bg-black/40 px-2 py-2 text-base text-wow-text" />
+            <button type="submit" className="rounded border border-wow-edge-hi bg-wow-hover px-3 py-2 text-sm text-wow-gold">Speichern</button>
           </form>
         </Card>
       ) : (
@@ -310,7 +310,7 @@ export default function Expedition() {
 
           <Card>
             <button type="button" onClick={running ? stop : start} data-testid="startstop"
-                    className={`w-full rounded-md border px-4 py-3 font-display text-base font-bold ${running ? "border-[#7a2a22] bg-[#3a1511] text-[#ff8a7a]" : "border-[#8a6a1e] bg-[#3a2c0c] text-[#ffd100]"}`}>
+                    className={`w-full rounded-md border px-4 py-3 font-display text-base font-bold ${running ? "border-[#7a2a22] bg-[#3a1511] text-[#ff8a7a]" : "border-wow-gold-dim bg-wow-gold-bg text-wow-gold"}`}>
               {running ? "Expedition beenden" : "Expedition starten"}
             </button>
             <div className="mt-2 space-y-0.5 text-[12px] text-muted" data-testid="status">
@@ -322,7 +322,7 @@ export default function Expedition() {
                 : viewSession ? "Auf dem Server liegt für diese Session noch kein Punkt." : "Noch keine Session."}</p>
               {!running && sessions.length > 0 && (
                 <label className="flex items-center gap-2">Session anzeigen:
-                  <select value={viewSession ?? ""} onChange={(e) => setWatchPick(e.target.value)} className="rounded border border-[#4b3a22] bg-black/40 px-1 py-1 text-[#efe3c8]">
+                  <select value={viewSession ?? ""} onChange={(e) => setWatchPick(e.target.value)} className="rounded border border-wow-edge bg-black/40 px-1 py-1 text-wow-text">
                     {sessions.map((s) => <option key={s} value={s}>{s === mySession ? `${s} (Handy)` : s}</option>)}
                   </select>
                 </label>
@@ -333,24 +333,24 @@ export default function Expedition() {
           <Card>
             {target ? (
               <div className="flex items-center gap-3" data-testid="target">
-                {arrowDeg != null ? <Arrow deg={arrowDeg} /> : <div className="grid h-36 w-36 shrink-0 place-items-center rounded-full border border-[#5a4424] text-center text-[12px] text-muted">keine Position</div>}
+                {arrowDeg != null ? <Arrow deg={arrowDeg} /> : <div className="grid h-36 w-36 shrink-0 place-items-center rounded-full border border-wow-edge-hi text-center text-[12px] text-muted">keine Position</div>}
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] uppercase tracking-wide text-muted">{target.chosen ? "Ziel" : "Nächstes Ziel"} · {target.label} · Stufe {target.level}</p>
-                  <p className="wow-title truncate text-[15px] text-[#ffd100]">{target.name}</p>
+                  <p className="wow-title truncate text-[15px] text-wow-gold">{target.name}</p>
                   <p className="font-display text-3xl font-bold tabular-nums" data-testid="distance">{target.distance_m != null ? dist(target.distance_m) : "–"}</p>
                   <p className="text-[11px] text-muted">{heading != null ? "Pfeil zeigt zum Ziel (Kompass)" : "Pfeil relativ zu Norden (oben)"}</p>
-                  {target.chosen && <button type="button" onClick={clearTarget} className="mt-1 text-[11px] text-muted underline hover:text-[#ffd100]">Ziel entfernen</button>}
+                  {target.chosen && <button type="button" onClick={clearTarget} className="mt-1 text-[11px] text-muted underline hover:text-wow-gold">Ziel entfernen</button>}
                 </div>
               </div>
             ) : <p className="text-[13px] text-muted">Noch kein Ziel. Wähle in der Karte einen Ort oder ein Verlies und tippe „Als Ziel setzen“{viewSession ? "" : " (vorher Expedition starten)"}.</p>}
             {st?.dungeon && (
-              <div className="mt-3 border-t border-[#3a2d1a] pt-2" data-testid="dungeon">
+              <div className="mt-3 border-t border-wow-edge-dim pt-2" data-testid="dungeon">
                 <p className="text-[12px]"><b style={{ color: "#c08cff" }}>{st.dungeon.name}</b>{st.dungeon.provisional_cleared ? " · vorläufig bezwungen" : st.dungeon.cleared ? " · bezwungen" : ""}</p>
                 <ul className="mt-1 space-y-1">
                   {st.dungeon.segments.map((s, i) => (
                     <li key={i} className="text-[11px]">
                       <div className="flex justify-between gap-2"><span style={{ color: s.cleared || s.provisional ? "#40c040" : undefined }}>{s.cleared || s.provisional ? "✔ " : ""}{st.dungeon!.discovered || st.dungeon!.provisional ? s.boss : "???"}</span><span className="tabular-nums text-muted">{Math.round(s.coverage * 100)} %</span></div>
-                      <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-[#0a0807]"><div className="h-full rounded-full" style={{ width: `${Math.min(100, s.coverage / 0.8 * 100)}%`, background: s.cleared || s.provisional ? "#40c040" : "#c08cff" }} /></div>
+                      <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-wow-ink"><div className="h-full rounded-full" style={{ width: `${Math.min(100, s.coverage / 0.8 * 100)}%`, background: s.cleared || s.provisional ? "#40c040" : "#c08cff" }} /></div>
                     </li>
                   ))}
                 </ul>
@@ -386,12 +386,12 @@ export default function Expedition() {
               </label>
               <div className="flex items-center justify-between gap-3">
                 <span>Kompass{compass === "keiner" && <span className="text-[11px] text-muted"> (kein Signal – Pfeil bleibt relativ zu Norden)</span>}{compass === "verweigert" && <span className="text-[11px] text-muted"> (abgelehnt)</span>}</span>
-                {compassOn ? <button type="button" onClick={() => { setCompass("aus"); setHeading(null); }} className="rounded border border-[#4b3a22] px-2 py-1 text-[12px]">aus ({heading != null ? `${heading}°` : "…"})</button>
-                  : <button type="button" onClick={enableCompass} className="rounded border border-[#4b3a22] px-2 py-1 text-[12px] text-[#ffd100]">aktivieren</button>}
+                {compassOn ? <button type="button" onClick={() => { setCompass("aus"); setHeading(null); }} className="rounded border border-wow-edge px-2 py-1 text-[12px]">aus ({heading != null ? `${heading}°` : "…"})</button>
+                  : <button type="button" onClick={enableCompass} className="rounded border border-wow-edge px-2 py-1 text-[12px] text-wow-gold">aktivieren</button>}
               </div>
               <div className="flex items-center justify-between gap-3">
                 <span>Live-Token</span>
-                <button type="button" onClick={forgetToken} className="rounded border border-[#4b3a22] px-2 py-1 text-[12px]">auf diesem Gerät löschen</button>
+                <button type="button" onClick={forgetToken} className="rounded border border-wow-edge px-2 py-1 text-[12px]">auf diesem Gerät löschen</button>
               </div>
             </div>
             <p className="mt-2 text-[10px] text-muted">Das Handy ortet nur, solange diese Seite sichtbar ist. Die Uhr-App liefert die durchgehende Spur; ohne eigene Ortung zeigt die Seite den letzten Stand vom Server. Positionen werden nur im Arbeitsspeicher gepuffert und an den Server gesendet, nicht im Browser gespeichert.</p>

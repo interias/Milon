@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { api, type ExerciseDetail, type StrengthRule } from "@/lib/api";
 import { Card } from "@/components/ui";
 import { RunTrendChart } from "@/components/RunTrendChart";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { de, dm } from "@/lib/format";
 import { RuleEditor } from "@/components/StrengthRule";
 import { Info } from "@/components/Info";
@@ -81,14 +81,14 @@ export default function ExerciseDetailPage() {
             points={series.map((point) => ({ date: point.date, value: point.e1rm_trend, detail: "Trend" }))}
             observations={series.map((point) => ({ date: point.date, value: point.e1rm, detail: `${point.sets} Arbeitssätze · ${point.reps} Wiederholungen` }))} />
           : <RunTrendChart key={`${metric}-${period}`} label={selected.label} unit={selected.unit} points={series.map((point) => ({ date: point.date, value: point[metric], detail: `${point.sets} Arbeitssätze · ${point.reps} Wiederholungen` }))} />}
-        <button type="button" className="mt-4 rounded border border-line px-3 py-2 text-sm" onClick={() => setDetails(true)}>Bestleistungen & Details</button>
+        <button type="button" className="btn btn-secondary mt-4" onClick={() => setDetails(true)}>Bestleistungen & Details</button>
       </>}
     </Card>
     {rule && <Card className="mt-4">
       <h2 className="mb-3 flex items-center gap-1.5 text-sm font-semibold">Progressionsregel{rule.custom ? " · eigene" : ""}<Info>Gilt für „Nächstes Training“ und die Hevy-Routine. Gezählt werden nur die geschafften Wiederholungen der Arbeitssätze mit dem Hauptgewicht; die RIR-Vorgabe ist nur Leitplanke.</Info></h2>
       <RuleEditor key={`${rule.min_reps}-${rule.target_reps}-${rule.custom}`} rule={rule} sets={null} onSaved={setRule} />
     </Card>}
-    {details && stats && <RunAnalysisDialog title="Bestleistungen & Details" onClose={() => setDetails(false)}>
+    {details && stats && <Dialog title="Bestleistungen & Details" onClose={() => setDetails(false)}>
       <p className="mb-4 text-xs text-muted">Gewählter Zeitraum: {dm(stats.first_date)}–{dm(stats.last_date)} · {stats.sessions} Trainingstage · {stats.sets} Arbeitssätze</p>
       <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
         <div><dt className="text-xs text-muted">Bestes geschätztes 1RM</dt><dd className="mt-1 font-semibold">{de(stats.best_e1rm, 1)} kg · {dm(stats.best_e1rm_date)}</dd><dd className="text-xs text-muted">Zugehöriger Satz: {stats.best_set}</dd></div>
@@ -98,6 +98,6 @@ export default function ExerciseDetailPage() {
         <div><dt className="text-xs text-muted">Wiederholungen je Satz</dt><dd className="mt-1 font-semibold">Ø {de(stats.avg_reps, 1)}</dd></div>
       </dl>
       {data?.status && <section className="mt-5 border-t border-line pt-4 text-xs text-muted"><h3 className="font-semibold text-ink">Jüngste Entwicklung · unabhängig vom gewählten Zeitraum</h3><p className="mt-2">{data.status.label}: {data.status.detail}</p><p className="mt-2">Beschreibt die zuletzt erfassten Trainingstage. Daraus folgt weder eine Ermüdungsdiagnose noch eine Empfehlung für eine Trainingspause.</p></section>}
-    </RunAnalysisDialog>}
+    </Dialog>}
   </>;
 }

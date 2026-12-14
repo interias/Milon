@@ -88,7 +88,7 @@ function DayContext({ d }: { d: WeekDay }) {
   ].filter(Boolean);
   return (
     <div className="grid gap-0.5 text-[11px] text-muted">
-      {parts.length > 0 && <p className={d.context.sick ? "font-semibold text-[#5b3f8c]" : ""}>{parts.join(" · ")}</p>}
+      {parts.length > 0 && <p className={d.context.sick ? "font-semibold text-sick-ink" : ""}>{parts.join(" · ")}</p>}
       {w?.run && !d.past && <p>Laufwetter: {w.run.start.slice(11, 16)}–{w.run.end.slice(11, 16)}{w.run.clothing ? ` · ${w.run.clothing}` : ""}</p>}
     </div>
   );
@@ -169,7 +169,7 @@ export function TodayHero({ data }: { data: WeekToday }) {
     <section aria-label="Heute dran" className="mb-4 grid gap-3 rounded-lg border border-accent bg-surface p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold">Heute dran <span className="font-normal text-muted">· {data.weekday} {dm(data.date)}</span></h2>
-        <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${data.status === "done" ? "border-good text-good" : data.status === "sick" ? "border-[#5b3f8c] text-[#5b3f8c]" : "border-line text-muted"}`}>{TODAY_STATUS[data.status]}</span>
+        <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${data.status === "done" ? "border-good text-good" : data.status === "sick" ? "border-sick-ink text-sick-ink" : "border-line text-muted"}`}>{TODAY_STATUS[data.status]}</span>
       </div>
       {data.headline && <p className="text-sm"><span className="text-muted">Briefing:</span> {data.headline}</p>}
       {data.adjustments.length > 0 && (

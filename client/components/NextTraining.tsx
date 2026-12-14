@@ -110,8 +110,8 @@ export function NextTraining() {
         : <ExerciseRow key={block[0].key} ex={block[0]} onChange={reload} />)}
     </div>
     <div className="mt-3 flex flex-wrap items-center gap-3">
-      <Link href={`/kraft/training?start=plan:${active.key}`} className="rounded bg-accent px-3 py-2 text-sm font-semibold text-white">{active.name} in Milon starten</Link>
-      <button type="button" onClick={write} disabled={writing} className="rounded border border-line px-3 py-2 text-sm disabled:opacity-60">{writing ? "Schreibe …" : "Jetzt nach Hevy schreiben"}</button>
+      <Link href={`/kraft/training?start=plan:${active.key}`} className="btn btn-primary">{active.name} in Milon starten</Link>
+      <button type="button" onClick={write} disabled={writing} className="btn btn-secondary">{writing ? "Schreibe …" : "Jetzt nach Hevy schreiben"}</button>
       {message && <p className="text-xs text-muted" role="status">{message}</p>}
     </div>
   </Card>;

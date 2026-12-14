@@ -127,7 +127,7 @@ export default function CoachGoals() {
               <span className="mb-1 block text-sm font-semibold">Rahmenbedingungen (optional)</span>
               <textarea rows={4} maxLength={8000} value={profile.context} onChange={(event) => { setMessage(null); setProfile({ ...profile, context: event.target.value }); }} className={INPUT} placeholder="z. B. drei Trainingstage pro Woche, Krafttraining beibehalten, verfügbare Ausrüstung" />
             </label>
-            <button type="submit" className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:brightness-110 sm:w-auto">{busy ? "speichert …" : "Ziele & Rahmenbedingungen speichern"}</button>
+            <button type="submit" className="btn btn-primary w-full sm:w-auto">{busy ? "speichert …" : "Ziele & Rahmenbedingungen speichern"}</button>
           </fieldset>
           {message && <p role={saveError ? "alert" : "status"} className={`mt-3 text-sm ${saveError ? "text-bad" : "text-good"}`}>{message}</p>}
         </form>

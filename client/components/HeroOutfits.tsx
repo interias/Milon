@@ -32,7 +32,7 @@ export function HeroOutfits({ data, act }: { data: Hero; act: OutfitActions }) {
   };
   const nothing = Object.keys(data.equipment).length === 0;
   return (
-    <div className="rounded-md border border-[#2c2216] bg-black/30 p-2.5">
+    <div className="rounded-md border border-wow-line bg-black/30 p-2.5">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 font-display text-[11px] uppercase tracking-wider text-muted">Ausrüstungs-Sets</span>
         {outfits.map((o) => {
@@ -52,15 +52,15 @@ export function HeroOutfits({ data, act }: { data: Hero; act: OutfitActions }) {
         const o = outfits.find((x) => x.id === editing);
         if (!o) return null;
         return (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[#2c2216] pt-2 text-xs">
-            <select value={o.id} onChange={(e) => setEditing(Number(e.target.value))} className="rounded border border-[#3a2d1a] bg-black/40 px-1.5 py-1 text-base sm:text-xs">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-wow-line pt-2 text-xs">
+            <select value={o.id} onChange={(e) => setEditing(Number(e.target.value))} className="rounded border border-wow-edge-dim bg-black/40 px-1.5 py-1 text-base sm:text-xs">
               {outfits.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
             <input defaultValue={o.name} key={`n${o.id}`} aria-label="Name" maxLength={40}
                    onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== o.name) void run(() => act.update(o.id, { name: v })); }}
-                   className="w-32 rounded border border-[#3a2d1a] bg-black/40 px-1.5 py-1 text-base sm:text-xs" />
+                   className="w-32 rounded border border-wow-edge-dim bg-black/40 px-1.5 py-1 text-base sm:text-xs" />
             <select value={o.season ?? ""} aria-label="Saison" onChange={(e) => void run(() => act.update(o.id, { season: e.target.value || null, set_season: true }))}
-                    className="rounded border border-[#3a2d1a] bg-black/40 px-1.5 py-1 text-base sm:text-xs">
+                    className="rounded border border-wow-edge-dim bg-black/40 px-1.5 py-1 text-base sm:text-xs">
               <option value="">keine Saison</option>
               {Object.entries(seasons).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
@@ -76,9 +76,9 @@ export function HeroOutfits({ data, act }: { data: Hero; act: OutfitActions }) {
         void run(async () => { await act.save(v, season || null); setName(""); setSeason(""); });
       }}>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Aktuelle Ausrüstung speichern als …" maxLength={40}
-               className="min-w-0 basis-full rounded border border-[#3a2d1a] bg-black/40 px-2 py-1 text-base sm:flex-1 sm:basis-auto sm:text-xs" aria-label="Name des Sets" />
+               className="min-w-0 basis-full rounded border border-wow-edge-dim bg-black/40 px-2 py-1 text-base sm:flex-1 sm:basis-auto sm:text-xs" aria-label="Name des Sets" />
         <select value={season} onChange={(e) => setSeason(e.target.value)} aria-label="Saison des Sets"
-                className="rounded border border-[#3a2d1a] bg-black/40 px-1.5 py-1 text-base sm:text-xs">
+                className="rounded border border-wow-edge-dim bg-black/40 px-1.5 py-1 text-base sm:text-xs">
           <option value="">keine Saison</option>
           {Object.entries(seasons).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>

@@ -8,7 +8,7 @@ import { dm } from "@/lib/format";
 import { pollVisible } from "@/lib/poll";
 
 const KIND_BAR: Record<string, string> = {
-  routine: "bg-line", deep: "bg-accent", meeting: "bg-warn", walk: "bg-accent-2", training: "bg-bad", meal: "bg-[#ab7f00]",
+  routine: "bg-line", deep: "bg-accent", meeting: "bg-warn", walk: "bg-accent-2", training: "bg-bad", meal: "bg-amber",
   family: "bg-sick", work: "bg-accent/50", winddown: "bg-ink/40", sleep: "bg-ink",
 };
 const KIND_LABEL: Record<string, string> = {
@@ -63,7 +63,7 @@ function DayBar({ blocks, at }: { blocks: DayPlanBlock[]; at: number }) {
       {ranged.map((b, i) => <div key={i} title={`${b.start}–${b.end} ${b.title}`}
         className={`absolute inset-y-0 ${KIND_BAR[b.kind] ?? "bg-line"} border-r border-white/70`} style={{ left: x(minutes(b.start)), width: w(minutes(b.start), minutes(b.end!)) }} />)}
       {blocks.filter((b) => !b.end).map((b, i) => <div key={`p${i}`} title={`${b.start} ${b.title}`}
-        className={`absolute inset-y-0 w-[3px] ${b.kind === "meal" ? "bg-[#ab7f00]" : "bg-ink"} ring-1 ring-white`} style={{ left: x(minutes(b.start)) }} />)}
+        className={`absolute inset-y-0 w-[3px] ${b.kind === "meal" ? "bg-amber" : "bg-ink"} ring-1 ring-white`} style={{ left: x(minutes(b.start)) }} />)}
       {at >= BAR_FROM && at <= BAR_TO && <div className="absolute -inset-y-0 w-0.5 bg-bad" style={{ left: x(at) }} />}
     </div>
     <div className="mt-0.5 flex justify-between text-[10px] tabular-nums text-muted">

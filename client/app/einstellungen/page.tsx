@@ -368,7 +368,7 @@ export default function Einstellungen() {
 
       <button
         type="button" onClick={save} disabled={busy}
-        className="mt-4 w-full rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:brightness-110 disabled:opacity-60 sm:w-auto"
+        className="btn btn-primary mt-4 w-full sm:w-auto"
       >
         {busy ? "speichert …" : "Speichern"}
       </button>

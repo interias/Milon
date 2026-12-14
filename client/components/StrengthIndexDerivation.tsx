@@ -1,7 +1,7 @@
 "use client";
 
 import type { StrengthIndex } from "@/lib/api";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { de } from "@/lib/format";
 
 const MONTHS = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
@@ -23,7 +23,7 @@ export function StrengthIndexDerivation({ index, period, onClose }: { index: Str
   const last = chain.at(-1), prev = chain.at(-2);
   const base = chain.find((c) => c.month === d?.base_month);
   const down = Math.round((1 - 1 / (1 + (d?.clip_pct ?? 28) / 100)) * 100);
-  return <RunAnalysisDialog title="So wird die Gesamtstärke berechnet" onClose={onClose}>
+  return <Dialog title="So wird die Gesamtstärke berechnet" onClose={onClose}>
     <div className="space-y-5 text-sm">
       <p className="text-muted">Bild dazu: ein Korb aus deinen Übungen. Jeden Monat wird geschaut, ob der Korb schwerer geworden ist — aber nur mit Übungen,
         die in beiden Monaten drin waren. Die Monatsschritte werden aneinandergehängt wie Kettenglieder, ab dem Start bei 100.</p>
@@ -88,5 +88,5 @@ export function StrengthIndexDerivation({ index, period, onClose }: { index: Str
 
       <p className="text-[11px] text-muted">Bewusst nicht im Index: Volumen (Sätze, Tonnage) — das steht in „Wochenvolumen“. Der Index misst nur, ob dein Maximum wächst.</p>
     </div>
-  </RunAnalysisDialog>;
+  </Dialog>;
 }

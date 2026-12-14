@@ -259,7 +259,7 @@ export function DayBadgeCard() {
               </ul>}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button onClick={exportPng} disabled={busy}
-                  className="rounded bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Teilen / Speichern</button>
+                  className="btn btn-primary">Teilen / Speichern</button>
                 <button type="button" onClick={() => setPreview((v) => !v)} aria-expanded={preview}
                   className="rounded border border-line px-3 py-2 text-sm font-semibold text-accent">{preview ? "Vorschau zu" : "Vorschau"}</button>
                 <Info>
