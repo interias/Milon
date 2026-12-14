@@ -923,3 +923,9 @@ Schlankes Zwei-Container-Setup für **Docker Desktop** (verifiziert lauffähig, 
 - **Alltag & Schlaf** (`/koerper/alltag`): Schlaf zuerst, Schritte, aktive kcal, Erholung; Garmin-Nächte, Rad draußen, Laufband im Gym als `Disclosure`. **Datenquellen** (`SourceStatus`) stehen jetzt in den Einstellungen.
 - **Fetch-Cache-Fix:** eine geteilte Anfrage hing am `signal` des ersten Aufrufers — brach der ab (StrictMode, Seitenwechsel), scheiterte sie für alle („signal is aborted without reason“). Jetzt läuft die geteilte Anfrage ohne Signal, jeder Aufrufer bricht nur sein eigenes Warten ab (Test in `tests/fetch-cache.test.cjs`).
 - **Gemessen (375 px, ganz geladen, eigene `/api`-Anfragen):** Laufen 5.365 → 1.936 px / 14 → 6 · Rad 5.537 → 2.235 / 11 → 6 · Kraft 2.783 → 2.420 / 11 → 6 · Alltag 5.482 → 2.715 / 11 → 6. Kein Querüberlauf.
+
+## Phase 2 des Umbauplans, Schritt 3b (2026-12-14) — Körper
+- **Gewicht** (`/koerper`): Wiegen → Gewicht (Zeitraum per `RangeSwitch`) → Körperzusammensetzung; Umfänge (`#umfaenge` öffnet und scrollt, Link aus dem Cut-Cockpit), Körperfortschritt und Energiebilanz (kompakt) als `Disclosure`.
+- **Ernährung** (`/koerper/ernaehrung`): Heute gegessen, Protein, Energiebilanz (nur hier ganz), **ein** Verlauf mit Umschalter Kalorien/Protein/KH/Fett (lädt nur die gewählte Reihe; `MacroTrend` wird auf der Seite nicht mehr benutzt), Lebensmittel und Mahlzeiten als `Disclosure`.
+- **Fotos** (`/koerper/fotos`): Vergleich zuerst, darunter nur die 2 neuesten Einträge, „Alle Einträge zeigen (n)“ für den Rest.
+- **Gemessen (375 px):** Gewicht 3.593 → 2.486 px / 9 → 6 Anfragen · Ernährung 4.121 → 2.019 / 10 → 5 · Fotos 5.743 → 1.770 / 3 API + 6 statt 9 Fotos. Kein Querüberlauf.
