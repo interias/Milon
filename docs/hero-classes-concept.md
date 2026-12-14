@@ -98,3 +98,9 @@ Geschätzter Bonus der letzten 90 Tage je Wahl (Näherung aus EP-Summen × Antei
 9. **Start:** ab dem Einführungstag, kein rückwirkender Bonus, Aufträge ab dem folgenden Montag. Empfehlung: so.
 
 Ungeprüft: Die Bonuswerte der letzten 90 Tage sind Näherungen und nicht im Ledger nachgerechnet. Der y-Verlauf früherer Wochen ist nicht berechnet; die Karte zeigt den Verlauf nur für x.
+
+## Entschieden (User, 2026-12-14)
+- **Anzeige:** die **gewählte** Klasse steht im Einheitenrahmen; die berechnete Neigung erscheint als Marker ◆ auf der Klassenkarte und im Tooltip.
+- **Bonus:** +10 % EP auf passende Einheiten, Hybride (Druide/Paladin) und Schamane +6 %; Klasse + Fokus zusammen höchstens +15 %, Ausrüstung behält ihren eigenen 10-%-Deckel.
+- **Umskillen:** 7 Tage gratis zurücknehmbar, danach 28 Tage Abklingzeit und 10/20/50 Gold.
+- Übrige offene Punkte gelten mit den Empfehlungen dieses Dokuments (neutrale Spec-Namen, RPE-Referenz 9,5, Hysterese ±3 Pkt./±0,05 + 2 Wochen, Start ohne Rückwirkung).
