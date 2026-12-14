@@ -5,6 +5,7 @@ import { api, type AppSettings, type SettingsUpdate } from "@/lib/api";
 import { Card, CardTitle, PageTitle, Loading, ApiError } from "@/components/ui";
 import CoachGoals from "@/components/CoachGoals";
 import { Info } from "@/components/Info";
+import { SourceStatus } from "@/components/SourceStatus";
 
 type SecretKey = "anthropic_api_key" | "openrouter_api_key" | "hevy_api_key" | "fddb_pw" | "fddb_cookie" | "fddb_phpsessid";
 const ANTHROPIC_MODELS = [
@@ -372,6 +373,7 @@ export default function Einstellungen() {
       >
         {busy ? "speichert …" : "Speichern"}
       </button>
+      <SourceStatus />
     </>
   );
 }

@@ -138,6 +138,7 @@ export type WeeklyWeight = { week: string; weight: number };
 export type TdeePoint = { date: string; tdee: number; tdee_avg: number; tdee_sd?: number; intake: number; intake_avg: number; estimate_days: number };
 export type StepsPoint = { date: string; steps: number };
 export type StepsSummary = { last: number | null; last_day: string | null; avg7: number | null; series: StepsPoint[] };
+export type RecentRun = { started_at: string; distance_km: number; minutes: number; pace_sec: number; avg_hr: number | null; activity_id: string | null };
 export type Activity = { kind: "run" | "workout" | "ride"; date: string; title: string; detail: string };
 export type WeatherInfo = { code: number | null; icon: string; text: string };
 export type WeatherHour = WeatherInfo & { time: string; temp: number; rain_prob: number | null; rain_mm: number; wind_kmh: number | null; is_day: boolean };
@@ -958,6 +959,7 @@ export const api = {
   // Laufen
   runSummary: () => get<RunSummary>("/metrics/running/summary"),
   runWeekOverview: () => get<RunWeekOverview>("/metrics/running/week-overview"),
+  runRecent: (limit = 3) => get<RecentRun[]>(`/metrics/running/recent?limit=${limit}`),
   runStandardizedHr: () => get<StandardizedHr>("/metrics/running/standardized-hr"),
   runFitness: () => get<RunningFitnessData>("/metrics/running/fitness"),
   runFitnessReference: (body: RunningFitnessReferenceUpdate) =>

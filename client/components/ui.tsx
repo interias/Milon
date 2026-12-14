@@ -161,3 +161,42 @@ export function WhenVisible({ minHeight = 120, className = "", children }: { min
   }, [shown]);
   return <div ref={ref} className={className} style={shown ? undefined : { minHeight }}>{shown ? children : null}</div>;
 }
+
+/**
+ * Aufklappbare Analyse-Zeile (Akkordeon): zu = eine Zeile, auf = Inhalt (meist eine Karte), erst dann eingehängt.
+ * Öffnet sich selbst, wenn der Hash der Adresse auf einen ihrer Anker zeigt (z. B. /training/laufen#strecken).
+ */
+export function Disclosure({ title, hint, anchors = [], className = "mt-2", children }: {
+  title: string; hint?: React.ReactNode; anchors?: string[]; className?: string; children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const key = anchors.join(",");
+  useEffect(() => {
+    const ids = key ? key.split(",") : [];
+    let timer = 0;
+    const check = () => {
+      const id = window.location.hash.slice(1);
+      if (!ids.includes(id)) return;
+      setOpen(true);
+      // Inhalt lädt erst nach dem Öffnen: kurz auf das Sprungziel warten, dann hinscrollen.
+      let tries = 0;
+      const seek = () => {
+        const el = document.getElementById(id);
+        if (el) el.scrollIntoView({ block: "start" });
+        else if (++tries < 25) timer = window.setTimeout(seek, 200);
+      };
+      timer = window.setTimeout(seek, 100);
+    };
+    check();
+    window.addEventListener("hashchange", check);
+    return () => { window.clearTimeout(timer); window.removeEventListener("hashchange", check); };
+  }, [key]);
+  return <div className={className}>
+    <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)}
+      className="flex min-h-11 w-full items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-2.5 text-left hover:border-accent/50">
+      <span className="min-w-0"><span className="block text-sm font-semibold">{title}</span>{hint && <span className="block truncate text-xs text-muted">{hint}</span>}</span>
+      <span aria-hidden className={`shrink-0 text-accent transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+    </button>
+    {open && <div className="mt-2 [&>*:first-child]:mt-0">{children}</div>}
+  </div>;
+}

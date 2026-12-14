@@ -20,6 +20,18 @@ function apiPath(input: RequestInfo | URL): string | null {
 
 export function cacheable(path: string): boolean { return !SKIP.some((re) => re.test(path)); }
 
+/** Wartet auf die gemeinsame Antwort, bricht aber nur für diesen Aufrufer ab, wenn sein Signal feuert. */
+function forCaller<T>(shared: Promise<T>, signal?: AbortSignal | null): Promise<T> {
+  if (!signal) return shared;
+  if (signal.aborted) return Promise.reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    shared.then((v) => { signal.removeEventListener("abort", onAbort); resolve(v); },
+      (e) => { signal.removeEventListener("abort", onAbort); reject(e); });
+  });
+}
+
 export function installFetchCache(): void {
   if (typeof window === "undefined" || (window as { __milonFetchCache?: boolean }).__milonFetchCache) return;
   (window as { __milonFetchCache?: boolean }).__milonFetchCache = true;
@@ -35,19 +47,23 @@ export function installFetchCache(): void {
       return response;
     }
     if (!cacheable(path)) return original(input, init);
+    const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
     const hit = store.get(path);
     if (!hit || Date.now() - hit.at > FRESH_MS) {
-      const record = original(input, init).then(async (r) => {
+      // Die gemeinsame Anfrage läuft ohne das Signal des ersten Aufrufers: bricht der ab (z. B. Komponente
+      // wieder ausgehängt), bekämen sonst alle anderen Aufrufer derselben Adresse den Abbruch mit.
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const record = original(url, { ...init, signal: undefined }).then(async (r) => {
         const value = { status: r.status, statusText: r.statusText, headers: [...r.headers.entries()], body: await r.arrayBuffer() };
         if (!r.ok) store.delete(path);
         return value;
       });
       record.catch(() => store.delete(path));
       store.set(path, { at: Date.now(), record });
-      const v = await record;
+      const v = await forCaller(record, signal);
       return new Response(v.body.slice(0), { status: v.status, statusText: v.statusText, headers: v.headers });
     }
-    const v = await hit.record;
+    const v = await forCaller(hit.record, signal);
     return new Response(v.body.slice(0), { status: v.status, statusText: v.statusText, headers: v.headers });
   };
 }

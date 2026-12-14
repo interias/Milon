@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { api, type WalkpadControlState, type WalkpadDaily } from "@/lib/api";
-import { Card, PageTitle } from "@/components/ui";
+import { Card, PageTitle, Disclosure } from "@/components/ui";
+import { WalkpadCard } from "@/components/WalkpadCard";
 import { Info } from "@/components/Info";
 import { WalkpadDailyStats, WalkpadLiveStats } from "@/components/WalkpadStats";
 import { de } from "@/lib/format";
@@ -91,6 +92,7 @@ export default function Laufband() {
       {result && <p className={`mt-3 text-xs ${result.ok ? "text-muted" : "text-bad"}`}>Letzter Befehl: {result.ok ? "ausgeführt" : result.message}</p>}
     </Card>
     <WalkpadDailyStats days={37} revision={revision} onLoaded={setDaily} />
+    <Disclosure className="mt-4" title="Verlauf & Sessions" hint="Wochen, Steigung je Session, Walk nachtragen"><WalkpadCard /></Disclosure>
 
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 p-3 backdrop-blur md:left-60">
       <button type="button" onClick={() => { setConfirmStart(false); send({ action: "stop" }); }}
