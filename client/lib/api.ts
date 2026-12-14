@@ -371,6 +371,7 @@ export type HeroItem = {
   set?: string | null; upgrades?: number; upgrade_cost?: number | null; dust?: number; price?: number; mail?: boolean;
   effect?: string | null; set_bonus?: HeroSetBonus[]; set_worn?: number; festival?: string; vintage?: number;
   archivable?: boolean; archived?: boolean; glanz?: number; anniversary?: boolean;
+  durability?: number; durability_state?: "ok" | "damaged" | "broken"; repair_cost?: number;
 };
 export type HeroOutfit = { id: number; name: string; slots: Record<string, string>; season: string | null; season_label: string | null };
 export type HeroSetBonus = { pieces: number; text: string; active?: boolean };
@@ -491,6 +492,8 @@ export type Hero = {
   bags: { capacity: number; backpack: number; max_bags: number; used: HeroBag[]; spare: HeroBag[] };
   sets: { name: string; suffix: string; owned: number; equipped: number; color: string; bonus: string | null; bonuses?: HeroSetBonus[] }[];
   gear_cap?: number;
+  repair_all_cost?: number;
+  durability_rules?: { from: string; damaged_below: number; per_workout: number; per_session: number; per_30min: number; repair_share: number };
   archive?: HeroItem[];
   hall?: { points: number; level: number; next_at: number; step: number; gold_pct: number; bag_slots: number; archived: number;
     points_table: Record<Rarity, number>; cases: { key: string; label: string; items: string[] }[] };
@@ -1039,6 +1042,8 @@ export const api = {
   heroTitle: (key: string | null) => post<{ key: string | null }>("/hero/title", { key }),
   heroMount: (key: string | null) => post<{ key: string | null }>("/hero/mount", { key }),
   heroSell: (itemId: string) => post<{ gold: number }>("/hero/sell", { item_id: itemId }),
+  heroRepair: (itemId: string) => post<{ cost: number; items: string[] }>("/hero/repair", { item_id: itemId }),
+  heroRepairAll: () => post<{ cost: number; items: string[] }>("/hero/repair-all", {}),
   heroArchive: (itemId: string) => post<{ item_id: string; archived: boolean }>("/hero/archive", { item_id: itemId }),
   heroUnarchive: (itemId: string) => post<{ item_id: string; archived: boolean }>("/hero/unarchive", { item_id: itemId }),
   heroBuy: (kind: "listing" | "potion", ref: string) => post<{ kind: string; price: number }>("/hero/buy", { kind, ref }),

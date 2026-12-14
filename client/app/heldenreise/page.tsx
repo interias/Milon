@@ -90,6 +90,11 @@ export default function Heldenreise() {
   }), []);
   const [dragging, setDragging] = useState<string | null>(null);
   const [titles, setTitles] = useState(false);
+  const repairing = useCallback(async (send: () => Promise<unknown>) => {
+    setGearError(null);
+    try { await send(); play("equip"); } catch (e) { setGearError(e instanceof Error ? e.message : "Reparieren hat nicht geklappt."); }
+    await load();
+  }, [load]);
   const gear = useMemo<Gear>(() => ({
     equipment: hero?.equipment ?? {},
     equip: (itemId) => changeGear((h) => applyEquip(h, itemId), () => api.heroEquip(itemId)),
@@ -101,12 +106,14 @@ export default function Heldenreise() {
     sell: (itemId) => changeGear((h) => applyRemove(h, itemId, "sell"), () => api.heroSell(itemId),
                                  () => play("loot", "weiss"), "Verkaufen hat nicht geklappt"),
     archive: async (itemId) => { await api.heroArchive(itemId); play("chest"); await load(); },
+    repair: async (itemId) => { await repairing(() => api.heroRepair(itemId)); },
+    repairAll: async () => { await repairing(() => api.heroRepairAll()); },
     unarchive: async (itemId) => { await api.heroUnarchive(itemId); play("equip"); await load(); },
     dust: hero?.dust ?? 0,
     dragging, setDragging,
     isNew: (id) => !!seen && !seen.has(id),
     markSeen,
-  }), [hero, load, changeGear, dragging, seen, markSeen]);
+  }), [hero, load, changeGear, repairing, dragging, seen, markSeen]);
 
   const outfitAct = useMemo<OutfitActions>(() => ({
     wear: (o) => { void changeGear((h) => applyOutfit(h, o.slots), () => api.heroOutfitWear(o.id)); },
@@ -228,7 +235,7 @@ export default function Heldenreise() {
                   <HeroAuction data={hero} gear={gear} onBuy={buyThing} />
                   <div className="grid items-start gap-4 @3xl:grid-cols-2 [&>*]:min-w-0">
                     <HeroPotions data={hero} onBuy={buyThing} onDrink={async (key) => { await api.heroDrink(key); play("quest"); await load(); }} />
-                    <HeroPurse data={hero} />
+                    <HeroPurse data={hero} gear={gear} />
                   </div>
                 </>}
                 {tab === "chronik" && <>

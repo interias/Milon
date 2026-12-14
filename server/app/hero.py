@@ -27,7 +27,7 @@ import pandas as pd
 from typing import Optional
 from sqlmodel import Field, Session, SQLModel, select
 
-from . import hero_bosses, hero_classes, hero_climb, hero_festivals, hero_dragon, hero_dreams, hero_economy, hero_events, hero_events_live, hero_extras, hero_keystone, hero_quests, hero_social, hero_world
+from . import hero_bosses, hero_classes, hero_climb, hero_durability, hero_festivals, hero_dragon, hero_dreams, hero_economy, hero_events, hero_events_live, hero_extras, hero_keystone, hero_quests, hero_social, hero_world
 from .checkins import local_today
 from .data_cache import cached
 from .db import engine
@@ -96,6 +96,16 @@ class HeroItemMod(SQLModel, table=True):
     sold: bool = False
     gold: int = 0  # Verkaufserlös in Kupfer
     archived: bool = False  # in der Trophäenhalle: kein Taschenplatz, nicht anlegbar bis „herausholen“
+
+
+class HeroRepair(SQLModel, table=True):
+    """Reparatur eines Gegenstands auf 100 % Haltbarkeit (Zeitpunkt + Kosten in Kupfer)."""
+    __tablename__ = "hero_repairs"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    at: datetime = Field(index=True)
+    item_id: str = Field(index=True)
+    cost: int
 
 
 class HeroPurchase(SQLModel, table=True):
@@ -685,6 +695,7 @@ class Mods:
         # [{day, slot, item}] — item = Abbild oder None (abgelegt); je Tag und Platz der letzte Stand
         self.gear_hist = sorted(gear_hist or [], key=lambda h: h["day"])
         self._gear_cache: dict[date, dict[str, dict]] = {}
+        self.durability: hero_durability.Timeline | None = None  # kaputte Teile (0 %) wirken nicht
 
     def gear(self, d: date) -> dict[str, dict]:
         """Am Tag d angelegte Gegenstände je Platz (Stand am Tagesende, nie etwas vor dem Anlegetag)."""
@@ -700,15 +711,23 @@ class Mods:
             self._gear_cache[d] = worn
         return self._gear_cache[d]
 
+    def working(self, d: date) -> dict[str, dict]:
+        """Angelegt am Tag d ohne die am Tagesende kaputten Teile (für Wirkungen, die am Tag hängen)."""
+        worn = self.gear(d)
+        if self.durability is None or not worn:
+            return worn
+        broken = self.durability.broken_at_end_of(d)
+        return {s: it for s, it in worn.items() if it.get("id") not in broken} if broken else worn
+
     def daily_bonus(self, d: date) -> float:
         """4er Zeit-Set: erledigte Tagesaufgabe +SET_DAILY_XP EP (kein Trainings-EP, außerhalb des Deckels)."""
         return float(SET_DAILY_XP) if any(n >= 4 and set_kind(s) == "zeit"
-                                          for s, n in _set_counts(self.gear(d)).items()) else 0.0
+                                          for s, n in _set_counts(self.working(d)).items()) else 0.0
 
     def fest_pieces(self, d: date) -> int:
         """Angelegte Teile des Fests, das am Tag d läuft (jeder Jahrgang zählt)."""
         fest = hero_festivals.active(d)
-        return sum(1 for it in self.gear(d).values() if fest and it.get("festival") == fest["key"]) if fest else 0
+        return sum(1 for it in self.working(d).values() if fest and it.get("festival") == fest["key"]) if fest else 0
 
     def fest_bonus(self, d: date) -> bool:
         """Saisonbonus (außerhalb des EP-Deckels): ab 2 Teilen des laufenden Fests."""
@@ -719,7 +738,7 @@ class Mods:
         Saisonbonus des laufenden Fests multipliziert obendrauf."""
         f = hero_festivals.FEST_GOLD if self.fest_bonus(d) else 1.0
         g = 1.0
-        for s, n in _set_counts(self.gear(d)).items():
+        for s, n in _set_counts(self.working(d)).items():
             if n >= 4 and set_kind(s) == "saison" and _season(d.month) == _season_of(s):
                 g = max(g, SET_GOLD.get(s, SET_GOLD_DEFAULT))
         return f * g
@@ -727,6 +746,11 @@ class Mods:
     def gear_pct(self, d: date, kind: str, unit, ctx: dict | None = None) -> float:
         """Summe der Ausrüstungs-Boni für eine Einheit, gedeckelt auf GEAR_CAP."""
         worn = self.gear(d)
+        if worn and self.durability is not None:  # kaputt vor dieser Einheit → keine Wirkung
+            key = (kind, str(unit.id if kind == "kraft" else unit.key))
+            broken = self.durability.broken_before.get(key)
+            if broken:
+                worn = {s: it for s, it in worn.items() if it.get("id") not in broken}
         if not worn:
             return 0.0
         return min(GEAR_CAP, sum(p for _, p in gear_effects(worn, d, kind, unit, ctx or {})))
@@ -1669,7 +1693,48 @@ def gold_view(data: dict, today: date) -> dict:
 
 
 def _gold_spent() -> int:
-    return sum(p.price for p in _purchases()) + hero_classes.spent_copper(_history("class_history"))
+    return sum(p.price for p in _purchases()) + hero_classes.spent_copper(_history("class_history")) + \
+        sum(r["cost"] for r in _repairs())
+
+
+# --- Haltbarkeit & Reparatur (Rechnung in hero_durability) ----------------------------------
+def _repairs() -> list[dict]:
+    with Session(engine) as session:
+        return [{"at": r.at, "item_id": r.item_id, "cost": r.cost} for r in session.exec(select(HeroRepair)).all()]
+
+
+def with_durability(items: list[dict], timeline: hero_durability.Timeline | None) -> list[dict]:
+    """Haltbarkeit (0–100), Zustand und Reparaturkosten je Gegenstand."""
+    out = []
+    for it in items:
+        value = timeline.value(it["id"]) if timeline else hero_durability.FULL
+        pct = hero_durability.shown(value)
+        out.append({**it, "durability": pct, "durability_state": hero_durability.state(pct),
+                    "repair_cost": hero_durability.repair_cost(it, value, hero_economy.sell_price)})
+    return out
+
+
+def repair(item_id: str | None = None, today: date | None = None) -> dict:
+    """Repariert einen Gegenstand (item_id) oder alle beschädigten (None). KeyError: unbekannt;
+    ValueError: nichts zu reparieren oder zu wenig Gold."""
+    today = today or local_today()
+    view = overview(today)
+    items = [it for it in view["inventory"] if item_id is None or it["id"] == item_id]
+    if item_id is not None and not items:
+        raise KeyError(item_id)
+    todo = [it for it in items if it["repair_cost"] > 0]
+    if not todo:
+        raise ValueError("Nichts zu reparieren – alles ist heil.")
+    cost = sum(it["repair_cost"] for it in todo)
+    balance = view["gold"]["balance"]
+    if balance < cost:
+        raise ValueError(f"Zu wenig Gold – es fehlen {hero_economy.money(cost - balance)}.")
+    now = datetime.now()
+    with Session(engine) as session:
+        for it in todo:
+            session.add(HeroRepair(at=now, item_id=it["id"], cost=it["repair_cost"]))
+        session.commit()
+    return {"cost": cost, "items": [it["id"] for it in todo]}
 
 
 def _purchases() -> list[HeroPurchase]:
@@ -2487,6 +2552,8 @@ def _load(today: date) -> dict:
     talents = {lvl: _history(f"talent_{lvl}") for lvl, _, _ in TALENT_ROWS}
     class_hist = _history("class_history")
     mods = Mods(buffs, spec_hist, talents, _safe(_potion_days, {}), _safe(_gear_history, []), class_hist)
+    mods.durability = _safe(lambda: hero_durability.Timeline(
+        mods.gear, hero_durability.units(runs, indoor, workouts), _repairs()), None)
     start = start_date(today)
     base = {"runs": runs, "workouts": workouts, "steps": steps, "sick": sick, "protein": protein,
             "protein_target": target, "sleep": sleep, "indoor": indoor,
@@ -2658,7 +2725,7 @@ def overview(today: date | None = None) -> dict:
     cap += hall["bag_slots"]
     loose = sorted((it for it in inventory if not it["equipped"]), key=lambda it: (it["date"], it["id"]))
     mail_ids = {it["id"] for it in loose[cap:]}
-    inventory = [{**it, "mail": it["id"] in mail_ids} for it in inventory]
+    inventory = with_durability([{**it, "mail": it["id"] in mail_ids} for it in inventory], data["mods"].durability)
     worn_sets = _set_counts({it["slot"]: it for it in inventory if it["equipped"]})
     inventory = [{**it, "set_bonus": [{**b, "active": worn_sets.get(it["set"], 0) >= b["pieces"]} for b in it["set_bonus"]],
                   "set_worn": worn_sets.get(it["set"], 0)} for it in inventory]
@@ -2783,6 +2850,11 @@ def overview(today: date | None = None) -> dict:
         "sets": [{**st, "bonuses": [{**b, "active": st["equipped"] >= b["pieces"]} for b in set_bonus_text(st["suffix"])]}
                  for st in hero_social.sets(inventory)],
         "gear_cap": GEAR_CAP,
+        "repair_all_cost": sum(it["repair_cost"] for it in inventory),
+        "durability_rules": {"from": hero_durability.DURABILITY_FROM.isoformat(), "damaged_below": hero_durability.DAMAGED_BELOW,
+                             "per_workout": hero_durability.WEAR_WORKOUT, "per_session": hero_durability.WEAR_ENDURANCE_BASE,
+                             "per_30min": round(hero_durability.WEAR_ENDURANCE_PER_MIN * 30, 2),
+                             "repair_share": hero_durability.REPAIR_SHARE},
         "outfits": (outfit_list := _safe(outfits, [])),
         "outfit_seasons": hero_festivals.OUTFIT_SEASONS,
         "outfit_suggestion": _safe(lambda: outfit_suggestion(today, outfit_list, inventory), None),

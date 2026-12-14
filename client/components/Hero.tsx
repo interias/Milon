@@ -94,6 +94,8 @@ export type Gear = {
   upgrade: (itemId: string) => Promise<void>;
   sell: (itemId: string) => Promise<void>;
   archive: (itemId: string) => Promise<void>;
+  repair: (itemId: string) => Promise<void>;
+  repairAll: () => Promise<void>;
   unarchive: (itemId: string) => Promise<void>;
   dust: number;
   dragging: string | null;
@@ -102,6 +104,7 @@ export type Gear = {
   markSeen: (itemId: string) => void;
 };
 const DRAG_TYPE = "application/x-hero-item";
+const DUR_COLOR = { ok: "#1eff00", damaged: "#ffd100", broken: "#ff3b3b" } as const;
 const SHEEN = new Set<Rarity>(["lila", "orange", "rot"]);
 const BTN = "rounded border px-3 py-1.5 font-display text-xs font-bold";
 const BTN_STYLE = { background: "linear-gradient(180deg, #3b2c18, #1d150c)", borderColor: "#6b5230", color: TIP_YELLOW };
@@ -114,7 +117,9 @@ function ItemTooltipBody({ item, worn = false }: { item: HeroItem; worn?: boolea
     <p style={{ color: TIP_YELLOW }}>Gegenstandsstufe {item.ilvl + (item.glanz ?? 0)}{item.upgrades ? <span style={{ color: "#1eff00" }}> · Aufwertung {item.upgrades}/3</span> : null}
       {item.glanz ? <span style={{ color: "#ffe9a8" }}> · Jahresglanz +{item.glanz}</span> : null}</p>
     <p className="flex justify-between gap-6"><span>{item.slot_label}</span><span>{item.rarity_label}</span></p>
-    {item.effect && <p style={{ color: "#1eff00" }}>{item.effect}</p>}
+    {item.durability != null && item.durability < 100 && <p style={{ color: DUR_COLOR[item.durability_state ?? "ok"] }}>
+      Haltbarkeit {item.durability} / 100{item.durability_state === "broken" ? " – kaputt: keine Wirkung, bis repariert" : item.durability_state === "damaged" ? " – beschädigt" : ""}</p>}
+    {item.effect && <p style={{ color: item.durability_state === "broken" ? "#9d9d9d" : "#1eff00" }}>{item.effect}</p>}
     <p style={{ color: "#1eff00" }}>Verdient: {item.reason}</p>
     {item.lucky && <p style={{ color: "#1eff00" }}>Glücksfund: eine Stufe besser als verdient</p>}
     {item.anniversary && <p style={{ color: "#ffe9a8" }}>✦ Heute ist sein Jahrestag</p>}
@@ -124,6 +129,7 @@ function ItemTooltipBody({ item, worn = false }: { item: HeroItem; worn?: boolea
     <p className="mt-1 italic" style={{ color: TIP_YELLOW }}>„{item.flavor}“</p>
     <p className="mt-1 text-[12px] text-wow-poor">{item.ride_min ? "Beute nach einer Radfahrt" : SOURCE[item.source]} · {dm(item.date)}{item.run_km ? ` · ${item.run_km.toLocaleString("de-DE")} km` : ""}{item.ride_min ? ` · ${item.ride_min} min` : ""}</p>
     {item.price != null && <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-white">Verkaufspreis: <Money copper={item.price} /></p>}
+    {!!item.repair_cost && <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-white">Reparatur: <Money copper={item.repair_cost} /></p>}
   </>;
 }
 
@@ -184,6 +190,11 @@ export function useItemTip(gear?: Gear) {
         {open.equipped
           ? <button type="button" disabled={busy} className={BTN} style={BTN_STYLE} onClick={() => act(() => gear.unequip(open.slot))}>Ablegen</button>
           : <button type="button" disabled={busy} className={BTN} style={BTN_STYLE} onClick={() => act(() => gear.equip(open.id))}>{worn(open) ? "Anlegen (tauschen)" : "Anlegen"}</button>}
+        {!!open.repair_cost && (
+          <button type="button" disabled={busy} className={BTN} style={BTN_STYLE} onClick={() => act(() => gear.repair(open.id))}>
+            Reparieren · <Money copper={open.repair_cost} />
+          </button>
+        )}
         {open.upgrade_cost != null && (
           <button type="button" disabled={busy || gear.dust < open.upgrade_cost} className={BTN} style={{ ...BTN_STYLE, color: "#1eff00" }}
                   title={gear.dust < open.upgrade_cost ? `Du hast ${gear.dust} Arkanstaub` : undefined}
@@ -228,6 +239,11 @@ export function Slot({ item, slot, bind, size = 44, upgrade = false, isNew = fal
                  style={{ width: size, height: size, color: col, ["--glow" as string]: col, ...(locked ? { opacity: 0.35, filter: "grayscale(.7)" } : {}) }}>
     <ItemIcon slot={item.slot} size={size} />
     {locked && <span className="absolute bottom-0 right-0.5 text-wow-muted" aria-hidden="true"><Icon size={12}>{LOCK}</Icon></span>}
+    {item.durability_state && item.durability_state !== "ok" && <>
+      <span className="pointer-events-none absolute inset-0 rounded-[inherit]" aria-hidden="true"
+            style={{ boxShadow: `inset 0 0 0 2px ${DUR_COLOR[item.durability_state]}`, background: item.durability_state === "broken" ? "rgba(196,30,30,.28)" : "rgba(255,209,0,.12)" }} />
+      <span className="sr-only">{item.durability_state === "broken" ? "kaputt" : "beschädigt"}</span>
+    </>}
     {upgrade && <span className="absolute left-0.5 top-0 text-[11px] font-bold leading-none text-[#1eff00]" style={{ textShadow: "0 1px 1px #000" }} title="Verbesserung">▲</span>}
   </button>;
 }
@@ -525,6 +541,7 @@ export function HeroCharacter({ data, gear, weather }: { data: Hero; gear: Gear;
     <Card>
       <div className="flex items-start justify-between gap-2">
         <CardTitle title="Charakter" sub="Anlegen: antippen, ziehen oder Rechtsklick · Werte 0–100, ± zu vor 30 T" />
+        {!!data.repair_all_cost && <RepairAll data={data} gear={gear} />}
         {upgradeSlots > 0 && (
           <button type="button" disabled={busy} className={`${BTN} shrink-0`} style={{ ...BTN_STYLE, color: "#1eff00" }}
                   onClick={async () => { setBusy(true); try { await gear.equipBest(); } finally { setBusy(false); } }}>
@@ -782,7 +799,23 @@ export function HeroBags({ items, gear, data }: { items: HeroItem[]; gear: Gear;
 }
 
 // --- Geldbörse ----------------------------------------------------------------------------
-export function HeroPurse({ data }: { data: Hero }) {
+/** „Alles reparieren“ mit Kosten; gesperrt, wenn das Gold nicht reicht. */
+export function RepairAll({ data, gear }: { data: Hero; gear: Gear }) {
+  const [busy, setBusy] = useState(false);
+  const cost = data.repair_all_cost ?? 0;
+  const worst = Object.values(data.equipment).some((it) => it.durability_state === "broken") ? "broken"
+    : Object.values(data.equipment).some((it) => it.durability_state === "damaged") ? "damaged" : "ok";
+  if (!cost) return null;
+  const short = (data.gold?.balance ?? 0) < cost;
+  return <button type="button" disabled={busy || short} className={`${BTN} flex shrink-0 items-center gap-1.5`}
+                 style={{ ...BTN_STYLE, ...(worst !== "ok" ? { borderColor: DUR_COLOR[worst] } : {}) }}
+                 title={short ? "Zu wenig Gold" : "Alle beschädigten Gegenstände auf 100 % reparieren"}
+                 onClick={async () => { setBusy(true); try { await gear.repairAll(); } finally { setBusy(false); } }}>
+    Alles reparieren · <Money copper={cost} />
+  </button>;
+}
+
+export function HeroPurse({ data, gear }: { data: Hero; gear?: Gear }) {
   const g = data.gold;
   if (!g) return null;
   const rates: [string, string][] = [["km", "je Lauf-km"], ["kraft", "je Krafttraining"], ["taeglich", "je Tagesaufgabe"], ["auftrag", "je Auftrag"],
@@ -790,7 +823,10 @@ export function HeroPurse({ data }: { data: Hero }) {
   return (
     <Card>
       <CardTitle title="Geldbörse" sub="Gold verdienst du ab deinem Starttag durch Training und Abenteuer" />
-      <p className="font-display text-2xl"><Money copper={g.balance} className="text-xl" /></p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-display text-2xl"><Money copper={g.balance} className="text-xl" /></p>
+        {gear && <RepairAll data={data} gear={gear} />}
+      </div>
       <p className="mt-1 flex flex-wrap items-center gap-x-3 text-[12px] text-muted">
         <span>diese Woche +<Money copper={g.week} /></span><span>verkauft <Money copper={g.sold} /></span><span>ausgegeben <Money copper={g.spent} /></span>
       </p>
