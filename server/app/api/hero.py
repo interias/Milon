@@ -407,6 +407,24 @@ def sell_item(body: EquipInput) -> dict:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@router.post("/repair")
+def repair_item(body: EquipInput) -> dict:
+    try:
+        return hero.repair(body.item_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail="Gegenstand nicht im Inventar.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/repair-all")
+def repair_all() -> dict:
+    try:
+        return hero.repair(None)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
 class BuyInput(BaseModel):
     kind: str = Field(pattern="^(listing|potion)$")
     ref: str = Field(min_length=1, max_length=20)
