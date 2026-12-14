@@ -144,3 +144,72 @@ def test_tooltip_texts():
     assert hero.affix_text({"set": "des Windläufers"}) is None
     assert [b["pieces"] for b in hero.set_bonus_text("des Frostpfads")] == [2, 4]
     assert hero.set_bonus_text(None) == []
+
+
+def test_easter_and_festival_windows():
+    from app import hero_festivals as hf
+    assert hf.easter(2026) == date(2026, 4, 5) and hf.easter(2027) == date(2027, 3, 28) and hf.easter(2019) == date(2019, 4, 21)
+    assert hf.window("ostern", 2026) == (date(2026, 3, 27), date(2026, 4, 13))
+    assert hf.active(date(2027, 1, 3))["key"] == "weihnachten" and hf.active(date(2027, 1, 3))["year"] == 2026
+    assert hf.active(date(2026, 10, 31))["key"] == "herbstfest"
+    assert hf.active(date(2026, 7, 10)) is None
+    assert hf.season(date(2027, 2, 1)) == {"key": "winter", "name": "Winter", "year": 2026}
+
+
+def _seeded(hero_db, monkeypatch):
+    monkeypatch.setattr(hero, "local_today", lambda: TODAY)
+    with Session(hero_db) as session:
+        session.add(hero.HeroState(key="start", value="2026-10-01"))
+        for day in range(1, 15):
+            add_run(session, datetime(2026, 10, day, 7), km=5 + day % 4)
+        session.commit()
+    return hero.overview(TODAY)["inventory"]
+
+
+def test_outfits_save_wear_skip_missing_and_api(hero_db, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api import hero as hero_api
+    items = _seeded(hero_db, monkeypatch)
+    by_slot = {}
+    for it in items:
+        by_slot.setdefault(it["slot"], []).append(it)
+    two = [v for v in by_slot.values() if len(v) >= 2]
+    a, b = two[0][0], two[0][1]
+    other = next(v[0] for v in by_slot.values() if v[0]["slot"] != a["slot"])
+    app = FastAPI()
+    app.include_router(hero_api.router)
+    client = TestClient(app)
+    assert client.post("/hero/outfit", json={"name": "Leer"}).status_code == 422  # nichts angelegt
+    hero.equip(a["id"], TODAY)
+    hero.equip(other["id"], TODAY)
+    r = client.post("/hero/outfit", json={"name": "Herbst", "season": "herbst"})
+    assert r.status_code == 200
+    oid = r.json()["outfit"]["id"]
+    assert client.post("/hero/outfit", json={"name": "X", "season": "mond"}).status_code == 422
+    hero.equip(b["id"], TODAY)
+    with Session(hero_db) as session:  # anderes Teil verkauft → wird beim Anziehen übersprungen
+        hero.unequip(other["slot"])
+        session.add(hero.HeroItemMod(item_id=other["id"], sold=True))
+        session.commit()
+    worn = client.post(f"/hero/outfit/{oid}/wear").json()
+    assert worn == {"equipped": {a["slot"]: a["id"]}, "missing": [other["slot"]]}
+    assert hero._equipment()[a["slot"]] == a["id"]
+    assert client.put(f"/hero/outfit/{oid}", json={"name": "Neu"}).json()["outfit"]["season"] == "herbst"
+    assert client.put(f"/hero/outfit/{oid}", json={"set_season": True}).json()["outfit"]["season"] is None
+    assert client.post("/hero/outfit/999/wear").status_code == 404
+    assert client.delete(f"/hero/outfit/{oid}").status_code == 200 and hero.outfits() == []
+
+
+def test_outfit_suggestion_for_running_season():
+    inv = [{"id": "x1", "slot": "kopf", "ilvl": 200, "set": "des Herbstwinds"},
+           {"id": "x2", "slot": "brust", "ilvl": 210, "set": "des Herbstwinds"},
+           {"id": "x3", "slot": "brust", "ilvl": 220, "set": "des Herbstwinds"}]
+    s = hero.outfit_suggestion(date(2026, 10, 1), [], inv)
+    assert s["key"] == "herbst" and s["window"] == "herbst:2026" and sorted(s["items"]) == ["x1", "x3"]
+    outfit = {"id": 3, "name": "Halloween", "slots": {"kopf": "x1"}, "season": "herbstfest"}
+    s = hero.outfit_suggestion(date(2026, 10, 30), [outfit], inv)
+    assert s["outfit_id"] == 3 and s["window"] == "herbstfest:2026"
+    worn = [{**it, "equipped": it["id"] == "x1"} for it in inv]
+    assert hero.outfit_suggestion(date(2026, 10, 30), [outfit], worn)["key"] == "herbst"  # Fest-Set schon an
+    assert hero.outfit_suggestion(date(2026, 7, 1), [], inv) is None

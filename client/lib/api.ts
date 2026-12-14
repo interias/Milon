@@ -348,6 +348,7 @@ export type HeroItem = {
   set?: string | null; upgrades?: number; upgrade_cost?: number | null; dust?: number; price?: number; mail?: boolean;
   effect?: string | null; set_bonus?: HeroSetBonus[]; set_worn?: number;
 };
+export type HeroOutfit = { id: number; name: string; slots: Record<string, string>; season: string | null; season_label: string | null };
 export type HeroSetBonus = { pieces: number; text: string; active?: boolean };
 export type HeroVaultSlot = { slot: number; threshold: number; unlocked: boolean; item: HeroItem };
 export type HeroVault = {
@@ -465,6 +466,8 @@ export type Hero = {
   bags: { capacity: number; backpack: number; max_bags: number; used: HeroBag[]; spare: HeroBag[] };
   sets: { name: string; suffix: string; owned: number; equipped: number; color: string; bonus: string | null; bonuses?: HeroSetBonus[] }[];
   gear_cap?: number;
+  outfits?: HeroOutfit[]; outfit_seasons?: Record<string, string>;
+  outfit_suggestion?: { key: string; name: string; window: string; outfit_id: number | null; outfit_name: string | null; items: string[] } | null;
   titles: { key: string; name: string; condition: string; value: number; target: number; earned: boolean; chosen: boolean }[];
   reputation: { key: string; name: string; source: string; value: number; standing: string; rank: number; floor: number; next: number | null; progress: number }[];
   ilvl_avg: number | null;
@@ -994,6 +997,10 @@ export const api = {
   heroEquip: (itemId: string) => post<{ item: HeroItem }>("/hero/equip", { item_id: itemId }),
   heroUnequip: (slot: string) => post<{ slot: string }>("/hero/unequip", { slot }),
   heroEquipBest: () => post<{ equipped: Record<string, string> }>("/hero/equip-best"),
+  heroOutfitSave: (name: string, season: string | null) => post<{ outfit: HeroOutfit }>("/hero/outfit", { name, season }),
+  heroOutfitUpdate: (id: number, body: { name?: string; season?: string | null; set_season?: boolean; resave?: boolean }) => put<{ outfit: HeroOutfit }>(`/hero/outfit/${id}`, body),
+  heroOutfitDelete: (id: number) => send<{ deleted: number }>("DELETE", `/hero/outfit/${id}`),
+  heroOutfitWear: (id: number) => post<{ equipped: Record<string, string>; missing: string[] }>(`/hero/outfit/${id}/wear`),
   heroSpec: (spec: string | null) => post<{ spec: string | null }>("/hero/spec", { spec }),
   heroTalent: (row: number, choice: string | null) => post<{ row: number; choice: string | null }>("/hero/talent", { row, choice }),
   heroTitle: (key: string | null) => post<{ key: string | null }>("/hero/title", { key }),
