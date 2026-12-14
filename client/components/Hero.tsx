@@ -302,17 +302,18 @@ function BuffBar({ buffs }: { buffs: HeroBuff[] }) {
 function SpecChooser({ data, onChoose, onClose }: { data: Hero; onChoose: (spec: string | null) => Promise<void>; onClose: () => void }) {
   const h = data.hero;
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   async function pick(spec: string | null) {
-    setBusy(true);
-    try { await onChoose(spec); onClose(); } finally { setBusy(false); }
+    setBusy(true); setError(null);
+    try { await onChoose(spec); onClose(); } catch (e) { setError(e instanceof Error ? e.message : "Fehlgeschlagen."); } finally { setBusy(false); }
   }
   const autoLabel = data.specs.find((s) => s.key === h.spec_auto)?.label ?? "noch offen";
   return (
     <Dialog title="Spezialisierung wählen" onClose={onClose}>
-      <p className="mb-3 text-sm text-muted">Deine Klasse folgt deinem Training. Die Spezialisierung wählst du als <b className="text-ink">Trainingsfokus</b>:
-        passende Läufe geben ab heute +10 % EP. Die Neigung zeigt, wie gut dein bisheriges Training dazu passt.</p>
+      <p className="mb-3 text-sm text-muted">Die Spezialisierung wählst du als <b className="text-ink">Trainingsfokus</b> aus der Familie deiner Klasse
+        ({h.class_label}): passende Einheiten geben ab heute +10 % EP, mit dem Klassenbonus zusammen höchstens +15 %. Die Neigung zeigt, wie gut dein bisheriges Training dazu passt.</p>
       <div className="grid gap-2 sm:grid-cols-2">
-        {data.specs.map((sp) => {
+        {data.specs.filter((sp) => sp.available !== false).map((sp) => {
           const active = h.spec_chosen === sp.key;
           return <button key={sp.key} type="button" disabled={busy || active} onClick={() => pick(sp.key)}
                          className="rounded-md border p-3 text-left transition hover:brightness-110"
@@ -332,6 +333,7 @@ function SpecChooser({ data, onChoose, onClose }: { data: Hero; onChoose: (spec:
               className="mt-3 w-full rounded-md border border-wow-edge p-2.5 text-left text-xs text-muted hover:brightness-110">
         <b style={{ color: TIP_YELLOW }}>Automatisch</b> – folgt deiner Neigung (aktuell {autoLabel}), ohne Fokus-Bonus{h.spec_chosen == null ? " · aktiv" : ""}
       </button>
+      {error && <p role="alert" className="mt-2 text-xs text-bad">{error}</p>}
     </Dialog>
   );
 }
@@ -471,7 +473,8 @@ export function HeroHeader({ data, onSpec, onClass, onTitle, fromXp }: { data: H
     </Card>
   );
 }
-const SPEC_SHORT: Record<string, string> = { ausdauer: "Ausdauer", tempo: "Tempo", last: "Last", strecke: "Strecke" };
+const SPEC_SHORT: Record<string, string> = { ausdauer: "Grundlage", tempo: "Tempo", last: "Last", strecke: "Strecke", rad: "Rad",
+  ober: "Oberkörper", unter: "Unterkörper", ganz: "Ganzkörper" };
 
 // --- Charakterfenster: Ausrüstung links/rechts, Werte in der Mitte --------------------------
 function StatRow({ a }: { a: HeroAttribute }) {
