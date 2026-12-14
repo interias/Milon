@@ -43,6 +43,33 @@ def _runs() -> pd.DataFrame:
     return df
 
 
+def recent_runs(limit: int = 3) -> list[dict]:
+    """Die letzten Läufe (plausible wie überall) mit Garmin-Aktivität für die Detailseite, falls eindeutig."""
+    df = _runs()
+    if df.empty:
+        return []
+    top = df.sort_values("started_at", ascending=False).head(max(1, min(limit, 20)))
+    links: dict[str, set[str]] = {}
+    try:
+        with engine.connect() as con:
+            rows = con.exec_driver_sql(
+                "SELECT e.started_at, g.activity_id FROM exercise_sessions e JOIN garmin_activities g "
+                "ON g.canonical_external_id = e.external_id WHERE e.exercise_type = ? AND e.started_at >= ?",
+                (RUN, top["started_at"].min().isoformat(" "))).fetchall()
+        for start, aid in rows:
+            links.setdefault(str(pd.Timestamp(start)), set()).add(str(aid))
+    except Exception:  # noqa: BLE001 -- Garmin-Tabelle fehlt (alte DB/Tests)
+        pass
+    out = []
+    for r in top.itertuples():
+        ids = links.get(str(pd.Timestamp(r.started_at)), set())
+        out.append({"started_at": r.started_at.isoformat(), "distance_km": round(float(r.distance_km), 2),
+                    "minutes": round(float(r.dur_min), 1), "pace_sec": round(float(r.pace) * 60),
+                    "avg_hr": round(float(r.avg_hr)) if pd.notna(r.avg_hr) else None,
+                    "activity_id": next(iter(ids)) if len(ids) == 1 else None})
+    return out
+
+
 def week_overview(today: date | None = None) -> dict:
     """Current calendar week to date, the full preceding week and the preceding week up to the same
     moment (`previous_to_date` — fair comparison early in the week)."""

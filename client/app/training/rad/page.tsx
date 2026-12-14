@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, type BikePlanOverview, type CycSummary, type CycCurve, type CycEftp, type CycHrAtPower, type CycEfficiency, type CycZones, type CycWkgHr, type CycRide, type CycWorlds } from "@/lib/api";
-import { Card, CardTitle, Kpi, PageTitle, Loading, ApiError } from "@/components/ui";
+import { Card, CardTitle, Kpi, PageTitle, Loading, ApiError, Disclosure, RangeSwitch, More } from "@/components/ui";
 import { AreaTrend, MultiTrend } from "@/components/charts";
 import { TrendBadge } from "@/components/RunningMoreAnalyses";
 import { CurveTable, EFTP_SOURCE, Empty, LogCurve, RideRow, WeeklyZones, WkgHrChart, hasPower } from "@/components/Cycling";
@@ -13,7 +13,7 @@ import dynamic from "next/dynamic";
 const ZwiftAtlas = dynamic(() => import("@/components/ZwiftMap").then((m) => m.ZwiftAtlas));
 import { de, de0, dm } from "@/lib/format";
 
-const LIST_LIMIT = 20;
+const LIST_LIMIT = 5;
 
 function weekStart(): number {
   const d = new Date();
@@ -22,91 +22,11 @@ function weekStart(): number {
   return d.getTime();
 }
 
-export default function Rad() {
-  const [summary, setSummary] = useState<CycSummary | null>(null);
-  const [rides, setRides] = useState<CycRide[]>([]);
-  const [curve, setCurve] = useState<CycCurve | null>(null);
+function EftpCard() {
   const [eftp, setEftp] = useState<CycEftp | null>(null);
-  const [hrp, setHrp] = useState<CycHrAtPower | null>(null);
-  const [eff, setEff] = useState<CycEfficiency | null>(null);
-  const [zones, setZones] = useState<CycZones | null>(null);
-  const [wkgHr, setWkgHr] = useState<CycWkgHr | null>(null);
-  const [plan, setPlan] = useState<BikePlanOverview | null>(null);
-  const [worlds, setWorlds] = useState<CycWorlds | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [extrasError, setExtrasError] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-
-  useEffect(() => {
-    const soft = () => setExtrasError(true);
-    api.cycSummary().then(setSummary).catch((e) => setErr(String(e)));
-    api.cycRides(0).then(setRides).catch(soft);
-    api.cycPowerCurve().then(setCurve).catch(soft);
-    api.cycEftp().then(setEftp).catch(soft);
-    api.cycHrAtPower().then(setHrp).catch(soft);
-    api.cycEfficiency().then(setEff).catch(soft);
-    api.cycZones().then(setZones).catch(soft);
-    api.cycWkgHr().then(setWkgHr).catch(soft);
-    api.bikePlan().then(setPlan).catch(() => setPlan(null));
-    api.cycWorlds().then(setWorlds).catch(soft);
-  }, []);
-
-  if (err) return <><PageTitle title="Rad" /><ApiError error={err} /></>;
-  if (!summary) return <><PageTitle title="Rad" /><Loading /></>;
-  if (summary.rides === 0) {
-    return <>
-      <PageTitle title="Rad" sub="Zwift & Indoor-Training" />
-      <Card><Empty height={160}>Noch keine Indoor- oder Zwift-Fahrt. Sobald Garmin Connect eine Fahrt liefert und der Daten-Abgleich gelaufen ist, erscheinen hier Leistung, eFTP und Trainingslast.</Empty></Card>
-    </>;
-  }
-
-  const ws = weekStart();
-  const thisWeek = rides.filter((r) => new Date(r.date).getTime() >= ws);
-  const weekMin = thisWeek.reduce((a, r) => a + (r.minutes ?? 0), 0);
-  const since = Date.now() - 30 * 86400000;
-  const powered = rides.filter((r) => hasPower(r) && r.avg_power != null && new Date(r.date).getTime() >= since);
-  const pw = powered.reduce((a, r) => a + (r.minutes ?? 0), 0);
-  const avgPower = pw > 0 ? powered.reduce((a, r) => a + (r.avg_power as number) * (r.minutes ?? 0), 0) / pw : null;
-  const noPower = summary.rides_with_power === 0;
-  const hrSeries = hrp?.series ?? [];
-  const effSeries = eff?.series ?? [];
+  useEffect(() => { api.cycEftp().then(setEftp).catch(() => setEftp(null)); }, []);
   const eftpSeries = eftp?.series ?? [];
-  const listed = showAll ? rides : rides.slice(0, LIST_LIMIT);
-
   return <>
-    <PageTitle title="Rad" sub="Zwift & Indoor-Training — Leistung, Fitness & Last" />
-
-    {plan?.plan ? <Card className="mb-4"><PlanTodayCard data={plan} /></Card>
-      : plan && <p className="mb-3 text-xs text-muted">Trainingsplan? <Link href="/plan/rad" className="text-accent underline underline-offset-4">Plan importieren →</Link></p>}
-
-    <section aria-label="Kennzahlen" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Kpi label="eFTP" sub={summary.eftp_source ? `Quelle: ${EFTP_SOURCE[summary.eftp_source] ?? summary.eftp_source}` : "noch nicht bestimmbar"}
-        value={de0(summary.eftp)} unit="W" delta={summary.wkg != null ? `${de(summary.wkg, 2)} W/kg` : undefined} deltaKind="muted" />
-      <Kpi label="Diese Woche" sub={`seit ${dm(new Date(ws).toISOString())}`} value={String(thisWeek.length)} unit={thisWeek.length === 1 ? "Fahrt" : "Fahrten"}
-        delta={`${de(weekMin / 60, 1)} h`} deltaKind="muted" />
-      <Kpi label="Ø-Leistung" sub="letzte 30 Tage, zeitgewichtet" value={de0(avgPower)} unit="W"
-        delta={noPower ? "keine Fahrt mit Leistung" : `${summary.rides_with_power} Fahrten mit Leistung`} deltaKind="muted" />
-      <Kpi label="Trainingslast" sub="TSS aus Leistung" value={de0(summary.tss_7d)} unit="TSS / 7 T"
-        delta={`${de0(summary.tss_28d)} TSS / 28 T`} deltaKind="muted" />
-    </section>
-    {noPower && <p role="status" className="mt-3 text-xs text-muted">Bisher keine Fahrt mit Leistungsdaten — Leistungskurve, eFTP und Zonen erscheinen mit der ersten Fahrt am Trainer.</p>}
-    {extrasError && <p role="status" className="mt-3 text-xs text-muted">Einige Daten konnten nicht geladen werden. Bitte die Seite neu laden.</p>}
-
-    <div className="mt-4 grid items-start gap-4 [&>*]:min-w-0">
-      <Card>
-        <CardTitle title="Leistungskurve" sub={`Beste Leistung je Dauer — letzte ${curve?.window_days ?? 90} Tage gegen die ${curve?.window_days ?? 90} Tage davor; Punkte = Allzeit-Bestwerte`} />
-        {curve ? <>
-          <LogCurve
-            lines={[
-              { label: `letzte ${curve.window_days} T`, color: "var(--color-accent)", points: curve.durations.map((d) => ({ seconds: d.seconds, watts: d.recent })) },
-              { label: `${curve.window_days} T davor`, color: "var(--color-accent-2)", dash: "4 3", width: 1.6, points: curve.durations.map((d) => ({ seconds: d.seconds, watts: d.previous })) },
-            ]}
-            dots={{ label: "Allzeit-Bestwert", color: "#b53415", points: curve.durations.map((d) => ({ seconds: d.seconds, watts: d.best, date: d.best_date })) }}
-          />
-          {curve.durations.length > 0 && <CurveTable curve={curve} />}
-        </> : <Loading />}
-      </Card>
-
       <Card>
         <CardTitle title="eFTP-Verlauf" sub={<>
           <p>Wochenwerte der automatischen eFTP (90-Tage-Fenster) in Watt</p>
@@ -119,8 +39,14 @@ export default function Rad() {
             : <Empty height={120}>zu wenig Wochen für einen Verlauf</Empty>}
         </> : <Loading />}
       </Card>
+  </>;
+}
 
-      <div className="grid items-start gap-4 [&>*]:min-w-0 lg:grid-cols-2">
+function HrAtPowerCard() {
+  const [hrp, setHrp] = useState<CycHrAtPower | null>(null);
+  useEffect(() => { api.cycHrAtPower().then(setHrp).catch(() => setHrp(null)); }, []);
+  const hrSeries = hrp?.series ?? [];
+  return <>
         <Card>
           <div className="mb-3 flex items-start justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold">Puls bei Referenzleistung<Info>
@@ -139,7 +65,14 @@ export default function Rad() {
             {hrp.trend?.delta_bpm != null && hrp.trend.verdict !== "wenig_daten" && <p className="mt-2 text-xs font-semibold tabular-nums">Δ {de(hrp.trend.delta_bpm, 1)} bpm</p>}
           </> : <Loading />}
         </Card>
+  </>;
+}
 
+function EfficiencyCard() {
+  const [eff, setEff] = useState<CycEfficiency | null>(null);
+  useEffect(() => { api.cycEfficiency().then(setEff).catch(() => setEff(null)); }, []);
+  const effSeries = eff?.series ?? [];
+  return <>
         <Card>
           <div className="mb-3 flex items-start justify-between gap-2">
             <h3 className="flex items-center gap-1.5 text-sm font-semibold">Effizienz Leistung / Puls<Info>
@@ -170,8 +103,13 @@ export default function Rad() {
             </div>
           </> : <Loading />}
         </Card>
-      </div>
+  </>;
+}
 
+function WkgCard() {
+  const [wkgHr, setWkgHr] = useState<CycWkgHr | null>(null);
+  useEffect(() => { api.cycWkgHr().then(setWkgHr).catch(() => setWkgHr(null)); }, []);
+  return <>
       <Card>
         <CardTitle title="Puls je W/kg" sub={<>
           <p>Welcher Puls bei welcher Leistung pro kg? Hintergrund = Leistungszonen (aktuelle eFTP), gestrichelt = Puls-Zonen — tiefer bzw. weiter rechts = fitter</p>
@@ -179,7 +117,13 @@ export default function Rad() {
         </>} />
         {wkgHr ? <WkgHrChart data={wkgHr} /> : <Loading />}
       </Card>
+  </>;
+}
 
+function ZonesCard() {
+  const [zones, setZones] = useState<CycZones | null>(null);
+  useEffect(() => { api.cycZones().then(setZones).catch(() => setZones(null)); }, []);
+  return <>
       <Card>
         <CardTitle title="Zeit in Leistungszonen" sub={<>
           <p>Minuten je Woche, letzte 12 Wochen — Zonen nach Coggan, bezogen auf die eFTP am Fahrttag</p>
@@ -187,15 +131,13 @@ export default function Rad() {
         </>} />
         {zones ? <WeeklyZones data={zones} /> : <Loading />}
       </Card>
+  </>;
+}
 
-      <Card>
-        <CardTitle title="Fahrten" sub={`${summary.rides} insgesamt · ${de(summary.hours, 1)} h · ${de0(summary.km)} km (virtuell) · ${de0(summary.kj)} kJ`} />
-        {rides.length ? <>
-          <div className="divide-y divide-line">{listed.map((r) => <RideRow key={r.activity_id} r={r} />)}</div>
-          {rides.length > LIST_LIMIT && <button type="button" className="mt-2 py-2 text-xs text-muted underline underline-offset-4" onClick={() => setShowAll(!showAll)}>{showAll ? "Weniger anzeigen" : `Alle ${rides.length} Fahrten anzeigen`}</button>}
-        </> : <Empty height={80}>Fahrtenliste nicht verfügbar</Empty>}
-      </Card>
-
+function WorldsCard() {
+  const [worlds, setWorlds] = useState<CycWorlds | null>(null);
+  useEffect(() => { api.cycWorlds().then(setWorlds).catch(() => setWorlds(null)); }, []);
+  return <>
       <Card>
         <CardTitle title="Zwift-Welten & Routen" sub={<>
           <p>Deine Fahrten auf der Zwift-Karte, darunter Welten und Routen mit Zählern</p>
@@ -216,6 +158,99 @@ export default function Rad() {
           ))}
         </div> : <Empty height={80}>Noch keine Fahrt in einer Zwift-Welt.</Empty>) : <Loading />}
       </Card>
+  </>;
+}
+
+export default function Rad() {
+  const [summary, setSummary] = useState<CycSummary | null>(null);
+  const [rides, setRides] = useState<CycRide[]>([]);
+  const [curve, setCurve] = useState<CycCurve | null>(null);
+  const [trend, setTrend] = useState<"eftp" | "hr" | "eff">("eftp");
+  const [plan, setPlan] = useState<BikePlanOverview | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [extrasError, setExtrasError] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+
+  useEffect(() => {
+    const soft = () => setExtrasError(true);
+    api.cycSummary().then(setSummary).catch((e) => setErr(String(e)));
+    api.cycRides(0).then(setRides).catch(soft);
+    api.cycPowerCurve().then(setCurve).catch(soft);
+    api.bikePlan().then(setPlan).catch(() => setPlan(null));
+  }, []);
+
+  if (err) return <><PageTitle title="Rad" /><ApiError error={err} /></>;
+  if (!summary) return <><PageTitle title="Rad" /><Loading /></>;
+  if (summary.rides === 0) {
+    return <>
+      <PageTitle title="Rad" sub="Zwift & Indoor-Training" />
+      <Card><Empty height={160}>Noch keine Indoor- oder Zwift-Fahrt. Sobald Garmin Connect eine Fahrt liefert und der Daten-Abgleich gelaufen ist, erscheinen hier Leistung, eFTP und Trainingslast.</Empty></Card>
+    </>;
+  }
+
+  const ws = weekStart();
+  const thisWeek = rides.filter((r) => new Date(r.date).getTime() >= ws);
+  const weekMin = thisWeek.reduce((a, r) => a + (r.minutes ?? 0), 0);
+  const since = Date.now() - 30 * 86400000;
+  const powered = rides.filter((r) => hasPower(r) && r.avg_power != null && new Date(r.date).getTime() >= since);
+  const pw = powered.reduce((a, r) => a + (r.minutes ?? 0), 0);
+  const avgPower = pw > 0 ? powered.reduce((a, r) => a + (r.avg_power as number) * (r.minutes ?? 0), 0) / pw : null;
+  const noPower = summary.rides_with_power === 0;
+  const listed = showAll ? rides : rides.slice(0, LIST_LIMIT);
+
+  return <>
+    <PageTitle title="Rad" sub="Zwift & Indoor-Training — Leistung, Fitness & Last" />
+
+    {plan?.plan ? <Card className="mb-4"><PlanTodayCard data={plan} /></Card>
+      : plan && <p className="mb-3 text-xs text-muted">Trainingsplan? <Link href="/plan/rad" className="text-accent underline underline-offset-4">Plan importieren →</Link></p>}
+
+    <section aria-label="Kennzahlen" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Kpi label="eFTP" sub={summary.eftp_source ? `Quelle: ${EFTP_SOURCE[summary.eftp_source] ?? summary.eftp_source}` : "noch nicht bestimmbar"}
+        value={de0(summary.eftp)} unit="W" delta={summary.wkg != null ? `${de(summary.wkg, 2)} W/kg` : undefined} deltaKind="muted" />
+      <Kpi label="Diese Woche" sub={`seit ${dm(new Date(ws).toISOString())}`} value={String(thisWeek.length)} unit={thisWeek.length === 1 ? "Fahrt" : "Fahrten"}
+        delta={`${de(weekMin / 60, 1)} h`} deltaKind="muted" />
+      <Kpi label="Ø-Leistung" sub="letzte 30 Tage, zeitgewichtet" value={de0(avgPower)} unit="W"
+        delta={noPower ? "keine Fahrt mit Leistung" : `${summary.rides_with_power} Fahrten mit Leistung`} deltaKind="muted" />
+      <Kpi label="Trainingslast" sub="TSS aus Leistung" value={de0(summary.tss_7d)} unit="TSS / 7 T"
+        delta={`${de0(summary.tss_28d)} TSS / 28 T`} deltaKind="muted" />
+    </section>
+    {noPower && <p role="status" className="mt-3 text-xs text-muted">Bisher keine Fahrt mit Leistungsdaten — Leistungskurve, eFTP und Zonen erscheinen mit der ersten Fahrt am Trainer.</p>}
+    {extrasError && <p role="status" className="mt-3 text-xs text-muted">Einige Daten konnten nicht geladen werden. Bitte die Seite neu laden.</p>}
+
+    <div className="mt-4 grid items-start gap-4 [&>*]:min-w-0">
+      <Card>
+        <CardTitle title="Fahrten" sub={`${summary.rides} insgesamt · ${de(summary.hours, 1)} h · ${de0(summary.km)} km (virtuell) · ${de0(summary.kj)} kJ`} />
+        {rides.length ? <>
+          <div className="divide-y divide-line">{listed.map((r) => <RideRow key={r.activity_id} r={r} />)}</div>
+          {rides.length > LIST_LIMIT && <button type="button" className="mt-2 py-2 text-xs text-muted underline underline-offset-4" onClick={() => setShowAll(!showAll)}>{showAll ? "Weniger anzeigen" : `Alle ${rides.length} Fahrten anzeigen`}</button>}
+        </> : <Empty height={80}>Fahrtenliste nicht verfügbar</Empty>}
+      </Card>
+      <Card>
+        <CardTitle title="Leistungskurve" sub={`Beste Leistung je Dauer — letzte ${curve?.window_days ?? 90} Tage gegen die ${curve?.window_days ?? 90} Tage davor; Punkte = Allzeit-Bestwerte`} />
+        {curve ? <>
+          <LogCurve
+            lines={[
+              { label: `letzte ${curve.window_days} T`, color: "var(--color-accent)", points: curve.durations.map((d) => ({ seconds: d.seconds, watts: d.recent })) },
+              { label: `${curve.window_days} T davor`, color: "var(--color-accent-2)", dash: "4 3", width: 1.6, points: curve.durations.map((d) => ({ seconds: d.seconds, watts: d.previous })) },
+            ]}
+            dots={{ label: "Allzeit-Bestwert", color: "#b53415", points: curve.durations.map((d) => ({ seconds: d.seconds, watts: d.best, date: d.best_date })) }}
+          />
+          {curve.durations.length > 0 && <More label="Werte als Tabelle"><CurveTable curve={curve} /></More>}
+        </> : <Loading />}
+      </Card>
+      <section aria-label="Trends">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-lg font-extrabold">Trends</h2>
+          <RangeSwitch label="Kennzahl" value={trend} onChange={setTrend} options={[["eftp", "eFTP"], ["hr", "Puls bei Leistung"], ["eff", "Effizienz"]] as const} />
+        </div>
+        {trend === "eftp" ? <EftpCard /> : trend === "hr" ? <HrAtPowerCard /> : <EfficiencyCard />}
+      </section>
+      <section aria-labelledby="rad-analysen">
+        <h2 id="rad-analysen" className="mb-1 font-display text-lg font-extrabold">Analysen</h2>
+        <Disclosure title="Puls je W/kg" hint="Welcher Puls bei welcher Leistung pro kg"><WkgCard /></Disclosure>
+        <Disclosure title="Zeit in Leistungszonen" hint="Minuten je Woche, letzte 12 Wochen"><ZonesCard /></Disclosure>
+        <Disclosure title="Zwift-Welten & Routen" hint="Karte, Welten und Routen"><WorldsCard /></Disclosure>
+      </section>
     </div>
   </>;
 }

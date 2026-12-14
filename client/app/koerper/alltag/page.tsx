@@ -2,15 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { api, type HealthOverview, type StepsTrendPoint } from "@/lib/api";
-import { Card, PageTitle } from "@/components/ui";
+import { Card, PageTitle, Disclosure } from "@/components/ui";
 import { RunTrendChart } from "@/components/RunTrendChart";
 import { Dialog } from "@/components/Dialog";
 import { HealthDetails } from "@/components/HealthDetails";
 import { SleepPanel } from "@/components/SleepPanel";
 import { GarminRecovery } from "@/components/GarminRecovery";
 import { GarminNights } from "@/components/GarminNights";
-import { SourceStatus } from "@/components/SourceStatus";
-import { WalkpadCard } from "@/components/WalkpadCard";
 import { GymCardioCard } from "@/components/GymCardioCard";
 import { ActiveKcalChart } from "@/components/ActiveKcalChart";
 import { Info } from "@/components/Info";
@@ -40,8 +38,9 @@ export default function Gesundheit() {
   const summary = overview?.steps;
   const cycling = overview?.cycling;
   return <>
-    <PageTitle title="Alltag & Schlaf" sub="Schritte, Alltagsbewegung, Schlaf & Erholung" />
-    <Card>
+    <PageTitle title="Alltag & Schlaf" sub="Schlaf, Schritte, Alltagsbewegung & Erholung" />
+    <SleepPanel />
+    <Card className="mt-4">
       <h2 className="flex items-center gap-1.5 text-sm font-semibold">Schritte · 7-Tage-Mittel{summary && <Info>
         {summary.last_day && <>
           <p>{dm(summary.window_start ?? summary.last_day)}–{dm(summary.last_day)} · {summary.days7} erfasste Tage im 7-Tage-Fenster</p>
@@ -59,7 +58,11 @@ export default function Gesundheit() {
       <div className="mt-2 flex flex-wrap justify-end gap-2 text-xs text-muted"><label className="flex items-center gap-2"><input type="checkbox" checked={raw} onChange={(event) => setRaw(event.target.checked)} />Tageswerte</label></div>
     </Card>
     <ActiveKcalChart revision={revision} />
-    <Card className="mt-4">
+    <GarminRecovery />
+    <section className="mt-4" aria-label="Weitere Auswertungen">
+      <Disclosure title="Garmin-Nächte" hint="Schlafphasen je Nacht"><GarminNights /></Disclosure>
+      <Disclosure title="Radfahren draußen" hint="letzte 30 Tage">
+    <Card>
       <h2 className="flex items-center gap-1.5 text-sm font-semibold">Radfahren · letzte 30 Tage{cycling && <Info>
         <p>{dm(cycling.window_start)}–{dm(cycling.to_date)} · aufgezeichnete Fahrten (Health Connect, Garmin)</p>
         {cycling.detected && cycling.detected.rides > 0 && <p>Von der Uhr erkannt: ohne Strecke (Move IQ, ab ~10 min) – zählen bei den aktiven Kalorien mit{cycling.detected.last ? `, zuletzt ${new Date(cycling.detected.last.date).toLocaleDateString("de-DE")} (${cycling.detected.last.dur_min} min)` : ""}</p>}
@@ -72,12 +75,9 @@ export default function Gesundheit() {
         </p>}
       </> : <p className="mt-3 text-xs text-muted" role="status">{state("overview")}</p>}
     </Card>
-    <WalkpadCard />
-    <GymCardioCard onChange={() => setRevision((r) => r + 1)} />
-    <SleepPanel />
-    <GarminNights />
-    <GarminRecovery />
-    <SourceStatus />
+      </Disclosure>
+      <Disclosure title="Laufband im Gym" hint="aus Hevy"><GymCardioCard onChange={() => setRevision((r) => r + 1)} /></Disclosure>
+    </section>
     <button type="button" onClick={() => setDetails(true)} className="mt-4 rounded border border-line px-3 py-2 text-sm">Historie & Details</button>
     {details && <Dialog title="Bewegung · Historie & Details" onClose={() => setDetails(false)}><HealthDetails overview={overview} /></Dialog>}
   </>;

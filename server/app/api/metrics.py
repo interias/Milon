@@ -476,6 +476,11 @@ def running_ef() -> dict:
     return running.ef_trend()
 
 
+@router.get("/running/recent")
+def running_recent(limit: int = Query(3, ge=1, le=20)) -> list[dict]:
+    return running.recent_runs(limit)
+
+
 @router.get("/running/best-efforts")
 def running_best_efforts(top: int = 3) -> dict:
     return running.best_efforts(top)
