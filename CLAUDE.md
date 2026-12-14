@@ -762,6 +762,12 @@ Schlankes Zwei-Container-Setup für **Docker Desktop** (verifiziert lauffähig, 
 - **API:** `POST /hero/repair {item_id}` (404 unbekannt, 409 nichts zu reparieren/zu wenig Gold), `POST /hero/repair-all` (409 ebenso). `/hero` liefert je Gegenstand `durability`, `durability_state` (`ok|damaged|broken`), `repair_cost`, dazu `repair_all_cost` und `durability_rules`.
 - **UI:** Tooltip „Haltbarkeit 94 / 100“ (gelb/rot mit Zustand) + Reparaturpreis; Platz mit gelbem bzw. rotem Rand; „Reparieren“ im Gegenstand-Dialog; „Alles reparieren · Preis“ im Charakterbogen und in der Geldbörse (Handel), gesperrt bei zu wenig Gold. Tests `tests/test_hero_durability.py`.
 
+## Heldenreise: Charakter-Tab verdichtet (2026-12-14)
+- **Charakterbogen:** Werte als 6 kleine Kacheln (Wert + Δ, Quelle im Tooltip, `StatTile`); Radar + Werte mit Quellen unter „Radar & Quellen“ (`More`). Nur Garnituren mit aktivem Bonus stehen offen, der Rest unter „Alle Garnituren (n)“. Kopfzeile bricht um („Alles reparieren“, „Beste anlegen“).
+- **Outfit-Leiste:** Speichern-Formular erst nach „+ speichern“.
+- **Taschen** bleiben im selben Tab (Drag & Drop): Taschenplätze als eine Zeile „16 +10 +10 +6 +4“ neben dem Staub (Details im Tooltip), Plätze 40 statt 44 px, Briefkasten bleibt (Hinweis einzeilig).
+- **Gemessen (Tab-Fläche):** 375 px 2.101 → 1.259 px, 1024 px 1.538 → 971 px.
+
 ## Kraft: Herleitung der Gesamtstärke (2026-12-14)
 - `strength_index().derivation`: Monatskette (`chain[{month, raw, shown}]`), letzter Monatsschritt je Übung (Gewicht, e1RM vorher/nachher, Δ, gedeckelt, Beitrag, Faktor), Basismonat des Δ. UI: Knopf „So wird gerechnet“ auf `/kraft` → `components/StrengthIndexDerivation.tsx` (6 Schritte mit deinen Zahlen). Test `test_index_derivation_recomputes_the_shown_numbers`.
 - **MTS Incline Press = Brust (2026-12-14, User-Entscheid):** `_muscle_group` kennt „incline press“/„chest press“ (vorher „Sonstige“, eigene Gruppe mit vollem Gewicht). Folge: Index 124 → 126, 3M +3,9 → +5,8 %, 12M +6,9 → +8,1 %, Gesamt +24,3 → +25,7 %. Kein Übungsname fällt mehr unter „Sonstige“. „schrägbank“ bewusst kein Stichwort (Schrägbank-Curl = Bizeps).

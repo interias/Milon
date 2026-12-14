@@ -25,6 +25,7 @@ export function HeroOutfits({ data, act }: { data: Hero; act: OutfitActions }) {
   const [name, setName] = useState("");
   const [season, setSeason] = useState("");
   const [editing, setEditing] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (f: () => Promise<void>) => {
     setError(null);
@@ -32,7 +33,7 @@ export function HeroOutfits({ data, act }: { data: Hero; act: OutfitActions }) {
   };
   const nothing = Object.keys(data.equipment).length === 0;
   return (
-    <div className="rounded-md border border-wow-line bg-black/30 p-2.5">
+    <div className="rounded-md border border-wow-line bg-black/30 px-2.5 py-2">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 font-display text-[11px] uppercase tracking-wider text-muted">Ausrüstungs-Sets</span>
         {outfits.map((o) => {
@@ -47,6 +48,8 @@ export function HeroOutfits({ data, act }: { data: Hero; act: OutfitActions }) {
         })}
         {outfits.length > 0 && <button type="button" className="text-[11px] text-muted underline" onClick={() => setEditing(editing === null ? outfits[0].id : null)}>
           {editing === null ? "bearbeiten" : "fertig"}</button>}
+        <button type="button" className="text-[11px] text-muted underline" aria-expanded={saving} onClick={() => setSaving((v) => !v)}>
+          {saving ? "schließen" : "+ speichern"}</button>
       </div>
       {editing !== null && (() => {
         const o = outfits.find((x) => x.id === editing);
@@ -69,11 +72,11 @@ export function HeroOutfits({ data, act }: { data: Hero; act: OutfitActions }) {
           </div>
         );
       })()}
-      <form className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" onSubmit={(e) => {
+      {saving && <form className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" onSubmit={(e) => {
         e.preventDefault();
         const v = name.trim();
         if (!v) return;
-        void run(async () => { await act.save(v, season || null); setName(""); setSeason(""); });
+        void run(async () => { await act.save(v, season || null); setName(""); setSeason(""); setSaving(false); });
       }}>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Aktuelle Ausrüstung speichern als …" maxLength={40}
                className="min-w-0 basis-full rounded border border-wow-edge-dim bg-black/40 px-2 py-1 text-base sm:flex-1 sm:basis-auto sm:text-xs" aria-label="Name des Sets" />
@@ -83,7 +86,7 @@ export function HeroOutfits({ data, act }: { data: Hero; act: OutfitActions }) {
           {Object.entries(seasons).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <button type="submit" disabled={nothing || !name.trim()} className={BTN} style={BTN_STYLE}>Speichern</button>
-      </form>
+      </form>}
       {error && <p role="alert" className="mt-1.5 text-xs text-[#ff3b3b]">{error}</p>}
     </div>
   );

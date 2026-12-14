@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Achievement, Hero, HeroAttribute, HeroBuff, HeroItem, HeroVault, Rarity, Weather } from "@/lib/api";
-import { Card, CardTitle } from "@/components/ui";
+import { Card, CardTitle, More } from "@/components/ui";
 import { Dialog } from "@/components/Dialog";
 import { de0, dm } from "@/lib/format";
 import { CLASS_COLOR, CLASS_NAME, ClassChooser, ClassMap, ClassMastery, ClassReading } from "@/components/HeroClassMap";
@@ -498,6 +498,19 @@ const SPEC_SHORT: Record<string, string> = { ausdauer: "Grundlage", tempo: "Temp
   ober: "Oberkörper", unter: "Unterkörper", ganz: "Ganzkörper" };
 
 // --- Charakterfenster: Ausrüstung links/rechts, Werte in der Mitte --------------------------
+/** Kleine Werte-Kachel: Wert + Δ zu vor 30 Tagen, Quelle im Tooltip. */
+function StatTile({ a }: { a: HeroAttribute }) {
+  return (
+    <div className="rounded border border-wow-line bg-black/30 px-2 py-1" title={`${a.label}: ${a.value} · ${a.source}`}>
+      <p className="truncate text-[10.5px]" style={{ color: TIP_YELLOW }}>{a.label}</p>
+      <p className="font-display text-[15px] font-bold leading-tight tabular-nums text-white">
+        {a.score ?? "–"}
+        {a.delta != null && a.delta !== 0 && <span className={`ml-1 text-[10px] ${a.delta > 0 ? "text-good" : "text-bad"}`}>{a.delta > 0 ? "+" : "−"}{Math.abs(a.delta)}</span>}
+      </p>
+    </div>
+  );
+}
+
 function StatRow({ a }: { a: HeroAttribute }) {
   return (
     <div className="py-1">
@@ -516,7 +529,6 @@ function StatRow({ a }: { a: HeroAttribute }) {
 export function HeroCharacter({ data, gear, weather }: { data: Hero; gear: Gear; weather?: Weather | null }) {
   const { bind, node } = useItemTip(gear);
   const [busy, setBusy] = useState(false);
-  const [radar, setRadar] = useState(false);
   const [posed, setPosed] = useState(false);
   const upgrades = data.inventory.filter((it) => !it.equipped && it.ilvl > (gear.equipment[it.slot]?.ilvl ?? 0));
   const upgradeSlots = new Set(upgrades.map((it) => it.slot)).size;
@@ -539,8 +551,9 @@ export function HeroCharacter({ data, gear, weather }: { data: Hero; gear: Gear;
   const column = (slots: string[]) => <div className="flex flex-col gap-1.5">{slots.map(target)}</div>;
   return (
     <Card>
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <CardTitle title="Charakter" sub="Anlegen: antippen, ziehen oder Rechtsklick · Werte 0–100, ± zu vor 30 T" />
+        <span className="flex flex-wrap justify-end gap-1.5">
         {!!data.repair_all_cost && <RepairAll data={data} gear={gear} />}
         {upgradeSlots > 0 && (
           <button type="button" disabled={busy} className={`${BTN} shrink-0`} style={{ ...BTN_STYLE, color: "#1eff00" }}
@@ -548,6 +561,7 @@ export function HeroCharacter({ data, gear, weather }: { data: Hero; gear: Gear;
             ▲ Beste anlegen ({upgradeSlots})
           </button>
         )}
+        </span>
       </div>
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-stretch gap-3">
         {column(LEFT_SLOTS)}
@@ -571,32 +585,39 @@ export function HeroCharacter({ data, gear, weather }: { data: Hero; gear: Gear;
         </div>
         {column(RIGHT_SLOTS)}
       </div>
-      <div className="wow-rule my-4" />
-      <button type="button" onClick={() => setRadar((v) => !v)} className="mb-2 text-[11px] text-muted underline decoration-dotted underline-offset-4 sm:hidden">
-        {radar ? "Radar ausblenden ▴" : "Werte als Radar ▾"}
-      </button>
-      <div className="grid items-center gap-3 sm:grid-cols-2">
-        <div className={radar ? "" : "hidden sm:block"}>
-          <AttributeRadar items={data.attributes} color={data.hero.class_color} />
-          <p className="text-center text-[10px] text-muted">gestrichelt: vor 30 Tagen</p>
-        </div>
-        <div className="grid grid-cols-2 gap-x-3 rounded-md border border-wow-line bg-black/30 px-3 py-1 sm:block">
-          {data.attributes.map((a) => <StatRow key={a.key} a={a} />)}
-        </div>
+      <div className="mt-3 grid grid-cols-3 gap-1.5 @2xl:grid-cols-6" aria-label="Werte">
+        {data.attributes.map((a) => <StatTile key={a.key} a={a} />)}
       </div>
-      {data.sets.some((x) => x.owned >= 2 || x.equipped >= 1) && <>
-        <div className="wow-rule my-4" />
-        <p className="mb-1.5 font-display text-[11px] uppercase tracking-wider text-muted">Garnituren · ab 2 angelegten Teilen Bonus + Aura, ab 4 mehr</p>
-        <div className="flex flex-wrap gap-1.5">
-          {data.sets.filter((x) => x.owned >= 2 || x.equipped >= 1).map((x) => (
-            <span key={x.suffix} className="rounded border px-2 py-1 text-[11px]"
-                  style={{ borderColor: x.bonus ? x.color : "#3a2d1a", color: x.bonus ? x.color : "var(--color-muted)" }}>
-              {x.name} · {x.equipped}/{x.owned} angelegt{x.bonus ? ` · ${x.bonus}` : ""}
-              {x.bonuses?.filter((b) => b.active).map((b) => <span key={b.pieces} className="block" style={{ color: "#1eff00" }}>({b.pieces}) {b.text}</span>)}
-            </span>
-          ))}
-        </div>
-      </>}
+      {(() => {
+        const sets = data.sets.filter((x) => x.owned >= 2 || x.equipped >= 1);
+        const active = sets.filter((x) => x.bonus);
+        const chip = (x: Hero["sets"][number]) => (
+          <span key={x.suffix} className="rounded border px-2 py-1 text-[11px]"
+                style={{ borderColor: x.bonus ? x.color : "#3a2d1a", color: x.bonus ? x.color : "var(--color-muted)" }}>
+            {x.name} · {x.equipped}/{x.owned}{x.bonus ? ` · ${x.bonus}` : ""}
+            {x.bonuses?.filter((b) => b.active).map((b) => <span key={b.pieces} className="block" style={{ color: "#1eff00" }}>({b.pieces}) {b.text}</span>)}
+          </span>);
+        return <>
+          {active.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Aktive Garnituren">{active.map(chip)}</div>}
+          <div className="mt-1 flex flex-wrap gap-x-4">
+            <More label="Radar & Quellen" className="mt-1">
+              <div className="grid items-center gap-3 sm:grid-cols-2">
+                <div>
+                  <AttributeRadar items={data.attributes} color={data.hero.class_color} />
+                  <p className="text-center text-[10px] text-muted">gestrichelt: vor 30 Tagen</p>
+                </div>
+                <div className="rounded-md border border-wow-line bg-black/30 px-3 py-1">
+                  {data.attributes.map((a) => <StatRow key={a.key} a={a} />)}
+                </div>
+              </div>
+            </More>
+            {sets.length > active.length && <More label={`Alle Garnituren (${sets.length})`} className="mt-1">
+              <p className="mb-1.5 text-[11px] text-muted">Ab 2 angelegten Teilen Bonus + Aura, ab 4 mehr.</p>
+              <div className="flex flex-wrap gap-1.5">{sets.filter((x) => !x.bonus).map(chip)}</div>
+            </More>}
+          </div>
+        </>;
+      })()}
       {node}
     </Card>
   );
@@ -737,24 +758,20 @@ export function HeroBags({ items, gear, data }: { items: HeroItem[]; gear: Gear;
         <CardTitle title={`Taschen · ${loose.length} / ${size}`} sub="Jeder Lauf droppt Beute – Seltenheit verdient, Gegenstand zufällig. ▲ = besser als angelegt." />
         <span className="flex shrink-0 flex-col items-end gap-1">
           {data?.gold && <Money copper={data.gold.balance} className="text-[12px]" />}
-          <span className="rounded border border-wow-edge-dim px-2 py-0.5 text-[11px]" style={{ color: "#b552f7" }} title="Aus entzauberten Gegenständen; wertet Gegenstände auf">✦ {gear.dust} Staub</span>
+          <span className="flex flex-wrap justify-end gap-1">
+            {bags && (
+              <span className="flex items-center gap-1 rounded border border-wow-edge-mid bg-black/30 px-2 py-0.5 text-[11px]" aria-label="Taschenplätze"
+                    title={[`Rucksack · ${bags.backpack} Plätze`, ...bags.used.map((b) => `${b.name} · ${b.slots} Plätze · ${b.source}`),
+                            ...Array.from({ length: Math.max(0, bags.max_bags - bags.used.length) }, () => "Leerer Taschenplatz – Taschen gibt es in Instanzen und bei Bossen")].join("\n")}>
+                <Icon size={14}>{BAG_ICON}</Icon>{bags.backpack}
+                {bags.used.map((b) => <span key={b.id} style={{ color: TIP_YELLOW }}>+{b.slots}</span>)}
+                {bags.used.length < bags.max_bags && <span className="text-wow-edge">+{bags.max_bags - bags.used.length} leer</span>}
+              </span>
+            )}
+            <span className="rounded border border-wow-edge-dim px-2 py-0.5 text-[11px]" style={{ color: "#b552f7" }} title="Aus entzauberten Gegenständen; wertet Gegenstände auf">✦ {gear.dust} Staub</span>
+          </span>
         </span>
       </div>
-      {bags && (
-        <div className="mb-3 flex flex-wrap items-center gap-1.5" aria-label="Taschenplätze">
-          <span className="flex items-center gap-1 rounded border border-wow-edge-mid bg-black/30 px-2 py-1 text-[11px]" title="Rucksack">
-            <Icon size={14}>{BAG_ICON}</Icon> Rucksack {bags.backpack}
-          </span>
-          {Array.from({ length: bags.max_bags }, (_, i) => {
-            const b = bags.used[i];
-            return b
-              ? <span key={b.id} className="flex items-center gap-1 rounded border px-2 py-1 text-[11px]" style={{ borderColor: "#6b5230", color: TIP_YELLOW }}
-                      title={`${b.name} · ${b.slots} Plätze · ${b.source}`}><Icon size={14}>{BAG_ICON}</Icon>+{b.slots}</span>
-              : <span key={`leer-${i}`} className="rounded border border-dashed border-wow-edge-dim px-2 py-1 text-[11px] text-[#5b4526]"
-                      title="Leerer Taschenplatz – Taschen findest du in Instanzen und bei Bossen">leer</span>;
-          })}
-        </div>
-      )}
       <div role="toolbar" aria-label="Werkzeug" className="mb-2 flex flex-wrap items-center gap-1.5">
         {(Object.keys(TOOL) as BagTool[]).map((k) => {
           const t = TOOL[k], on = tool === k;
@@ -769,17 +786,16 @@ export function HeroBags({ items, gear, data }: { items: HeroItem[]; gear: Gear;
         {tool && <span className="text-[11px] text-muted">Klick {TOOL[tool].verb} sofort · ab Legendär mit Rückfrage · <span className="hidden sm:inline"><kbd className="rounded border border-wow-edge-dim px-1">Esc</kbd> beendet</span><span className="sm:hidden">erneut tippen beendet</span></span>}
       </div>
       {note && <p role="status" className="mb-2 rounded border border-wow-edge-dim bg-black/40 px-2 py-1 text-[11px] text-wow-muted">{note}</p>}
-      <div className="flex flex-wrap gap-1.5 rounded-md transition [&_button]:cursor-[inherit]"
+      <div className="flex flex-wrap gap-1 rounded-md transition [&_button]:cursor-[inherit]"
            style={tool ? { cursor: TOOL[tool].cursor, boxShadow: `0 0 0 1px ${TOOL[tool].color}, 0 0 14px color-mix(in srgb, ${TOOL[tool].color} 35%, transparent)`, padding: 4, margin: -4 } : undefined}>
         {Array.from({ length: size }, (_, i) => loose[i]
-          ? <Slot key={loose[i].id} item={loose[i]} bind={slotBind(loose[i])} upgrade={!tool && loose[i].ilvl > (gear.equipment[loose[i].slot]?.ilvl ?? 0)} isNew={gear.isNew(loose[i].id)} locked={locked(loose[i])} />
-          : <span key={`empty-${i}`} className="wow-slot" />)}
+          ? <Slot key={loose[i].id} item={loose[i]} size={40} bind={slotBind(loose[i])} upgrade={!tool && loose[i].ilvl > (gear.equipment[loose[i].slot]?.ilvl ?? 0)} isNew={gear.isNew(loose[i].id)} locked={locked(loose[i])} />
+          : <span key={`empty-${i}`} className="wow-slot" style={{ width: 40, height: 40 }} />)}
       </div>
       {mail.length > 0 && (
-        <div className="mt-4 rounded-md border border-wow-edge-mid bg-black/30 p-3">
-          <p className="font-display text-sm font-bold" style={{ color: TIP_YELLOW }}>✉ Briefkasten · {mail.length}</p>
-          <p className="mb-2 text-[11px] text-muted">Deine Taschen sind voll. Verkaufe oder entzaubere etwas – dann rückt die Post automatisch nach.</p>
-          <div className="flex flex-wrap gap-1.5 [&_button]:cursor-[inherit]" style={tool ? { cursor: TOOL[tool].cursor } : undefined}>{mail.map((it) => <Slot key={it.id} item={it} bind={slotBind(it)} locked={locked(it)} />)}</div>
+        <div className="mt-3 rounded-md border border-wow-edge-mid bg-black/30 px-2.5 py-2">
+          <p className="mb-1.5 text-[11px] text-muted"><b className="font-display text-sm" style={{ color: TIP_YELLOW }}>✉ Briefkasten · {mail.length}</b> · Taschen voll – verkaufen oder entzaubern, dann rückt die Post nach.</p>
+          <div className="flex flex-wrap gap-1 [&_button]:cursor-[inherit]" style={tool ? { cursor: TOOL[tool].cursor } : undefined}>{mail.map((it) => <Slot key={it.id} item={it} size={40} bind={slotBind(it)} locked={locked(it)} />)}</div>
         </div>
       )}
       {ask && tool && <Dialog title={`${ask.name} ${tool === "sell" ? "verkaufen" : "entzaubern"}?`} onClose={() => setAsk(null)}>
