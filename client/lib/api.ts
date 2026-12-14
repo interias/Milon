@@ -342,7 +342,15 @@ export type HeroClassDetail = {
   xp: { laufen: number; rad: number; kraft: number; alltag: number };
   endurance_share: number | null; krieger_max: number; jaeger_min: number; monk_reason: string | null;
   to_jaeger_xp: number | null; to_krieger_xp: number | null;
+  // Klassen 2.0: Achse y (Intensität), Band, Haltepflicht, Auswertung am Sonntag
+  intensity?: number | null; hard_minutes_share?: number | null; hard_sets_share?: number | null;
+  end_min?: number; hard_min?: number; sets?: number; hard_sets?: number;
+  x_band?: number; intensity_min?: number; y_band?: number; hold_weeks?: number;
+  raw?: string; candidate?: string; evaluated_on?: string | null; pending?: string | null; shaman_ok?: boolean;
+  parts?: { laufen: number; rad: number; kraft: number };
 };
+export type HeroClassPoint = { date: string; class: string; share: number | null; intensity?: number | null;
+  raw?: string | null; pending?: string | null; live?: boolean };
 export type HeroItem = {
   id: string; name: string; slot: string; slot_label: string; rarity: Rarity; rarity_label: string;
   ilvl: number; flavor: string; source: "beute" | "truhe" | "veteran" | "auftrag" | "boss" | "instanz" | "taeglich" | "event" | "auktion" | "gipfel" | "drache" | "fest"; reason: string; date: string;
@@ -425,7 +433,7 @@ export type Hero = {
     class: string; class_label: string; class_color: string; class_desc: string;
     spec: string | null; spec_label: string | null; spec_desc: string;
     spec_scores: Record<string, number>; shares: { laufen: number; rad?: number; kraft: number; alltag: number };
-    class_detail?: HeroClassDetail; class_history?: { date: string; class: string; share: number | null }[];
+    class_detail?: HeroClassDetail; class_history?: HeroClassPoint[];
     rested: number; rested_cap: number; week_xp: number;
     spec_auto: string | null; spec_chosen: string | null; title_chosen: string | null;
   };

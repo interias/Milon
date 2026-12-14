@@ -32,6 +32,10 @@ const CLASS_ICON: Record<string, React.ReactNode> = {
   paladin: SLOT_ICON.schultern,
   jaeger: <><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></>,
   moench: SLOT_ICON.fuesse,
+  todesritter: <><path d="M12 2a7 7 0 0 0-7 7v4l2 2v5h10v-5l2-2V9a7 7 0 0 0-7-7z" /><circle cx="9.5" cy="10" r="1.5" /><circle cx="14.5" cy="10" r="1.5" /><path d="M10 16h4" /></>,
+  druide: <><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" /><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" /></>,
+  schurke: <><path d="m14.5 12.5-8 8a2.12 2.12 0 1 1-3-3l8-8" /><path d="m16 16 6-6" /><path d="m8 8 6-6" /><path d="m9 7 8 8" /><path d="m21 11-8-8" /></>,
+  schamane: <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />,
 };
 const CHEST = <><rect x="3" y="8" width="18" height="12" rx="2" /><path d="M3 12h18" /><path d="M12 12v3" /><path d="M7 8V6a5 5 0 0 1 10 0v2" /></>;
 const LOCK = <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>;
@@ -331,8 +335,14 @@ function SpecChooser({ data, onChoose, onClose }: { data: Hero; onChoose: (spec:
   );
 }
 
-const CLASS_COLOR: Record<string, string> = { krieger: "#c69b6d", paladin: "#f48cba", jaeger: "#aad372", moench: "#00ff98" };
-const CLASS_NAME: Record<string, string> = { krieger: "Krieger", paladin: "Paladin", jaeger: "Jäger", moench: "Mönch" };
+const CLASS_COLOR: Record<string, string> = { krieger: "#c69b6d", todesritter: "#c41e3a", druide: "#ff7c0a", paladin: "#f48cba",
+  jaeger: "#aad372", schurke: "#fff468", moench: "#00ff98", schamane: "#0070dd" };
+const CLASS_NAME: Record<string, string> = { krieger: "Krieger", todesritter: "Todesritter", druide: "Druide", paladin: "Paladin",
+  jaeger: "Jäger", schurke: "Schurke", moench: "Mönch", schamane: "Schamane" };
+
+const CLASS_COL: Record<string, string> = { krieger: "kraft", todesritter: "kraft", druide: "hybrid", paladin: "hybrid",
+  jaeger: "ausdauer", schurke: "ausdauer" };
+const COL_NAME: Record<string, string> = { kraft: "Kraft", hybrid: "Hybrid", ausdauer: "Ausdauer" };
 
 /** Warum diese Klasse? Regel, eigene Position, Abstand zur Nachbarklasse und Verlauf der letzten Wochen. */
 function ClassBreakdown({ data, onClose }: { data: Hero; onClose: () => void }) {
@@ -341,7 +351,7 @@ function ClassBreakdown({ data, onClose }: { data: Hero; onClose: () => void }) 
   const hist = (h.class_history ?? []).filter((p) => p.share != null);
   const share = d?.endurance_share;
   const pct = (v: number) => `${Math.round(v * 100)} %`;
-  const zones: [string, number, number][] = d ? [["krieger", 0, d.krieger_max], ["paladin", d.krieger_max, d.jaeger_min], ["jaeger", d.jaeger_min, 1]] : [];
+  const zones: [string, number, number][] = d ? [["krieger", 0, d.krieger_max], ["druide", d.krieger_max, d.jaeger_min], ["jaeger", d.jaeger_min, 1]] : [];
   const W = 300, H = 90;
   const px = (i: number) => hist.length > 1 ? (i / (hist.length - 1)) * W : W / 2;
   const py = (v: number) => H - v * H;
@@ -358,7 +368,7 @@ function ClassBreakdown({ data, onClose }: { data: Hero; onClose: () => void }) 
           <p className="mb-1.5 font-display text-[11px] uppercase tracking-wider text-muted">Ausdauer-Anteil deiner Trainings-EP</p>
           <div className="relative h-7 overflow-hidden rounded-md border border-black">
             {zones.map(([k, a, b]) => <div key={k} className="absolute inset-y-0 grid place-items-center text-[11px] font-bold text-black/80"
-              style={{ left: `${a * 100}%`, width: `${(b - a) * 100}%`, background: `${CLASS_COLOR[k]}${k === h.class ? "" : "66"}` }}>{CLASS_NAME[k]}</div>)}
+              style={{ left: `${a * 100}%`, width: `${(b - a) * 100}%`, background: `${CLASS_COLOR[k]}${CLASS_COL[k] === CLASS_COL[h.class] ? "" : "66"}` }}>{COL_NAME[CLASS_COL[k]]}</div>)}
             <div className="absolute inset-y-0 w-1 -translate-x-1/2 bg-white shadow-[0_0_0_1px_#000]" style={{ left: `${share * 100}%` }} />
           </div>
           <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted">

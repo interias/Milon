@@ -88,17 +88,18 @@ def test_class_detail_explains_the_rule_and_history():
     runs = runs_frame([{"external_id": f"r{i}", "started_at": datetime(2026, 9, 1) + timedelta(days=3 * i),
                         "distance_km": 6.0, "dur_min": 40.0, "zone": 1} for i in range(10)])
     daily = {r.day: {"laufen": 100.0, "kraft": 0.0, "alltag": 0.0, "erfolge": 0, "ruhebonus": 0} for r in runs.itertuples()}
-    for i in range(5):  # 1.000 Lauf-EP vs. 1.000 Kraft-EP → 50 % Ausdauer = Paladin
+    for i in range(5):  # 1.000 Lauf-EP vs. 1.000 Kraft-EP → 50 % Ausdauer, locker = Druide
         daily[date(2026, 9, 2) + timedelta(days=3 * i)] = {"laufen": 0, "kraft": 200.0, "alltag": 0, "erfolge": 0, "ruhebonus": 0}
     c = hero.classify(daily, runs, d)
     det = c["detail"]
-    assert c["class"] == "paladin" and det["endurance_share"] == 0.5 and det["monk_reason"] is None
+    assert c["class"] == "druide" and det["endurance_share"] == 0.5 and det["monk_reason"] is None
+    assert det["intensity"] == 0.0 and det["raw"] == "druide"
     assert det["xp"] == {"laufen": 1000, "rad": 0, "kraft": 1000, "alltag": 0} and det["sessions"] == 15
-    assert det["to_jaeger_xp"] == round(0.65 / 0.35 * 1000 - 1000)   # ≈ 857 EP Ausdauer mehr
-    assert det["to_krieger_xp"] == round(0.65 / 0.35 * 1000 - 1000)  # symmetrisch bei 50 %
+    assert det["to_jaeger_xp"] == round(0.68 / 0.32 * 1000 - 1000)   # Einstieg mit Band: ≈ 1.125 EP Ausdauer mehr
+    assert det["to_krieger_xp"] == round(0.68 / 0.32 * 1000 - 1000)  # symmetrisch bei 50 %
     assert hero.classify({}, runs.iloc[:0], d)["detail"]["monk_reason"] == "keine Trainings-EP"
     hist = hero.class_history(daily, runs, d, weeks=4)
-    assert [h["date"] for h in hist][-1] == d.isoformat() and hist[-1]["class"] == "paladin"
+    assert [h["date"] for h in hist][-1] == d.isoformat() and hist[-1]["class"] == "druide"
     assert all(h["date"] <= d.isoformat() for h in hist)
 
 
