@@ -1082,6 +1082,7 @@ export function HeroLogTicker({ data, onOpen }: { data: Hero; onOpen?: () => voi
 // --- Trophäenhalle: Punkte, Stufe, Vitrinen (Archiv + Erinnerungen in den Taschen) -----------
 export function HeroTrophyHall({ data, gear }: { data: Hero; gear: Gear }) {
   const { bind, node } = useItemTip(gear);
+  const [open, setOpen] = useState(false);  // Vitrinen erst auf Wunsch
   const h = data.hall;
   if (!h) return null;
   const all = new Map([...data.inventory, ...(data.archive ?? [])].map((it) => [it.id, it] as const));
@@ -1096,7 +1097,9 @@ export function HeroTrophyHall({ data, gear }: { data: Hero; gear: Gear }) {
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-wow-ink"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: TIP_YELLOW }} /></div>
       <p className="mt-1 text-[11px] text-muted">{h.archived} im Archiv · Archivieren: Gegenstand antippen → „Ins Archiv legen“ (ab Episch oder Bestzeit).</p>
-      <div className="mt-3 space-y-3">
+      {h.cases.length > 0 && <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="mt-2 text-[11px] font-semibold text-wow-gold">
+        {open ? "Vitrinen zuklappen ▴" : `Vitrinen zeigen · ${h.cases.map((c) => `${c.label} ${c.items.length}`).join(" · ")} ▾`}</button>}
+      {open && <div className="mt-3 space-y-3">
         {h.cases.map((c) => (
           <div key={c.key}>
             <p className="mb-1 font-display text-[11px] uppercase tracking-wider text-muted">{c.label} · {c.items.length}</p>
@@ -1107,8 +1110,8 @@ export function HeroTrophyHall({ data, gear }: { data: Hero; gear: Gear }) {
             </div>
           </div>
         ))}
-        {h.cases.length === 0 && <p className="text-sm text-muted">Noch keine Erinnerungsstücke – epische Beute und Bestzeiten landen hier.</p>}
-      </div>
+      </div>}
+      {h.cases.length === 0 && <p className="mt-3 text-sm text-muted">Noch keine Erinnerungsstücke – epische Beute und Bestzeiten landen hier.</p>}
       {node}
     </Card>
   );

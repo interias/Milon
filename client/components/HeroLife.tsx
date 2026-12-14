@@ -94,7 +94,7 @@ const PET_COLORS: Record<string, { body: string; dark: string; light: string }> 
   eule: { body: "#8d7b68", dark: "#5e4f40", light: "#efe3c8" },
 };
 
-function PetSvg({ species, mood }: { species: string; mood: string }) {
+export function PetSvg({ species, mood }: { species: string; mood: string }) {
   const c = PET_COLORS[species] ?? PET_COLORS.fuchs;
   const closed = mood === "schlaeft" || mood === "krank";
   const eyes = closed

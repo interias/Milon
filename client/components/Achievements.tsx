@@ -256,7 +256,7 @@ export function AchievementsGrid({ data, collapsible = false }: { data: AchData;
         })}
       </div>
 
-      <div className={collapsible ? "space-y-2" : "space-y-5"}>
+      <div className={collapsible ? "space-y-1.5" : "space-y-5"}>
         {CATS.map((cat) => {
           const group = items
             .filter((a) => a.category === cat.key)
@@ -269,7 +269,7 @@ export function AchievementsGrid({ data, collapsible = false }: { data: AchData;
             const filtered = onlyEarned || fRarity !== "alle";
             return (
               <details key={`${cat.key}-${filtered}`} open={filtered} className="group rounded-lg border border-line">
-                <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-semibold">
+                <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 text-sm font-semibold">
                   <span>{cat.icon}</span> {cat.label}
                   <span className="ml-auto flex items-center gap-2 text-[11px] font-normal tabular-nums text-muted">
                     <span className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-surface-alt sm:block">

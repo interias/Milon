@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api, type Hero, type HeroSaga } from "@/lib/api";
 import { useEffect } from "react";
 import { Markdown } from "@/components/Markdown";
+import { PetSvg } from "@/components/HeroLife";
 import { Card, CardTitle } from "@/components/ui";
 import { de, de0, dm, pace } from "@/lib/format";
 
@@ -81,7 +82,23 @@ export function HeroMounts({ data, onChoose }: { data: Hero; onChoose: (key: str
   }
   return (
     <Card>
-      <CardTitle title={`Reittiere · ${owned}/${data.mounts.length}`} sub="Freigeschaltet über deine Gesamt-km, Arbeitssätze bzw. Rad-km · deine Rad-km füttern das gewählte Reittier (Stufe) · eines reitet neben deiner Figur" />
+      <CardTitle title={`Begleiter & Reittiere · ${owned}/${data.mounts.length}`} sub="Begleiter: einer je Klasse, er folgt deiner aktuellen Klasse und wächst mit der Trainingsserie · Reittiere: freigeschaltet über Gesamt-km, Arbeitssätze bzw. Rad-km; Rad-km füttern das gewählte (Stufe), es reitet neben deiner Figur" />
+      {data.companions && data.companions.length > 0 && <>
+        <p className="mb-1 font-display text-[11px] uppercase tracking-wider text-muted">Begleiter</p>
+        <ul className="mb-3 grid grid-cols-4 gap-1.5 @3xl:grid-cols-8" aria-label="Begleiter">
+          {data.companions.map((p) => {
+            const here = p.active ? data.companion : null;
+            return <li key={p.class} className="flex min-w-0 flex-col items-center rounded-md border px-1 py-1.5 text-center"
+                       title={p.active ? `${p.name} · ${here?.stage_label} · ${here?.text}` : p.met ? `${p.name} begleitet dich als ${p.class_label}` : `Begegnest du als ${p.class_label}`}
+                       style={{ borderColor: p.active ? p.class_color : "#2c2216", background: "#120e0a", opacity: p.met ? 1 : 0.45 }}>
+              <span className="block h-8 w-9" style={{ filter: p.met ? undefined : "grayscale(1) brightness(.6)" }}><PetSvg species={p.species} mood={p.active ? here?.mood ?? "wartet" : "wartet"} /></span>
+              <span className="mt-0.5 block w-full truncate text-[11px] font-semibold" style={{ color: p.met ? TIP_YELLOW : "#9d9d9d" }}>{p.name}</span>
+              <span className="block w-full truncate text-[10px]" style={{ color: p.class_color }}>{p.active ? here?.stage_label : p.class_label}</span>
+            </li>;
+          })}
+        </ul>
+        <p className="mb-1 font-display text-[11px] uppercase tracking-wider text-muted">Reittiere</p>
+      </>}
       <div className="grid grid-cols-2 gap-2 @3xl:grid-cols-3">
         {shown.map((m) => (
           <button key={m.key} type="button" disabled={!m.unlocked || busy} onClick={() => pick(m.chosen ? null : m.key)}
