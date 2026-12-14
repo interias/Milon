@@ -301,3 +301,20 @@ def test_mastery_title_unlocks_at_rank_three():
     t = {x["key"]: x for x in hero_social.titles({"mastery_jaeger": 3}, None)}
     assert t["meister_jaeger"]["earned"] and t["meister_jaeger"]["name"] == "Meisterjäger"
     assert not t["meister_druide"]["earned"]
+
+
+# --- Paket 7: Hinweis bei Abweichung, Coach ----------------------------------------------------
+def test_gorm_hints_after_three_weeks_of_low_fit_but_never_earlier():
+    today = date(2026, 12, 30)  # Mittwoch; volle Wochen bis So 27.12.
+    runs = _runs([date(2026, 11, 30) + timedelta(days=2 * i) for i in range(14)])   # alles Zone 1
+    data = {"runs": runs, "indoor": pd.DataFrame(columns=["day", "dur_min", "zone"]),
+            "workouts": pd.DataFrame(columns=["id", "started_at", "sets", "day"]),
+            "class_hist": [{"from": "2026-12-01", "value": "schurke", "gold": 0, "anchor": "2026-12-01"}]}
+    c = hero.class_divergence(data, "jaeger", today)
+    assert c and c["share"] == 0 and c["affinity_label"] == "Jäger"
+    quote = hero.hero_events.trainer_quote({"class_label": "Schurke", "class_divergence": c}, today)
+    assert "Klassenauftrag" in quote and "Jäger" in quote and "Malus" in quote
+    data["class_hist"] = [{"from": "2026-12-10", "value": "schurke", "gold": 0, "anchor": "2026-12-10"}]
+    assert hero.class_divergence(data, "jaeger", today) is None        # erst 2 volle Wochen gewählt
+    data["class_hist"] = [{"from": "2026-12-01", "value": "jaeger", "gold": 0, "anchor": "2026-12-01"}]
+    assert hero.class_divergence(data, "jaeger", today) is None        # passt

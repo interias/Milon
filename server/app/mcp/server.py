@@ -100,7 +100,9 @@ def get_run_heart_rate(weeks: int = 12) -> list:
 
 @mcp.tool()
 def get_hero() -> dict:
-    """Heldenreise (Gamification im WoW-Stil): Klasse + Lauf-Spezialisierung (90 Tage), Level/XP,
+    """Heldenreise (Gamification im WoW-Stil): gewählte Klasse (hero.class) und natürliche Neigung
+    (hero.affinity, aus Ausdauer-Anteil × Intensität der letzten 90 Tage, class_detail), Passung,
+    Meisterschaft, Spezialisierung, Level/XP,
     Ruhebonus, Attribute 0–100 (aus VO₂max, 5-km-Zeit, Kraftindex, Trainingstagen, Schlaf,
     Schritten), Wochentruhe (Slots bei 1/3/4 Läufen) und Inventar. Spiel-Ebene — die echten
     Kennzahlen kommen aus den übrigen Tools."""

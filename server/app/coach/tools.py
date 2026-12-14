@@ -112,7 +112,8 @@ TOOLS = [
     _fn("get_run_achievements", "Lauf-Achievements (sammelbare Trophaeen, WoW-Style): summary "
         "(Gesamtpunkte, erreichte/gesamte Trophaeen, Laeufer-Level+Titel), Liste der erreichten "
         "Erfolge und 'almost' (fast geschafft, hoechster Fortschritt) — gut zum Motivieren."),
-    _fn("get_hero", "Heldenreise (Gamification, WoW-Stil): Klasse/Spezialisierung, Level, XP bis "
+    _fn("get_hero", "Heldenreise (Gamification, WoW-Stil): gewaehlte Klasse + natuerliche Neigung aus den "
+        "Daten (Ausdauer-Anteil x Intensitaet), Passung, Meisterschaft, Spezialisierung, Level, XP bis "
         "zum naechsten Level, Ruhebonus, Wochentruhe (Laeufe diese Woche, naechster Slot bei N "
         "Laeufen) und Attribute 0-100. Nur beilaeufig erwaehnen, wenn es motiviert — sachliche "
         "Analyse geht vor."),

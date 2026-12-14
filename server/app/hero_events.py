@@ -132,6 +132,12 @@ def trainer_quote(ctx: dict, today: date) -> str:
         return f"Gestern {ctx['long_run_yesterday']:.1f} km! Heute gönnst du den Beinen Ruhe oder nur einen lockeren Trab.".replace(".", ",", 1)
     if ctx.get("tired"):
         return "Wenig Schlaf letzte Nacht? Dann heute nur locker – Übermut hat schon manchen Helden gefällt."
+    if ctx.get("class_divergence"):
+        c = ctx["class_divergence"]
+        pct = round(c["share"] * 100)
+        other = f" – oder folge deiner Neigung zum {c['affinity_label']}" if c["affinity"] != c["chosen"] else ""
+        return (f"Seit drei Wochen passt nur rund {pct} % deines Trainings zum {c['chosen_label']}. "
+                f"Nimm dir den Klassenauftrag vor{other}. Ein Malus droht nicht.")
     if ctx.get("weak_boss"):
         b = ctx["weak_boss"]
         return f"‚{b['name']}‘ wankt schon! Ziel: {b['goal']}. Gib ihm den Rest."

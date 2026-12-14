@@ -156,6 +156,7 @@ def snapshot_text() -> str:
     if snap.get("heldenreise"):
         hr = snap["heldenreise"]
         lines.append(f"HELDENREISE (Spiel-Ebene, nur beiläufig erwähnen): {hr['klasse']}"
+                     + (f" (gewählt, Neigung {hr['neigung']})" if hr.get("klasse_gewaehlt") and hr.get("neigung") else "")
                      + (f" / {hr['spezialisierung']}" if hr.get("spezialisierung") else "")
                      + f", Level {hr['level']} ({hr['titel']}), noch {hr['xp_bis_level']} XP; "
                      f"Wochentruhe: {hr['truhe_laeufe_diese_woche']} Läufe"
