@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type CutChain, type CutChainDay, type CutCockpit as Cockpit, type WeighComment } from "@/lib/api";
-import { Card, CardTitle } from "@/components/ui";
+import { Card, CardTitle, More } from "@/components/ui";
 import { de, de0, dm } from "@/lib/format";
 
 const DOT: Record<CutChainDay["state"], string> = {
@@ -12,16 +12,14 @@ const DOT: Record<CutChainDay["state"], string> = {
 const DOT_LABEL: Record<CutChainDay["state"], string> = { hit: "geschafft", miss: "verpasst", pause: "Pause", open: "offen" };
 
 function Chain({ chain }: { chain: CutChain }) {
-  return <div className="min-w-0 rounded-card border border-line px-2 py-2 sm:px-3">
-    <p className="text-xs text-muted">{chain.label} <span className="whitespace-nowrap">{chain.goal}</span></p>
-    <p className="mt-0.5 font-display text-2xl font-extrabold tabular-nums">{chain.streak > 0 ? "🔥 " : ""}{chain.streak}
-      <span className="ml-1 text-xs font-normal text-muted">{chain.streak === 1 ? "Tag" : "Tage"}</span></p>
-    <div className="mt-1.5 flex flex-wrap gap-[3px]" aria-label={`${chain.label}: letzte Tage`}>
-      {chain.history.slice(-14).map((d) => <span key={d.date} title={`${dm(d.date)} · ${DOT_LABEL[d.state]}`}
-        className={`h-2.5 w-2.5 rounded-sm ${DOT[d.state]}`} />)}
+  const tip = `${chain.label} ${chain.goal} · ${chain.days ? `${chain.hits}/${chain.days} Tage` : "ab morgen"}${chain.best > chain.streak ? ` · Rekord ${chain.best}` : ""}`;
+  return <div className="min-w-0 rounded-card border border-line px-2 py-1.5" title={tip}>
+    <p className="truncate text-[11px] text-muted">{chain.label}</p>
+    <p className="font-display text-xl font-extrabold tabular-nums leading-tight">{chain.streak > 0 ? "🔥" : ""}{chain.streak}</p>
+    <div className="mt-1 flex gap-[2px]" aria-label={`${chain.label}: letzte Tage`}>
+      {chain.history.slice(-7).map((d) => <span key={d.date} title={`${dm(d.date)} · ${DOT_LABEL[d.state]}`}
+        className={`h-1.5 min-w-0 flex-1 rounded-sm ${DOT[d.state]}`} />)}
     </div>
-    <p className="mt-1 text-[11px] text-muted">{chain.days ? `${chain.hits}/${chain.days} Tage` : "ab morgen"}
-      {chain.best > chain.streak ? <span className="block sm:inline">{` · Rekord ${chain.best}`}</span> : null}</p>
   </div>;
 }
 
@@ -85,43 +83,21 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
       </Link>)}
     </div>}
 
-    <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <p className="font-display text-3xl font-extrabold">Tag {c.day} <span className="text-base font-normal text-muted">von {c.days_total}</span></p>
-      <p className="text-xs text-muted">bis {dm(c.end)}{c.maintenance_today ? " · heute Erhaltungstag" : ""}</p>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+      <p className="font-display text-2xl font-extrabold">Tag {c.day} <span className="text-sm font-normal text-muted">/ {c.days_total}</span></p>
+      <p className="text-sm tabular-nums">{c.weight_lost != null ? <strong>{c.weight_lost > 0 ? "−" : c.weight_lost < 0 ? "+" : "±"}{de(Math.abs(c.weight_lost), 1)} kg</strong> : "–"}
+        <span className="text-muted"> · {de(c.fat_kg, 1)} kg Fett · {de(c.butter, 1)} 🧈</span></p>
     </div>
-    <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" role="img" aria-label={`Tag ${c.day} von ${c.days_total}`}>
+    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line" role="img" aria-label={`Tag ${c.day} von ${c.days_total}`}>
       <div className="h-full rounded-full bg-accent" style={{ width: `${share * 100}%` }} />
     </div>
 
-    <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-      <div><p className="text-xs text-muted">Gewicht (Trend)</p>
-        <p className="text-lg font-semibold">{c.weight_lost != null ? `${c.weight_lost > 0 ? "−" : c.weight_lost < 0 ? "+" : "±"}${de(Math.abs(c.weight_lost), 1)} kg` : "–"}</p>
-        <p className="text-[11px] text-muted">{c.weight_now != null ? `jetzt ${de(c.weight_now, 1)} kg` : ""}</p></div>
-      <div><p className="text-xs text-muted">Fett verbrannt (Defizit)</p>
-        <p className="text-lg font-semibold">{de(c.fat_kg, 1)} kg</p>
-        <p className="text-[11px] text-muted">{de0(c.deficit_kcal)} kcal in {c.deficit_days} Tagen</p></div>
-      <div className="col-span-2 sm:col-span-1"><p className="text-xs text-muted">= Butter</p>
-        <p className="text-lg font-semibold">{de(c.butter, 1)} Pakete</p>
-        {c.butter >= 1 ? <Butter count={c.butter} /> : <p className="text-[11px] text-muted">das erste Paket kommt bald</p>}</div>
-    </div>
-
-    {c.prognosis.length > 0 && <div className="mt-4">
-      <p className="text-xs font-semibold text-muted">Wann ist es so weit? <span className="font-normal">({c.rate_source === "gemessen" ? "dein Tempo" : "nach Plan"} {de(c.rate_kg_per_week, 2)} kg/Woche)</span></p>
-      <ul className="mt-1 divide-y divide-line text-sm">
-        {c.prognosis.map((m) => <li key={m.pct} className="flex items-baseline gap-3 py-1.5">
-          <span className="w-10 shrink-0 text-right font-semibold tabular-nums">{m.pct} %</span>
-          <span className="min-w-0 flex-1 truncate">{m.title}</span>
-          <span className="shrink-0 tabular-nums text-muted">{m.from === m.to ? dm(m.from) : `${dm(m.from)}–${dm(m.to)}`}</span>
-        </li>)}
-      </ul>
-    </div>}
-
-    <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="mt-3 grid grid-cols-4 gap-1.5">
       <Chain chain={c.chains.protein} /><Chain chain={c.chains.steps} /><Chain chain={c.chains.kcal} />
       {c.chains.sleep && <Chain chain={c.chains.sleep} />}
     </div>
 
-    {c.strength.available && <p className={`mt-3 rounded-card px-3 py-2 text-sm ${c.strength.warn ? "border border-bad/40 bg-bad/10 text-bad" : "bg-accent/5 text-muted"}`}>
+    {c.strength.available && c.strength.warn && <p className="mt-3 rounded-card border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">
       <span className="font-semibold">🛡 Kraftwächter:</span> {c.strength.text}
     </p>}
 
@@ -130,13 +106,38 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
       {c.hunger.tips.map((t) => <p key={t} className="mt-1 text-muted">{t}</p>)}
     </div>}
 
-    <Maintenance days={c.maintenance_days} onChange={load} />
+    <More label="Prognose & mehr">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-3">
+        <p><span className="text-muted">Gewicht (Trend)</span><br />{c.weight_now != null ? `jetzt ${de(c.weight_now, 1)} kg` : "–"}</p>
+        <p><span className="text-muted">Defizit</span><br />{de0(c.deficit_kcal)} kcal in {c.deficit_days} Tagen</p>
+        <p className="col-span-2 sm:col-span-1"><span className="text-muted">Butter · bis {dm(c.end)}{c.maintenance_today ? " · heute Erhaltungstag" : ""}</span><br />
+          {c.butter >= 1 ? <Butter count={c.butter} /> : "das erste Paket kommt bald"}</p>
+      </div>
+      <p className="mt-2 text-[11px] text-muted">Serien (letzte 7 Tage als Striche): Protein, 10.000 Schritte, Kalorien im Korridor ±5 %, Schlaf ≥ 7 h.</p>
 
-    <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs">
-      <Link href="/koerper" className="text-accent underline underline-offset-4">Meilensteine →</Link>
-      <Link href="/heldenreise#abenteuer" className="text-accent underline underline-offset-4">🐉 Speckdrache →</Link>
-      <Link href="/fortschritt" className="text-accent underline underline-offset-4">Vorher/Nachher →</Link>
-    </div>
+      {c.prognosis.length > 0 && <div className="mt-3">
+        <p className="text-xs font-semibold text-muted">Wann ist es so weit? <span className="font-normal">({c.rate_source === "gemessen" ? "dein Tempo" : "nach Plan"} {de(c.rate_kg_per_week, 2)} kg/Woche)</span></p>
+        <ul className="mt-1 divide-y divide-line text-sm">
+          {c.prognosis.map((m) => <li key={m.pct} className="flex items-baseline gap-3 py-1.5">
+            <span className="w-10 shrink-0 text-right font-semibold tabular-nums">{m.pct} %</span>
+            <span className="min-w-0 flex-1 truncate">{m.title}</span>
+            <span className="shrink-0 tabular-nums text-muted">{m.from === m.to ? dm(m.from) : `${dm(m.from)}–${dm(m.to)}`}</span>
+          </li>)}
+        </ul>
+      </div>}
+
+      {c.strength.available && !c.strength.warn && <p className="mt-3 rounded-card bg-accent/5 px-3 py-2 text-sm text-muted">
+        <span className="font-semibold">🛡 Kraftwächter:</span> {c.strength.text}
+      </p>}
+
+      <Maintenance days={c.maintenance_days} onChange={load} />
+
+      <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs">
+        <Link href="/koerper" className="text-accent underline underline-offset-4">Meilensteine →</Link>
+        <Link href="/heldenreise#abenteuer" className="text-accent underline underline-offset-4">🐉 Speckdrache →</Link>
+        <Link href="/fortschritt" className="text-accent underline underline-offset-4">Vorher/Nachher →</Link>
+      </div>
+    </More>
   </Card>;
 }
 
