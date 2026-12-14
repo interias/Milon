@@ -249,3 +249,31 @@ def test_class_quest_progress_and_completion():
     cq = [q for q in wk["quests"] if q["category"] == "klasse"]
     assert len(wk["quests"]) == 4 and cq[0]["id"] == "schamane_mix" and cq[0]["done_on"] == "2026-12-24"
     assert len(hero_quests.week_quests(WEEK, None, None, d, end, None)["quests"]) == 3
+
+
+# --- Paket 5: Specs je Familie --------------------------------------------------------------
+def test_spec_labels_are_neutral_and_grouped_by_family():
+    class_names = {v["label"] for v in hc.CLASSES.values()}
+    assert not any(n in sp["label"] for sp in hero.SPECS.values() for n in class_names)
+    assert hero.spec_families("jaeger") == {"ausdauer"} and hero.spec_families("todesritter") == {"kraft"}
+    assert hero.spec_families("druide") == {"ausdauer", "kraft"} and hero.spec_families("schamane") == {"ausdauer", "kraft"}
+
+
+def test_strength_specs_follow_lower_body_share():
+    assert hero.workout_focus(NS(sets=20, lower_sets=2)) == "ober"
+    assert hero.workout_focus(NS(sets=20, lower_sets=12)) == "unter"
+    assert hero.workout_focus(NS(sets=20, lower_sets=8)) == "ganz"
+    assert hero.workout_focus(NS(sets=20, lower_sets=0, source="egym")) is None
+    assert hero.matches_spec("unter", NS(sets=10, lower_sets=8, zone=None), 1, "kraft")
+    assert not hero.matches_spec("ausdauer", NS(sets=10, lower_sets=8, zone=1), 1, "kraft")
+    assert hero.matches_spec("rad", NS(zone=3), 1, "rad") and not hero.matches_spec("rad", NS(zone=3), 1, "lauf")
+
+
+def test_strength_focus_pays_from_its_date():
+    wo = pd.DataFrame([{"id": i, "started_at": pd.Timestamp("2026-12-07") + pd.Timedelta(days=2 * i, hours=18),
+                        "sets": 20, "hard_sets": 0, "lower_sets": 2} for i in range(4)])
+    wo["day"] = wo["started_at"].dt.date
+    empty = pd.DataFrame(columns=["external_id", "started_at", "day", "distance_km", "dur_min", "ef", "zone", "key"])
+    mods = hero.Mods(spec_hist=[{"from": "2026-12-11", "value": "ober"}])
+    book = hero.ledger(empty, wo, {}, {}, set(), [], date(2026, 12, 14), mods)
+    assert book["totals"]["fokus"] == pytest.approx(0.10 * (120 + 60))   # 11.12. voll, 13.12. = 4. Training der Woche (halb)

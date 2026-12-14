@@ -160,12 +160,36 @@ TITLES = [(1, "Frischling"), (10, "Anwärter"), (20, "Streiter"), (30, "Veteran"
           (50, "Champion"), (60, "Meister"), (70, "Legende"), (80, "Mythos")]
 
 CLASSES = hero_classes.CLASSES
+# Spezialisierungen je Klassenfamilie (Klassen 2.0). Schlüssel bleiben stabil (spec_history), die Namen
+# sind neutral, weil die alten Etiketten („Druide · Ausdauer“ …) mit Klassennamen kollidierten.
 SPECS = {
-    "ausdauer": {"label": "Druide · Ausdauer", "desc": "Überwiegend locker in Zone 1–2."},
-    "tempo": {"label": "Schurke · Tempo", "desc": "Viele Läufe in Zone 3–4."},
-    "last": {"label": "Todesritter · Last", "desc": "Hohe Wochenlast, du läufst durch die Ermüdung."},
-    "strecke": {"label": "Waldläufer · Strecke", "desc": "Lange Läufe prägen dein Training."},
+    "ausdauer": {"label": "Grundlage", "family": "ausdauer", "desc": "Überwiegend locker in Zone 1–2."},
+    "tempo": {"label": "Tempo", "family": "ausdauer", "desc": "Viele Läufe und Fahrten in Zone 3–4."},
+    "last": {"label": "Last", "family": "ausdauer", "desc": "Hohe Wochenlast, du trainierst durch die Ermüdung."},
+    "strecke": {"label": "Strecke", "family": "ausdauer", "desc": "Lange Läufe prägen dein Training."},
+    "rad": {"label": "Rad", "family": "ausdauer", "desc": "Fahrten tragen einen großen Teil deiner Ausdauer."},
+    "ober": {"label": "Oberkörper", "family": "kraft", "desc": "Krafttrainings mit Schwerpunkt Oberkörper."},
+    "unter": {"label": "Unterkörper", "family": "kraft", "desc": "Krafttrainings mit Schwerpunkt Beine."},
+    "ganz": {"label": "Ganzkörper", "family": "kraft", "desc": "Ober- und Unterkörper in einem Training."},
 }
+LOWER_GROUPS = {"Beine"}          # Muskelgruppen (metrics.strength._muscle_group) des Unterkörpers
+UPPER_MAX, LOWER_MIN = 0.30, 0.60  # Anteil Unterkörper-Sätze je Training: < 0,30 Ober, ≥ 0,60 Unter, dazwischen Ganz
+CLASS_FAMILY = {"jaeger": "ausdauer", "schurke": "ausdauer", "krieger": "kraft", "todesritter": "kraft"}
+
+
+def spec_families(cls: str | None) -> set[str]:
+    """Ausdauer-Klassen → Ausdauer-Specs, Kraft-Klassen → Kraft-Specs; Hybride, Schamane, Mönch → beide."""
+    fam = CLASS_FAMILY.get(cls or "")
+    return {fam} if fam else {"ausdauer", "kraft"}
+
+
+def workout_focus(unit) -> str | None:
+    """Ober/Unter/Ganz eines Krafttrainings aus dem Anteil der Unterkörper-Sätze."""
+    sets = float(getattr(unit, "sets", 0) or 0)
+    if sets <= 0 or getattr(unit, "source", None) == "egym":
+        return None
+    lower = float(getattr(unit, "lower_sets", 0) or 0) / sets
+    return "ober" if lower < UPPER_MAX else "unter" if lower >= LOWER_MIN else "ganz"
 
 
 def level_for(xp: float) -> dict:
@@ -232,6 +256,18 @@ def _hr_max(runs: pd.DataFrame) -> float:
     return running._resolved_hr_max(runs if "max_hr" in runs else pd.DataFrame())[0]
 
 
+def _lower_sets() -> dict[int, int]:
+    """Arbeitssätze für den Unterkörper je Training (Kraft-Specs Ober/Unter/Ganz)."""
+    from .metrics import strength
+    ex = _read("SELECT workout_id, exercise, COUNT(*) AS n FROM workout_sets WHERE set_type = 'normal' "
+               "GROUP BY workout_id, exercise")
+    out: dict[int, int] = {}
+    for r in ex.itertuples():
+        if strength._muscle_group(r.exercise) in LOWER_GROUPS:
+            out[int(r.workout_id)] = out.get(int(r.workout_id), 0) + int(r.n)
+    return out
+
+
 def _workouts() -> pd.DataFrame:
     from .metrics import egym
     df = _read(f"SELECT w.id, w.started_at, w.source, CASE WHEN w.source = '{egym.SOURCE}' THEN {egym.HERO_SETS} "
@@ -242,6 +278,7 @@ def _workouts() -> pd.DataFrame:
                "WHERE w.started_at IS NOT NULL GROUP BY w.id", parse_dates=["started_at"])
     if not df.empty:
         df["day"] = df["started_at"].dt.date
+        df["lower_sets"] = df["id"].map(_lower_sets()).fillna(0)
     return df.sort_values("started_at").reset_index(drop=True) if not df.empty else df
 
 
@@ -458,9 +495,14 @@ def day_buffs(protein: dict[date, float], target: float | None, sleep: dict[date
     return out
 
 
-def matches_spec(spec: str | None, run, week_index: int) -> bool:
+def matches_spec(spec: str | None, run, week_index: int, kind: str = "lauf") -> bool:
     """Passt eine Einheit zur Spezialisierung? Fahrten (Zeilen aus _indoor_rides) zählen über ihre Zone
-    und den gemeinsamen Ausdauer-Wochenzähler, nie für „Strecke“ (virtuelle km)."""
+    und den gemeinsamen Ausdauer-Wochenzähler, nie für „Strecke“ (virtuelle km). Krafttrainings passen
+    nur zu den Kraft-Specs (Ober/Unter/Ganz nach Satzanteil), Fahrten zusätzlich zu „Rad“."""
+    if kind == "kraft":
+        return spec in ("ober", "unter", "ganz") and workout_focus(run) == spec
+    if spec == "rad":
+        return kind == "rad"
     zone = run.zone if run.zone is not None and pd.notna(run.zone) else None
     return {"ausdauer": zone is not None and zone <= 1, "tempo": zone is not None and zone >= 2,
             "strecke": (getattr(run, "distance_km", None) or 0) >= 10, "last": week_index >= 3}.get(spec or "", False)
@@ -736,8 +778,8 @@ class Mods:
         """Klassenbonus der am Tag gewählten Klasse, zusammen mit dem Fokus unter dem Rollen-Deckel."""
         return hero_classes.role_pct(hero_classes.bonus_pct(self.chosen_class(d), kind, unit, week), focus_pct)
 
-    def focus(self, d: date, run, week_index: int) -> float:
-        return FOCUS_PCT if matches_spec(_active(self.spec_hist, d), run, week_index) else 0.0
+    def focus(self, d: date, run, week_index: int, kind: str = "lauf") -> float:
+        return FOCUS_PCT if matches_spec(_active(self.spec_hist, d), run, week_index, kind) else 0.0
 
 
 # --- XP-Buch ----------------------------------------------------------------------------
@@ -807,7 +849,7 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
             bonus = min(pool, xp)
             pool -= bonus
             tal = xp * mods.run_talent(d, r, lifted) if kind == "lauf" else 0.0  # Talente nennen ausdrücklich Läufe
-            focus_pct = mods.focus(d, r, week_runs[wk])
+            focus_pct = mods.focus(d, r, week_runs[wk], kind)
             buff, focus = xp * buff_pct, xp * focus_pct
             cls_xp = xp * mods.class_pct(d, kind, r, week_kinds.get(wk, {}), focus_pct)
             # Ausrüstung wirkt nach der Halbierung, gedeckelt
@@ -830,12 +872,15 @@ def ledger(runs, workouts, steps, other, sick, ach, today: date, mods: Mods | No
             bonus = min(pool, xp)
             pool -= bonus
             buff, tal = xp * buff_pct, xp * mods.workout_talent(d, ran)
+            focus_pct = mods.focus(d, w, week_wo[wk], "kraft")
+            focus = xp * focus_pct
             gear = xp * mods.gear_pct(d, "kraft", w, {"week_index": week_wo[wk], "hard_index": None})
-            cls_xp = xp * mods.class_pct(d, "kraft", w, week_kinds.get(wk, {}))
+            cls_xp = xp * mods.class_pct(d, "kraft", w, week_kinds.get(wk, {}), focus_pct)
             trained = True
             day_xp["ausruestung"] += gear
             day_xp["klasse"] += cls_xp
-            entries.append({"date": d, "kind": "kraft", "xp": xp + buff + tal + gear + cls_xp, "bonus": bonus, "ref": str(w.id),
+            day_xp["fokus"] += focus
+            entries.append({"date": d, "kind": "kraft", "xp": xp + buff + tal + gear + cls_xp + focus, "bonus": bonus, "ref": str(w.id),
                             "label": "eGym-Training" if getattr(w, "source", None) == "egym"
                             else f"Krafttraining {w.sets} Sätze"})
             day_xp["kraft"] += xp
@@ -896,21 +941,33 @@ def _level_events(entries: list[dict]) -> list[dict]:
 
 
 # --- Klasse & Spezialisierung -----------------------------------------------------------
-def _spec_scores(runs: pd.DataFrame, d: date) -> tuple[str | None, dict]:
+def _spec_scores(runs: pd.DataFrame, d: date, rides: pd.DataFrame | None = None,
+                 workouts: pd.DataFrame | None = None, families: set[str] | None = None) -> tuple[str | None, dict]:
+    """Neigung je Spezialisierung (90 T): Ausdauer-Specs ab 4 Läufen, Kraft-Specs ab 4 Krafttrainings;
+    families begrenzt auf die Specs der Klassenfamilie."""
+    families = families or {"ausdauer", "kraft"}
     start = d - timedelta(days=89)
-    sub = runs[(runs["day"] >= start) & (runs["day"] <= d)] if not runs.empty else runs
-    if len(sub) < 4:
-        return None, {}
-    zoned = sub[sub["zone"].notna()]
-    n = len(zoned) or 1
-    weeks = max(1.0, (min(d, sub["day"].max()) - start).days / 7)
-    scores = {
-        "ausdauer": float((zoned["zone"] <= 1).sum() / n) if len(zoned) else 0.0,
-        "tempo": float((zoned["zone"] >= 2).sum() / n) if len(zoned) else 0.0,
-        "last": float(min(1.0, max(0.0, (sub["dur_min"].sum() / weeks - 150) / 150))),
-        "strecke": float((sub["distance_km"] >= 10).mean()),
-    }
-    return max(scores, key=scores.get), scores
+    win = lambda df: df[(df["day"] >= start) & (df["day"] <= d)] if df is not None and not df.empty else None  # noqa: E731
+    sub, rsub, wsub = win(runs), win(rides), win(workouts)
+    scores: dict[str, float] = {}
+    if "ausdauer" in families and sub is not None and len(sub) >= 4:
+        zoned = sub[sub["zone"].notna()]
+        n = len(zoned) or 1
+        weeks = max(1.0, (min(d, sub["day"].max()) - start).days / 7)
+        scores.update({
+            "ausdauer": float((zoned["zone"] <= 1).sum() / n) if len(zoned) else 0.0,
+            "tempo": float((zoned["zone"] >= 2).sum() / n) if len(zoned) else 0.0,
+            "last": float(min(1.0, max(0.0, (sub["dur_min"].sum() / weeks - 150) / 150))),
+            "strecke": float((sub["distance_km"] >= 10).mean()),
+        })
+        if rsub is not None:
+            scores["rad"] = float(len(rsub) / (len(sub) + len(rsub)))
+    if "kraft" in families and wsub is not None and "lower_sets" in wsub and len(wsub) >= 4:
+        kinds = [workout_focus(w) for w in wsub.itertuples()]
+        kinds = [k for k in kinds if k]
+        if kinds:
+            scores.update({k: kinds.count(k) / len(kinds) for k in ("ober", "unter", "ganz")})
+    return (max(scores, key=scores.get) if scores else None), scores
 
 
 def class_replay(daily, runs, d: date, rides: pd.DataFrame | None = None,
@@ -935,7 +992,7 @@ def classify(daily: dict[date, dict], runs: pd.DataFrame, d: date, rides: pd.Dat
     total = training + w["alltag"] or 1.0
     shares = {"laufen": round(w["laufen"] / total, 3), "rad": round(w["rad"] / total, 3),
               "kraft": round(str_xp / total, 3), "alltag": round(w["alltag"] / total, 3)}
-    spec, scores = _spec_scores(runs, d)
+    spec, scores = _spec_scores(runs, d, rides, workouts, spec_families(cls))
     sessions = int(w["sessions"])
     monk = ("keine Trainings-EP" if training <= 0 else f"nur {sessions} Einheiten (mind. {hc.MIN_SESSIONS})" if sessions < hc.MIN_SESSIONS
             else "Alltag bringt mehr EP als Training" if w["alltag"] > training else None)
@@ -982,7 +1039,7 @@ def _class_events(daily, runs, first: date, today: date, rides: pd.DataFrame | N
     _, rep = replay or class_replay(daily, runs, today, rides, workouts)
     events, prev = [], None
     for p in rep:
-        spec, _ = _spec_scores(runs, p["date"])
+        spec, _ = _spec_scores(runs, p["date"])  # Log: Lauf-Neigung wie bisher (Verlauf bleibt stabil)
         cur = (p["class"], spec)
         if prev is not None and cur != prev:
             label = CLASSES[p["class"]]["label"] + (f" ({SPECS[spec]['label']})" if spec else "")
@@ -2223,6 +2280,10 @@ FOCUS_TEXT = {
     "tempo": "+10 % EP für Läufe in Zone 3–4",
     "strecke": "+10 % EP für Läufe ab 10 km",
     "last": "+10 % EP ab dem 3. Lauf einer Woche",
+    "rad": "+10 % EP für Fahrten",
+    "ober": "+10 % EP für Krafttrainings mit unter 30 % Beinsätzen",
+    "unter": "+10 % EP für Krafttrainings mit mindestens 60 % Beinsätzen",
+    "ganz": "+10 % EP für Krafttrainings mit 30–60 % Beinsätzen",
 }
 
 
@@ -2363,7 +2424,12 @@ def choose_spec(spec: str | None, today: date | None = None) -> None:
     """Wählt die Spezialisierung (None = automatisch nach Neigung); wirkt ab heute."""
     if spec is not None and spec not in SPECS:
         raise KeyError(spec)
-    _choose("spec_history", spec, today or local_today())
+    today = today or local_today()
+    if spec is not None:
+        shown = overview(today)["hero"]["class"]
+        if SPECS[spec]["family"] not in spec_families(shown):
+            raise ValueError(f"{SPECS[spec]['label']} passt nicht zur Klasse {CLASSES[shown]['label']}.")
+    _choose("spec_history", spec, today)
 
 
 # --- Gesamtbild -------------------------------------------------------------------------
@@ -2538,6 +2604,10 @@ def overview(today: date | None = None) -> dict:
     replay = data["class_replay"] if data["class_replay"][1] else class_replay(book["daily"], runs, today, data["indoor"], data["workouts"])
     cls = classify(book["daily"], runs, today, data["indoor"], data["workouts"], replay)
     chosen = _active(data["spec_hist"], today)
+    shown_cls = hero_classes.active(data["class_hist"], today) or cls["class"]
+    fams = spec_families(shown_cls)
+    cls["spec"], cls["spec_scores"] = _spec_scores(runs, today, data["indoor"], data["workouts"], fams)
+    cls["spec_scores"] = {k: round(v, 2) for k, v in cls["spec_scores"].items()}
     spec = chosen or cls["spec"]
     week_start = _monday(today)
     claims = _claims()
@@ -2630,7 +2700,7 @@ def overview(today: date | None = None) -> dict:
             "affinity": cls["class"], "affinity_label": CLASSES[cls["class"]]["label"], "class_chosen": chosen_class,
             "class_choice": _safe(lambda: class_choice(data, cls, gold_now, today), None),
             "spec": spec, "spec_label": SPECS[spec]["label"] if spec else None,
-            "spec_desc": SPECS[spec]["desc"] if spec else "Mindestens 4 Läufe in 90 Tagen nötig.",
+            "spec_desc": SPECS[spec]["desc"] if spec else "Mindestens 4 Läufe bzw. 4 Krafttrainings in 90 Tagen nötig.",
             "spec_auto": cls["spec"], "spec_chosen": chosen,
             "spec_scores": cls["spec_scores"], "shares": cls["shares"], "class_detail": cls["detail"],
             "class_history": _safe(lambda: class_history(book["daily"], runs, today, data["indoor"], replay=replay), []),
@@ -2641,7 +2711,8 @@ def overview(today: date | None = None) -> dict:
         "progression": progression(entries, book["daily"]),
         "buffs": buffs_today(data, today, book["pool"], chosen),
         "companion": companion(shown, data, today),
-        "specs": [{"key": k, **v, "focus": FOCUS_TEXT[k], "score": cls["spec_scores"].get(k)} for k, v in SPECS.items()],
+        "specs": [{"key": k, **v, "focus": FOCUS_TEXT[k], "score": cls["spec_scores"].get(k),
+                   "available": v["family"] in fams} for k, v in SPECS.items()],
         "attributes": attributes(runs, data["workouts"], data["steps"], data["sick"], today, data["indoor"]),
         "vault": vault(runs, data["drops"], data["sick"], entries, data["start"], today, data["level"], data["mods"],
                        data.get("stones"), data["indoor"], data.get("resonance")),

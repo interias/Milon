@@ -294,6 +294,8 @@ def choose_spec(body: SpecInput) -> dict:
         hero.choose_spec(body.spec)
     except KeyError as exc:
         raise HTTPException(status_code=422, detail="Unbekannte Spezialisierung.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"spec": body.spec}
 
 
