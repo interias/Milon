@@ -180,6 +180,7 @@ export function DayBadgeCard() {
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -239,7 +240,8 @@ export function DayBadgeCard() {
         </div>
       </div>
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-        <div className="mx-auto w-full max-w-[260px] shrink-0 sm:mx-0 sm:w-[240px]">
+        {/* Canvas bleibt gezeichnet (Export), die Vorschau ist nur eingeklappt. */}
+        <div className={`mx-auto w-full max-w-[260px] shrink-0 sm:mx-0 sm:w-[240px] ${preview ? "" : "hidden"}`}>
           <canvas ref={canvas} width={W} height={H} aria-label="Vorschau des Tages-Badges"
             className="block aspect-[9/16] w-full rounded-card border border-line bg-bg shadow-[0_1px_2px_rgba(20,32,31,0.06)]" />
         </div>
@@ -249,15 +251,17 @@ export function DayBadgeCard() {
             : <>
               <p className="text-sm"><strong>{data.sessions === 0 ? "Noch keine Einheit" : `${data.sessions} ${data.sessions === 1 ? "Einheit" : "Einheiten"}`}</strong>
                 <span className="text-muted"> · {n0(data.active_minutes)} aktive min · {n0(data.steps)} Schritte</span></p>
-              {summary && summary.length > 0 && <ul className="mt-2 space-y-1 text-sm">
+              {preview && summary && summary.length > 0 && <ul className="mt-2 space-y-1 text-sm">
                 {summary.map((r, i) => <li key={i} className="flex min-w-0 gap-2">
                   <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: r.color }} />
                   <span className="min-w-0"><span className="font-semibold">{r.title}</span> <span className="text-muted">{r.detail}</span></span>
                 </li>)}
               </ul>}
-              <div className="mt-4 flex flex-wrap items-center gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button onClick={exportPng} disabled={busy}
                   className="rounded bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">Teilen / Speichern</button>
+                <button type="button" onClick={() => setPreview((v) => !v)} aria-expanded={preview}
+                  className="rounded border border-line px-3 py-2 text-sm font-semibold text-accent">{preview ? "Vorschau zu" : "Vorschau"}</button>
                 <Info>
                   <p>Auf dem Handy öffnet sich das Teilen-Menü (nur über HTTPS bzw. localhost), sonst wird ein PNG gespeichert.</p>
                   <p>Datenschutz: keine Karte, keine Orte, keine Koordinaten · Start und Ziel jeder Route um {data.privacy.trim_m} m gekürzt.</p>

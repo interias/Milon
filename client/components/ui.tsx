@@ -84,3 +84,15 @@ export function ApiError({ error }: { error: string }) {
     </Card>
   );
 }
+
+/** Eingeklappte Nebeninfos einer Karte: sichtbar bleiben nur die Kernzahlen, der Rest liegt hinter „Mehr“. */
+export function More({ label = "Mehr", className = "mt-3", children }: { label?: string; className?: string; children: React.ReactNode }) {
+  return (
+    <details className={`group ${className}`}>
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 py-1 text-xs font-semibold text-accent [&::-webkit-details-marker]:hidden">
+        {label} <span className="transition-transform group-open:rotate-180">▾</span>
+      </summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
+}

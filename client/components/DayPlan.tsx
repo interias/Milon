@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { api, type DayPlan, type DayPlanBlock, type DayPlanCheck, type DayPlanDay, type DayPlanKind, type DayPlanTemplate } from "@/lib/api";
-import { Card, CardTitle } from "@/components/ui";
+import { Card, CardTitle, More } from "@/components/ui";
 import { dm } from "@/lib/format";
 
 const KIND_BAR: Record<string, string> = {
@@ -95,7 +95,19 @@ function GoalBalance({ checks }: { checks: DayPlanCheck[] }) {
   </div>;
 }
 
-/** Heute: Tagesbalken + ganzer Tag mit Uhrzeiten + Zielbalance (Übersicht); auf /tagesablauf eingeklappt. */
+/** Kompakte Zielbalance: ein Chip je Ziel (✓/✗/○), Details im Aufklapper. */
+function GoalChips({ checks }: { checks: DayPlanCheck[] }) {
+  const counted = checks.filter((c) => c.state !== "none");
+  const hits = counted.filter((c) => c.state === "hit").length;
+  return <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+    <span className="mr-1 tabular-nums text-muted"><strong className="text-sm text-accent">{hits}</strong>/{counted.length} Ziele</span>
+    {counted.map((c) => <span key={c.key} title={c.detail ?? undefined}
+      className={`rounded-full border px-2 py-0.5 ${c.state === "hit" ? "border-accent/40 bg-accent/10 text-accent" : c.state === "miss" ? "border-bad/40 bg-bad/10 text-bad" : "border-line text-muted"}`}>
+      {STATE_ICON[c.state]} {c.label.replace(/ ≥.*$/, "")}</span>)}
+  </div>;
+}
+
+/** Heute: Übersicht kompakt (Balken, als Nächstes, Ziel-Chips; Rest unter „Mehr“); /tagesablauf mit Zielbalance. */
 export function TodayPlan({ onPage = false }: { onPage?: boolean }) {
   const [plan, setPlan] = useState<DayPlan | null>(null);
   const [clock, setClock] = useState(() => new Date());
@@ -117,29 +129,40 @@ export function TodayPlan({ onPage = false }: { onPage?: boolean }) {
     try { setPlan(await api.dayPlanChoose(plan!.date, kind)); } finally { setBusy(false); }
   }
   const timeline = <Timeline blocks={plan.blocks} at={at} isToday />;
+  const kindPicker = plan.kind !== "wochenende" && <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Tagesart heute">
+    {WEEKDAY_KINDS.map((k) => <button key={k} type="button" disabled={busy} aria-pressed={plan.kind === k} onClick={() => void pick(k)}
+      className={`rounded-full border px-2.5 py-1 ${plan.kind === k ? "border-accent bg-accent text-white" : "border-line hover:border-accent"}`}>{SHORT[k]}</button>)}
+    {plan.chosen && <button type="button" disabled={busy} onClick={() => void pick(null)} className="text-muted underline underline-offset-4">automatisch</button>}
+  </div>;
+  const lightsNote = toLights != null && toLights <= 30 && toLights > -45 && <p className="mb-3 rounded-card bg-ink px-3 py-2 text-sm font-semibold text-white" role="status">
+    🌙 {toLights > 0 ? `Licht aus in ${toLights} min` : "Licht aus — jetzt."}</p>;
+  const nextLine = next && <p className="mb-1 text-sm"><span className="text-muted">Als Nächstes · in {span(next.start - at)}:</span> <span className="font-semibold">{next.b.start} {next.b.title}</span></p>;
+  if (!onPage) return <Card className="mb-4 min-w-0">
+    <CardTitle title={<>Tagesplan · {plan.kind_label}</>} sub={<><p>{plan.reason}.</p><p className="mt-1">Die Uhrzeiten sind Vorgaben; die Ziele zählen nur, ob es passiert ist.</p></>} />
+    {lightsNote}
+    <DayBar blocks={plan.blocks} at={at} />
+    {nextLine}
+    <GoalChips checks={plan.checks} />
+    <More label="Ganzer Tag & Tagesart">
+      {kindPicker}
+      {timeline}
+      <GoalBalance checks={plan.checks} />
+      <Link href="/tagesablauf" className="mt-2 inline-block text-xs text-accent underline underline-offset-4">Verlauf & Vorlagen →</Link>
+    </More>
+  </Card>;
   return <Card className="mb-4 min-w-0">
     <CardTitle title={<>Tagesplan · {plan.kind_label}</>} sub={<>
       <p>{plan.reason}. Die Tagesart folgt dem, was du wirklich trainierst — Gym und Lauf/Rad dürfen tauschen, die Uhrzeit ist frei.</p>
       <p className="mt-1">Die Uhrzeiten im Plan sind Vorgaben. Die Zielbalance zählt nur, ob es passiert ist: Schlaf ≥ 7 h (7,5 h besser), ein Spaziergang ≥ 30 min (Move IQ, erst ab ~10 min), Training (Hevy, Läufe, Zwift) und 10.000 Schritte — egal zu welcher Uhrzeit. Eine Nacht ohne Schlafdaten zählt nicht.</p>
     </>} />
-    {plan.kind !== "wochenende" && <div className="-mt-1 mb-3 flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Tagesart heute">
-      {WEEKDAY_KINDS.map((k) => <button key={k} type="button" disabled={busy} aria-pressed={plan.kind === k} onClick={() => void pick(k)}
-        className={`rounded-full border px-2.5 py-1 ${plan.kind === k ? "border-accent bg-accent text-white" : "border-line hover:border-accent"}`}>{SHORT[k]}</button>)}
-      {plan.chosen && <button type="button" disabled={busy} onClick={() => void pick(null)} className="text-muted underline underline-offset-4">automatisch</button>}
-    </div>}
-
-    {toLights != null && toLights <= 30 && toLights > -45 && <p className="mb-3 rounded-card bg-ink px-3 py-2 text-sm font-semibold text-white" role="status">
-      🌙 {toLights > 0 ? `Licht aus in ${toLights} min` : "Licht aus — jetzt."}</p>}
-
+    {kindPicker}
+    {lightsNote}
     <DayBar blocks={plan.blocks} at={at} />
-    {next && <p className="mb-1 text-sm"><span className="text-muted">Als Nächstes · in {span(next.start - at)}:</span> <span className="font-semibold">{next.b.start} {next.b.title}</span></p>}
-
-    {onPage ? <details className="mt-1">
+    {nextLine}
+    <details className="mt-1">
       <summary className="cursor-pointer text-xs text-accent">Ganzer Tag</summary>
       {timeline}
-    </details> : <>{timeline}
-      <Link href="/tagesablauf" className="mt-1 inline-block text-xs text-accent underline underline-offset-4">Verlauf & Vorlagen →</Link></>}
-
+    </details>
     <GoalBalance checks={plan.checks} />
   </Card>;
 }

@@ -4,7 +4,7 @@
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { api, type RunAdvice, type RunWindow, type Weather, type WeatherHour } from "@/lib/api";
-import { Card } from "@/components/ui";
+import { Card, More } from "@/components/ui";
 import { linePath } from "@/components/charts";
 import { de, de0 } from "@/lib/format";
 
@@ -138,7 +138,7 @@ function RunAdviceBlock({ run, date, isToday }: { run: RunAdvice | null; date: s
   if (!run) return <p className="mt-3 border-t border-line pt-3 text-xs text-muted">Laufen: kein Tageslicht-Fenster in Sicht.</p>;
   // Fällt die Empfehlung auf einen anderen Tag (heute schon dunkel), Tag dazuschreiben.
   const other = run.date === date ? null : isToday ? "morgen" : weekday(run.date);
-  return <div className="mt-3 border-t border-line pt-3">
+  return <div className="mt-3 border-t border-line pt-2">
     <ul className="flex flex-col gap-2 text-sm">
       {run.morning && <RunWindowRow label="Morgenlauf" w={run.morning} other={other} />}
       {run.best && <RunWindowRow label={run.morning ? "Bestes Fenster" : "Empfehlung"} w={run.best} other={other} />}
@@ -184,22 +184,13 @@ export function WeatherCard() {
   const many = data.places.length > 1;
   const arrow = "flex h-8 w-8 items-center justify-center rounded border border-line text-accent hover:border-accent";
   return <Card>
-    <div className="mb-3 flex items-center gap-2">
+    <div className="mb-2 flex items-center gap-2">
       <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{data.place}</h2>
       {many && <>
         <span className="flex gap-1" aria-hidden="true">{data.places.map((p, i) => <span key={p} className={`h-1.5 w-1.5 rounded-full ${i === data.index ? "bg-accent" : "bg-line"}`} />)}</span>
         <button type="button" aria-label="Vorheriger Ort" onClick={() => browse(-1)} className={arrow}>‹</button>
         <button type="button" aria-label="Nächster Ort" onClick={() => browse(1)} className={arrow}>›</button>
       </>}
-    </div>
-    <div className="-mx-1 mb-4 flex gap-1 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Wettertag">
-      {data.days.map((d, i) => <button key={d.date} type="button" role="tab" aria-selected={i === dayIdx} onClick={() => setDayIdx(i)}
-        aria-label={`${i === 0 ? "Heute" : weekday(d.date)}: ${d.text}, ${de0(d.temp_max)} bis ${de0(d.temp_min)} Grad, Regen bis ${d.rain_prob_max ?? 0} %`}
-        className={`flex min-w-[3.6rem] flex-1 flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-[11px] transition-colors ${i === dayIdx ? "border-accent bg-accent/5" : "border-transparent hover:border-line"}`}>
-        <span className={`font-semibold ${i === dayIdx ? "text-accent" : ""}`}>{i === 0 ? "Heute" : weekday(d.date)}</span>
-        <WeatherIcon icon={d.icon} size={20} />
-        <span className="tabular-nums"><strong>{de0(d.temp_max)}°</strong> <span className="text-muted">{de0(d.temp_min)}°</span></span>
-      </button>)}
     </div>
     <div key={`${data.index}-${data.date}`} className="wx-fade">
     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
@@ -222,8 +213,19 @@ export function WeatherCard() {
         <p className="mt-1">☀ {clock(day.sunrise)}–{clock(day.sunset)}</p>
       </div>
     </div>
-    {data.hours.length > 1 && <HourChart hours={data.hours} nowHour={data.now_hour} run={data.run} />}
     <RunAdviceBlock run={data.run} date={data.date} isToday={isToday} />
     </div>
+    <More label={dayIdx ? `7 Tage · ${weekday(data.date)}` : "Stundenverlauf & 7 Tage"}>
+      <div className="-mx-1 mb-1 flex gap-1 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Wettertag">
+        {data.days.map((d, i) => <button key={d.date} type="button" role="tab" aria-selected={i === dayIdx} onClick={() => setDayIdx(i)}
+          aria-label={`${i === 0 ? "Heute" : weekday(d.date)}: ${d.text}, ${de0(d.temp_max)} bis ${de0(d.temp_min)} Grad, Regen bis ${d.rain_prob_max ?? 0} %`}
+          className={`flex min-w-[3.6rem] flex-1 flex-col items-center gap-0.5 rounded-lg border px-1 py-1.5 text-[11px] transition-colors ${i === dayIdx ? "border-accent bg-accent/5" : "border-transparent hover:border-line"}`}>
+          <span className={`font-semibold ${i === dayIdx ? "text-accent" : ""}`}>{i === 0 ? "Heute" : weekday(d.date)}</span>
+          <WeatherIcon icon={d.icon} size={20} />
+          <span className="tabular-nums"><strong>{de0(d.temp_max)}°</strong> <span className="text-muted">{de0(d.temp_min)}°</span></span>
+        </button>)}
+      </div>
+      {data.hours.length > 1 && <HourChart hours={data.hours} nowHour={data.now_hour} run={data.run} />}
+    </More>
   </Card>;
 }

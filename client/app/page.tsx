@@ -78,13 +78,13 @@ function KpiTile({ title, subtitle, href, value, unit, change, meta, details = [
   details?: ReactNode[]; empty: ReactNode;
 }) {
   const shown = details.filter(Boolean);
-  return <section className="flex min-w-0 flex-1 flex-col rounded-card border border-line bg-surface px-4 py-3 shadow-[0_1px_2px_rgba(20,32,31,0.04)]">
+  return <section className="flex min-w-0 flex-1 flex-col rounded-card border border-line bg-surface px-3 py-2.5 sm:px-4 sm:py-3 shadow-[0_1px_2px_rgba(20,32,31,0.04)]">
     <div className="flex items-center gap-1.5">
       <Link href={href} className="w-fit whitespace-nowrap text-sm font-semibold hover:text-accent">{title} <span className="text-accent">→</span></Link>
       <Info><p className="font-semibold text-ink">{subtitle}</p>{value != null && <p>{meta}</p>}{value != null && shown.map((item, i) => <p key={i}>{item}</p>)}</Info>
     </div>
     {value != null ? <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
-      <p className="font-display text-2xl font-extrabold">{value} <span className="text-sm font-normal text-muted">{unit}</span></p>
+      <p className="font-display text-xl font-extrabold sm:text-2xl">{value} <span className="text-sm font-normal text-muted">{unit}</span></p>
       <p className="text-xs text-muted">{change}</p>
     </div> : empty}
   </section>;
@@ -153,7 +153,7 @@ export default function Overview() {
     <div className="grid gap-4 xl:grid-cols-3">
       <div className="min-w-0 xl:col-span-2"><TodayPlan /><WeighNote revision={weightRevision} /><TodayKcal first /><TodaySteps />
         <CutCockpit revision={weightRevision} /><WeatherCard /></div>
-      <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:flex xl:flex-col">
+      <div className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 xl:flex xl:flex-col">
         <KpiTile title="Aktivität" subtitle={kcal?.today ? "Aktive Kalorien heute" : "Aktive Kalorien"} href="/gesundheit"
           value={kcalDay ? de0(kcalDay.total) : null} unit="kcal"
           change={kcal?.avg7 != null ? `Ø ${de0(kcal.avg7)} kcal/Tag (${kcal.avg7_days} T)` : "Noch kein Mittel"}
