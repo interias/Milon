@@ -136,9 +136,9 @@ export function Companion({ pet }: { pet: Hero["companion"] }) {
     <div className="absolute bottom-2 left-2 z-10">
       {talk && (
         <div className="wow-tip ach-fade absolute bottom-full left-0 mb-2 w-48 text-[12px]">
-          <p className="font-bold" style={{ color: TIP_YELLOW }}>{pet.name} <span className="font-normal text-[#9d9d9d]">· {pet.stage_label}</span></p>
+          <p className="font-bold" style={{ color: TIP_YELLOW }}>{pet.name} <span className="font-normal text-wow-poor">· {pet.stage_label}</span></p>
           <p>{pet.text}</p>
-          {pet.next_stage != null && <p className="mt-1 text-[11px] text-[#9d9d9d]">Wächst ab {pet.next_stage} Tagen Serie (jetzt {pet.streak}).</p>}
+          {pet.next_stage != null && <p className="mt-1 text-[11px] text-wow-poor">Wächst ab {pet.next_stage} Tagen Serie (jetzt {pet.streak}).</p>}
         </div>
       )}
       <button type="button" onClick={() => { setTalk((v) => !v); play("click"); }} aria-label={`${pet.name}: ${pet.text}`} title={pet.name}
@@ -182,11 +182,11 @@ export function WelcomeBack({ news, gained, onClose }: { news: Hero["log"]; gain
           <p className="font-display text-lg font-bold" style={{ color: TIP_YELLOW }}>Willkommen zurück, Held!</p>
           <p className="text-sm text-muted">Seit deinem letzten Besuch{gained ? <> · <b className="hero-float inline-block" style={{ color: "#1eff00" }}>+{de0(gained)} EP</b></> : null}</p>
         </div>
-        <button type="button" onClick={onClose} className="rounded border border-[#4b3a22] px-2 py-1 text-xs text-muted">Weiter</button>
+        <button type="button" onClick={onClose} className="rounded border border-wow-edge px-2 py-1 text-xs text-muted">Weiter</button>
       </div>
       {news.length > 0 && (
         <ul className="mt-2 space-y-0.5 text-[13px]">
-          {news.slice(0, 4).map((e, i) => <li key={i}><span className="mr-1.5 text-[#8a8a8a]">[{dm(e.date)}]</span>{e.text.replace(/ \(\+\d+ XP\)$/, "")}</li>)}
+          {news.slice(0, 4).map((e, i) => <li key={i}><span className="mr-1.5 text-wow-gray">[{dm(e.date)}]</span>{e.text.replace(/ \(\+\d+ XP\)$/, "")}</li>)}
           {news.length > 4 && <li className="text-xs text-muted">… und {news.length - 4} weitere im Log</li>}
         </ul>
       )}
@@ -199,7 +199,7 @@ export function SoundToggle() {
   useEffect(() => setOn(soundOn()), []);
   return (
     <button type="button" onClick={() => { const next = !on; setSoundOn(next); setOn(next); if (next) play("quest"); }}
-            className="grid h-8 w-8 place-items-center rounded border border-[#4b3a22] text-muted hover:text-[#ffd100]"
+            className="grid h-8 w-8 place-items-center rounded border border-wow-edge text-muted hover:text-wow-gold"
             aria-label={on ? "Klänge ausschalten" : "Klänge einschalten"} title={on ? "Klänge an" : "Klänge aus"}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5z" />

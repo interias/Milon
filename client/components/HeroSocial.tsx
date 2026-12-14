@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Hero } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { de0 } from "@/lib/format";
 
 const TIP_YELLOW = "#ffd100";
@@ -23,7 +23,7 @@ export function HeroReputation({ data }: { data: Hero }) {
                 <p className="truncate font-display text-[13px] font-bold" style={{ color: TIP_YELLOW }}>{f.name}</p>
                 <span className="shrink-0 text-[11px] font-semibold" style={{ color: col }}>{f.standing}</span>
               </div>
-              <div className="relative mt-1 h-4 overflow-hidden rounded-[3px] border border-black bg-[#0a0807]" style={{ boxShadow: "0 0 0 1px #5b4526" }}>
+              <div className="relative mt-1 h-4 overflow-hidden rounded-[3px] border border-black bg-wow-ink" style={{ boxShadow: "0 0 0 1px #5b4526" }}>
                 <div className="absolute inset-y-0 left-0 transition-[width] duration-700"
                      style={{ width: `${f.progress * 100}%`, background: `linear-gradient(180deg, color-mix(in srgb, ${col} 85%, #fff), color-mix(in srgb, ${col} 70%, #000))` }} />
                 <p className="absolute inset-0 grid place-items-center text-[10px] font-bold text-white" style={{ textShadow: "0 1px 2px #000" }}>
@@ -47,7 +47,7 @@ export function HeroTitleChooser({ data, onChoose, onClose }: { data: Hero; onCh
   }
   const earned = data.titles.filter((t) => t.earned).length;
   return (
-    <RunAnalysisDialog title={`Titel · ${earned}/${data.titles.length} freigeschaltet`} onClose={onClose}>
+    <Dialog title={`Titel · ${earned}/${data.titles.length} freigeschaltet`} onClose={onClose}>
       <p className="mb-3 text-sm text-muted">Wähle einen Titel, den du am Einheitenrahmen trägst. Ohne Wahl zeigt er den Stufentitel.</p>
       <div className="grid gap-1.5 sm:grid-cols-2">
         {data.titles.map((t) => (
@@ -57,15 +57,15 @@ export function HeroTitleChooser({ data, onChoose, onClose }: { data: Hero; onCh
             <p className="font-display text-sm font-bold" style={{ color: t.earned ? TIP_YELLOW : "#9d9d9d" }}>&lt;{t.name}&gt;{t.chosen ? " · getragen" : ""}</p>
             <p className="text-[11px] text-muted">{t.condition}</p>
             {!t.earned && (
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#0a0807]">
-                <div className="h-full rounded-full bg-[#b36cf0]" style={{ width: `${(t.value / t.target) * 100}%` }} />
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-wow-ink">
+                <div className="h-full rounded-full bg-wow-xp" style={{ width: `${(t.value / t.target) * 100}%` }} />
               </div>
             )}
           </button>
         ))}
       </div>
       <button type="button" disabled={busy || !data.hero.title_chosen} onClick={() => pick(null)}
-              className="mt-3 w-full rounded-md border border-[#4b3a22] p-2 text-xs text-muted hover:brightness-110">Stufentitel tragen</button>
-    </RunAnalysisDialog>
+              className="mt-3 w-full rounded-md border border-wow-edge p-2 text-xs text-muted hover:brightness-110">Stufentitel tragen</button>
+    </Dialog>
   );
 }

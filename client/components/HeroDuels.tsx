@@ -46,10 +46,10 @@ export function HeroDuel({ data }: { data: Hero }) {
                 <table className="w-full text-[12px] tabular-nums">
                   <tbody>
                     {sh.rows!.map((r) => (
-                      <tr key={r.key} className="border-b border-[#2c2216] last:border-0">
+                      <tr key={r.key} className="border-b border-wow-line last:border-0">
                         <td className="py-0.5 text-muted">{r.name}</td>
                         <td className="py-0.5 text-right text-white">{fmt(r.key, r.now)}</td>
-                        <td className="py-0.5 text-right text-[#8a8a8a]">{fmt(r.key, r.then)}</td>
+                        <td className="py-0.5 text-right text-wow-gray">{fmt(r.key, r.then)}</td>
                         <td className="w-6 py-0.5 text-right" style={{ color: r.better ? "#1eff00" : r.better === false ? "#ff6a5c" : "#9d9d9d" }}>
                           {r.better ? "▲" : r.better === false ? "▼" : "="}
                         </td>
@@ -100,7 +100,7 @@ export function HeroMounts({ data, onChoose }: { data: Hero; onChoose: (key: str
                   </>
                 : <>
                     <span className="block text-[11px] text-muted">{de0(m.value)}/{de0(m.need)} {m.unit}</span>
-                    <span className="mt-1 block h-1 overflow-hidden rounded-full bg-[#0a0807]"><span className="block h-full rounded-full bg-[#b36cf0]" style={{ width: `${(m.value / m.need) * 100}%` }} /></span>
+                    <span className="mt-1 block h-1 overflow-hidden rounded-full bg-wow-ink"><span className="block h-full rounded-full bg-wow-xp" style={{ width: `${(m.value / m.need) * 100}%` }} /></span>
                   </>}
             </span>
           </button>
@@ -139,7 +139,7 @@ export function HeroSagaCard() {
       </div>
       {err && <p className="text-xs text-bad">{err}</p>}
       {saga ? (
-        <div className="rounded-md border border-[#3a2d1a] bg-black/30 px-4 py-3 [&_h2]:font-display [&_h2]:text-[#ffd100]">
+        <div className="rounded-md border border-wow-edge-dim bg-black/30 px-4 py-3 [&_h2]:font-display [&_h2]:text-wow-gold">
           <div className={`relative ${more ? "" : "max-h-44 overflow-hidden sm:max-h-none"}`}>
             <Markdown>{saga.content}</Markdown>
             {!more && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 sm:hidden" style={{ background: "linear-gradient(transparent, #120e0a)" }} />}

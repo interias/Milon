@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, type HealthOverview, type StepsTrendPoint } from "@/lib/api";
 import { Card, PageTitle } from "@/components/ui";
 import { RunTrendChart } from "@/components/RunTrendChart";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { HealthDetails } from "@/components/HealthDetails";
 import { SleepPanel } from "@/components/SleepPanel";
 import { GarminRecovery } from "@/components/GarminRecovery";
@@ -79,6 +79,6 @@ export default function Gesundheit() {
     <GarminRecovery />
     <SourceStatus />
     <button type="button" onClick={() => setDetails(true)} className="mt-4 rounded border border-line px-3 py-2 text-sm">Historie & Details</button>
-    {details && <RunAnalysisDialog title="Bewegung · Historie & Details" onClose={() => setDetails(false)}><HealthDetails overview={overview} /></RunAnalysisDialog>}
+    {details && <Dialog title="Bewegung · Historie & Details" onClose={() => setDetails(false)}><HealthDetails overview={overview} /></Dialog>}
   </>;
 }

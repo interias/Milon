@@ -130,7 +130,7 @@ const near = (m: number | null | undefined) => m != null ? `Dein aufgedeckter Be
 
 function TargetButton({ onClick, active }: { onClick: () => void; active: boolean }) {
   return <button type="button" onClick={onClick} disabled={active}
-                 className="mt-1.5 rounded border border-[#4b3a22] px-2 py-0.5 text-[11px] text-[#ffd100] hover:bg-[#2a2013] disabled:opacity-60">{active ? "✔ Aktuelles Ziel" : "Als Ziel setzen"}</button>;
+                 className="mt-1.5 rounded border border-wow-edge px-2 py-0.5 text-[11px] text-wow-gold hover:bg-wow-hover disabled:opacity-60">{active ? "✔ Aktuelles Ziel" : "Als Ziel setzen"}</button>;
 }
 
 function PlaceInfo({ p, onTarget, isTarget }: { p: HeroPlace; onTarget?: () => void; isTarget?: boolean }) {
@@ -138,13 +138,13 @@ function PlaceInfo({ p, onTarget, isTarget }: { p: HeroPlace; onTarget?: () => v
   if (st === "far") return <>
     <p className="wow-title text-[13px] text-[#d9c08a]">Unbekannter Ort</p>
     <p className="text-muted">Irgendetwas liegt hier im Nebel.</p>
-    {near(p.closest_m) && <p className="mt-1 text-[11px] text-[#cbb98f]">{near(p.closest_m)}</p>}
+    {near(p.closest_m) && <p className="mt-1 text-[11px] text-wow-muted">{near(p.closest_m)}</p>}
     {onTarget && <TargetButton onClick={onTarget} active={!!isTarget} />}
   </>;
   if (st === "near") return <>
     <p className="wow-title text-[13px]" style={{ color: MARK_COLOR[p.kind] }}>{p.kind === "schrein" ? "Ein Schrein im Nebel" : "Ein Schatz im Nebel"}</p>
     <p className="text-muted">{p.kind === "schrein" ? "Ein schwaches Leuchten zwischen den Schwaden." : "Etwas glitzert zwischen den Schwaden."}</p>
-    <p className="mt-1 text-[11px] text-[#cbb98f]">{near(p.closest_m)} Komm näher.</p>
+    <p className="mt-1 text-[11px] text-wow-muted">{near(p.closest_m)} Komm näher.</p>
     {onTarget && <TargetButton onClick={onTarget} active={!!isTarget} />}
   </>;
   return <>
@@ -164,15 +164,15 @@ function DungeonInfo({ d, heroLevel, onDetails, onTarget, isTarget }: { d: HeroD
     <p className="wow-title pr-4 text-[13px]" style={{ color: d.heroic ? "#ff8000" : DUNGEON }}>{TYPE_ICON[d.type]} {d.name}</p>
     <p className="text-[11px] text-muted">{d.type_label} · <span style={{ color: levelColor(d.level, heroLevel) }}>Stufe {d.level}</span> · {num(d.length_km)} km Strecke</p>
     {d.discovered || d.provisional ? <>
-      <p className="mt-1 italic text-[#cbb98f]">„{d.desc}“</p>
+      <p className="mt-1 italic text-wow-muted">„{d.desc}“</p>
       <p className="mt-1"><span style={{ color: st.color }}>{st.label}</span> · {done}/{d.segments.length} Abschnittsbosse</p>
-      <button type="button" onClick={onDetails} className="mt-1.5 rounded border border-[#4b3a22] px-2 py-0.5 text-[11px] text-[#ffd100] hover:bg-[#2a2013]">Strecke & Bosse ansehen</button>
+      <button type="button" onClick={onDetails} className="mt-1.5 rounded border border-wow-edge px-2 py-0.5 text-[11px] text-wow-gold hover:bg-wow-hover">Strecke & Bosse ansehen</button>
     </> : <>
       <p className="mt-1 text-muted">Die Strecke liegt noch im Nebel.</p>
-      {near(d.closest_m) && <p className="mt-1 text-[11px] text-[#cbb98f]">{near(d.closest_m)}</p>}
+      {near(d.closest_m) && <p className="mt-1 text-[11px] text-wow-muted">{near(d.closest_m)}</p>}
     </>}
     {onTarget && <div><TargetButton onClick={onTarget} active={!!isTarget} /></div>}
-    {(d.discovered || d.provisional) && <div className="mt-1.5"><a href={dungeonFileUrl(d.key, "gpx")} download className="inline-block rounded border border-[#4b3a22] px-2 py-0.5 text-[11px] text-[#ffd100] hover:bg-[#2a2013]">Strecke herunterladen (GPX)</a></div>}
+    {(d.discovered || d.provisional) && <div className="mt-1.5"><a href={dungeonFileUrl(d.key, "gpx")} download className="inline-block rounded border border-wow-edge px-2 py-0.5 text-[11px] text-wow-gold hover:bg-wow-hover">Strecke herunterladen (GPX)</a></div>}
   </>;
 }
 
@@ -332,18 +332,18 @@ export function HeroWorld({ data, live, compact, onChanged }: { data: Hero; live
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <CardTitle title="Weltkarte" sub={`Deine GPS-Routen lichten den Nebel · ${discoveredCount} von ${w.regions.length} Gebieten · ${cleared} von ${dungeons.length} Verliesen · ${num(w.km2)} km² erkundet`} />
-          {!live && <Link href="/heldenreise/expedition" className="shrink-0 rounded border border-[#4b3a22] px-2 py-1 text-[11px] text-[#ffd100] hover:bg-[#2a2013]">Expeditionsmodus →</Link>}
-          <div className="flex shrink-0 overflow-hidden rounded border border-[#4b3a22] text-[11px]">
+          {!live && <Link href="/heldenreise/expedition" className="shrink-0 rounded border border-wow-edge px-2 py-1 text-[11px] text-wow-gold hover:bg-wow-hover">Expeditionsmodus →</Link>}
+          <div className="flex shrink-0 overflow-hidden rounded border border-wow-edge text-[11px]">
             {([...(live ? [["folgen", "Folgen"]] : []), ["erkundet", "Erkundet"], ["nah", "Nahland"], ["welt", "30 km"]] as [ViewMode, string][]).map(([k, l]) => (
               <button key={k} type="button" onClick={() => { setMode(k); if (k === mode && preset) setView(preset); }}
-                      className={`px-2 py-1 ${mode === k ? "bg-[#2a2013] text-[#ffd100]" : "text-muted hover:text-[#ffd100]"}`}>{l}</button>
+                      className={`px-2 py-1 ${mode === k ? "bg-wow-hover text-wow-gold" : "text-muted hover:text-wow-gold"}`}>{l}</button>
             ))}
           </div>
         </div>
         <div className={compact ? "grid gap-4" : "grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_260px]"}>
           <div className="relative">
           <svg ref={svgRef} viewBox={`${view.x} ${view.y} ${view.s} ${view.s}`} role="img"
-               className="aspect-square w-full cursor-grab touch-none select-none rounded-md border border-[#3a2d1a] active:cursor-grabbing"
+               className="aspect-square w-full cursor-grab touch-none select-none rounded-md border border-wow-edge-dim active:cursor-grabbing"
                aria-label={`Weltkarte: ${discoveredCount} von ${w.regions.length} Gebieten entdeckt`}
                onPointerDown={onPointerDown}
                onClickCapture={(e) => { if (dragged.current) { e.stopPropagation(); dragged.current = false; } }}
@@ -454,10 +454,10 @@ export function HeroWorld({ data, live, compact, onChanged }: { data: Hero; live
             const tx = lx < 22 ? "-12%" : lx > 78 ? "-88%" : "-50%";
             return (
               <div role="dialog" aria-label="Ort auf der Karte"
-                   className="absolute z-10 w-60 rounded-md border border-[#5a4424] bg-[#0f0b07f2] p-2.5 text-[12px] text-[#efe3c8] shadow-[0_8px_30px_rgba(0,0,0,.7)]"
+                   className="absolute z-10 w-60 rounded-md border border-wow-edge-hi bg-[#0f0b07f2] p-2.5 text-[12px] text-wow-text shadow-[0_8px_30px_rgba(0,0,0,.7)]"
                    style={{ left: `${lx}%`, top: `${ly}%`, transform: `translate(${tx}, ${below ? "26px" : "calc(-100% - 26px)"})` }}
                    onPointerDown={(e) => e.stopPropagation()}>
-                <button type="button" aria-label="Schließen" onClick={() => setSel(null)} className="absolute right-1.5 top-1 text-muted hover:text-[#ffd100]">×</button>
+                <button type="button" aria-label="Schließen" onClick={() => setSel(null)} className="absolute right-1.5 top-1 text-muted hover:text-wow-gold">×</button>
                 {sel.kind === "heimat" && <>
                   <p className="wow-title text-[13px] text-[#ff8000]">Zitadelle · Heimat</p>
                   <p className="text-muted">Dein häufigster Startpunkt – die Mitte der Welt.</p>
@@ -468,22 +468,22 @@ export function HeroWorld({ data, live, compact, onChanged }: { data: Hero; live
               </div>
             );
           })()}
-          <div className="absolute right-2 top-2 flex flex-col overflow-hidden rounded border border-[#4b3a22] bg-black/70 text-[15px] leading-none">
-            <button type="button" aria-label="Hineinzoomen" onClick={() => { zoomAt(0.6); setMode("frei"); }} className="px-2.5 py-1.5 text-[#efe3c8] hover:text-[#ffd100]">+</button>
-            <button type="button" aria-label="Herauszoomen" onClick={() => { zoomAt(1 / 0.6); setMode("frei"); }} className="border-t border-[#4b3a22] px-2.5 py-1.5 text-[#efe3c8] hover:text-[#ffd100]">−</button>
+          <div className="absolute right-2 top-2 flex flex-col overflow-hidden rounded border border-wow-edge bg-black/70 text-[15px] leading-none">
+            <button type="button" aria-label="Hineinzoomen" onClick={() => { zoomAt(0.6); setMode("frei"); }} className="px-2.5 py-1.5 text-wow-text hover:text-wow-gold">+</button>
+            <button type="button" aria-label="Herauszoomen" onClick={() => { zoomAt(1 / 0.6); setMode("frei"); }} className="border-t border-wow-edge px-2.5 py-1.5 text-wow-text hover:text-wow-gold">−</button>
             <button type="button" aria-label={live ? "Auf mich zentrieren" : "Zur Heimat"} title={live ? "Auf mich zentrieren" : "Zur Heimat"} onClick={() => { setPicked(null); const m = live && livePos ? "folgen" : "erkundet"; setMode(m); if (mode === m && preset) setView(preset); }}
-                    className="border-t border-[#4b3a22] px-2.5 py-1.5 text-[12px] text-[#efe3c8] hover:text-[#ffd100]">{live ? "◎" : "⌂"}</button>
+                    className="border-t border-wow-edge px-2.5 py-1.5 text-[12px] text-wow-text hover:text-wow-gold">{live ? "◎" : "⌂"}</button>
           </div>
           <p className="pointer-events-none absolute bottom-2 left-2 hidden rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-muted sm:block">Ziehen · Mausrad oder zwei Finger zoomen · Doppelklick</p>
           </div>
           <div className="space-y-3 text-[12px]">
-            {focus && <section className="rounded border border-[#4b3a22] bg-black/40 p-2">
+            {focus && <section className="rounded border border-wow-edge bg-black/40 p-2">
               <div className="flex items-baseline justify-between gap-2">
                 <h4 className="wow-title truncate text-[13px]" style={{ color: focus.heroic ? "#ff8000" : DUNGEON }}>{focus.name}</h4>
-                <button type="button" onClick={() => { setPicked(null); setMode("erkundet"); }} className="text-[10px] text-muted hover:text-[#ffd100]">schließen</button>
+                <button type="button" onClick={() => { setPicked(null); setMode("erkundet"); }} className="text-[10px] text-muted hover:text-wow-gold">schließen</button>
               </div>
               <p className="text-[10px] text-muted">{TYPE_ICON[focus.type]} {focus.type_label} · <span style={{ color: levelColor(focus.level, heroLevel) }}>Stufe {focus.level}</span> · {num(focus.length_km)} km Strecke · {num(focus.km)} km {dir(focus.x, focus.y)}</p>
-              {(focus.discovered || focus.provisional) && <p className="mt-1 text-[11px] italic text-[#cbb98f]">„{focus.desc}“</p>}
+              {(focus.discovered || focus.provisional) && <p className="mt-1 text-[11px] italic text-wow-muted">„{focus.desc}“</p>}
               <ol className="mt-1.5 space-y-1">
                 {focus.segments.map((s, i) => (
                   <li key={i}>
@@ -491,22 +491,22 @@ export function HeroWorld({ data, live, compact, onChanged }: { data: Hero; live
                       <span style={{ color: s.cleared || s.provisional ? "#40c040" : "#efe3c8" }}>{s.cleared || s.provisional ? "✔" : `${i + 1}.`} {focus.discovered || focus.provisional ? s.boss : "???"}</span>
                       <span className="shrink-0 tabular-nums text-[10px] text-muted">{Math.round(Math.max(s.coverage, s.live_coverage ?? 0) * 100)} %{s.cleared_on ? ` · ${dm(s.cleared_on)}` : ""}</span>
                     </div>
-                    <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-[#0a0807]">
+                    <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-wow-ink">
                       <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(s.coverage, s.live_coverage ?? 0) / 0.8 * 100)}%`, background: s.cleared || s.provisional ? "#40c040" : DUNGEON }} />
                     </div>
                   </li>
                 ))}
               </ol>
-              {(focus.discovered || focus.provisional) && <a href={dungeonFileUrl(focus.key, "gpx")} download className="mt-1.5 inline-block rounded border border-[#4b3a22] px-2 py-0.5 text-[11px] text-[#ffd100] hover:bg-[#2a2013]">Strecke herunterladen (GPX)</a>}
+              {(focus.discovered || focus.provisional) && <a href={dungeonFileUrl(focus.key, "gpx")} download className="mt-1.5 inline-block rounded border border-wow-edge px-2 py-0.5 text-[11px] text-wow-gold hover:bg-wow-hover">Strecke herunterladen (GPX)</a>}
               {setTarget && <TargetButton onClick={() => setTarget("dungeon", focus.id)} active={!!live?.target?.chosen && live.target.id === focus.id} />}
               <p className="mt-1.5 text-[10px] text-muted">Belohnung: {focus.xp} EP + {focus.segments.length} × {focus.segments[0]?.xp} EP je Boss, {focus.gold} Gold, Beute · heroisch (alles in einem Lauf) +50 % EP und bessere Beute</p>
             </section>}
             {!compact && targets.length > 0 && <section>
-              <h4 className="wow-title mb-1 text-[12px] text-[#ffd100]">Nächste Verliese</h4>
+              <h4 className="wow-title mb-1 text-[12px] text-wow-gold">Nächste Verliese</h4>
               <ul className="space-y-1">
                 {targets.map((t) => (
                   <li key={t.key}>
-                    <button type="button" onClick={() => pick(t.key)} className="w-full rounded border border-[#3a2d1a] bg-black/30 px-2 py-1 text-left hover:border-[#c08cff]">
+                    <button type="button" onClick={() => pick(t.key)} className="w-full rounded border border-wow-edge-dim bg-black/30 px-2 py-1 text-left hover:border-wow-epic-hi">
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="truncate font-semibold" style={{ color: DUNGEON }}>{TYPE_ICON[t.type]} {t.name}</span>
                         <span className="shrink-0 font-semibold tabular-nums" style={{ color: levelColor(t.level, heroLevel) }}>Stufe {t.level}</span>
@@ -518,7 +518,7 @@ export function HeroWorld({ data, live, compact, onChanged }: { data: Hero; live
               </ul>
             </section>}
             {!compact && <section>
-              <h4 className="wow-title mb-1 text-[12px] text-[#ffd100]">Schreine & Schätze ({found.length}/{pois.length})</h4>
+              <h4 className="wow-title mb-1 text-[12px] text-wow-gold">Schreine & Schätze ({found.length}/{pois.length})</h4>
               {found.length === 0 ? <p className="text-[11px] text-muted">Noch nichts – lauf in den Nebel.</p> : (
                 <ul className="space-y-0.5">
                   {found.map((p) => (
@@ -535,7 +535,7 @@ export function HeroWorld({ data, live, compact, onChanged }: { data: Hero; live
               const n = list.filter((r) => r.discovered).length;
               return (
                 <details key={ring.name} open={ri === 0}>
-                  <summary className="wow-title cursor-pointer text-[12px] text-[#ffd100]">{ring.name} <span className="text-muted">· {n}/{list.length} · {list[0]?.xp} EP je Gebiet</span></summary>
+                  <summary className="wow-title cursor-pointer text-[12px] text-wow-gold">{ring.name} <span className="text-muted">· {n}/{list.length} · {list[0]?.xp} EP je Gebiet</span></summary>
                   <ul className="mt-1 space-y-1.5">
                     {list.map((r) => (
                       <li key={r.name}>
@@ -543,7 +543,7 @@ export function HeroWorld({ data, live, compact, onChanged }: { data: Hero; live
                           <span className="truncate font-semibold" style={{ color: r.discovered ? TIP_YELLOW : "#6b5a40" }}>{r.discovered ? r.name : "??? (unentdeckt)"}</span>
                           <span className="shrink-0 tabular-nums text-muted">{num(r.pct)} %</span>
                         </div>
-                        <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-[#0a0807]">
+                        <div className="mt-0.5 h-1.5 overflow-hidden rounded-full bg-wow-ink">
                           <div className="h-full rounded-full" style={{ width: `${Math.min(100, r.pct * 4)}%`, background: r.discovered ? "#d9c08a" : "transparent" }} />
                         </div>
                         {r.discovered && r.discovered_on && <p className="text-[10px] text-muted">entdeckt am {dm(r.discovered_on)}{r.via === "rad" ? " · zu Rad" : ""}</p>}
@@ -564,8 +564,8 @@ export function HeroWorld({ data, live, compact, onChanged }: { data: Hero; live
           <span><span style={{ color: KIND_COLOR.schatz }}>■</span> Schatz: Gold</span>
           <span>Stufe: <span style={{ color: "#40c040" }}>leicht</span> · <span style={{ color: "#ffff00" }}>ebenbürtig</span> · <span style={{ color: "#ff3b3b" }}>gefährlich</span></span>
         </div>
-        <details className="mt-2 rounded border border-[#3a2d1a] bg-black/30 px-3 py-2 text-[12px]">
-          <summary className="wow-title cursor-pointer text-[#ffd100]">Wie decke ich auf?</summary>
+        <details className="mt-2 rounded border border-wow-edge-dim bg-black/30 px-3 py-2 text-[12px]">
+          <summary className="wow-title cursor-pointer text-wow-gold">Wie decke ich auf?</summary>
           <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#d8c9a6]">
             <li><b>Nebel:</b> Du siehst rund 300 m weit – alles in diesem Umkreis um deine GPS-Spur wird aufgedeckt, also ein gut 600 m breiter Streifen. Läufst du eine geschlossene Runde, ist auch die Fläche darin aufgedeckt. Es zählen nur Läufe mit GPS (Garmin).</li>
             <li><b>Zu Rad:</b> Radfahrten mit GPS decken mit halber Sichtweite (rund 150 m) auf und finden Gebiete, Schreine und Schätze – für halbe Erkundungs-EP und halbes Gold. Verlies-Abschnitte zählen nur zu Fuß. Wer etwas am selben Tag zu Fuß findet, bekommt die volle Belohnung.</li>
@@ -608,14 +608,14 @@ function HeroExpeditions({ dungeons, heroLevel, onPick }: { dungeons: HeroDungeo
           const all = dungeons.filter((d) => d.type === type);
           return (
             <section key={type}>
-              <h4 className="wow-title mb-1.5 text-[12px] text-[#ffd100]">{TYPE_ICON[type]} {all[0].type_label} <span className="text-muted">· {all.filter((d) => d.cleared).length}/{all.length}</span></h4>
+              <h4 className="wow-title mb-1.5 text-[12px] text-wow-gold">{TYPE_ICON[type]} {all[0].type_label} <span className="text-muted">· {all.filter((d) => d.cleared).length}/{all.length}</span></h4>
               <ul className="grid gap-1.5 @xl:grid-cols-2 @4xl:grid-cols-3">
                 {list.map((d) => {
                   const st = status(d);
                   return (
                     <li key={d.key}>
                       <button type="button" onClick={() => onPick(d.key)}
-                              className="w-full rounded border bg-black/30 px-2 py-1.5 text-left transition-colors hover:border-[#c08cff]"
+                              className="w-full rounded border bg-black/30 px-2 py-1.5 text-left transition-colors hover:border-wow-epic-hi"
                               style={{ borderColor: d.cleared ? "color-mix(in srgb, " + st.color + " 55%, transparent)" : "#3a2d1a", opacity: d.discovered ? 1 : 0.75 }}>
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="truncate font-semibold" style={{ color: d.discovered ? (d.heroic ? "#ff8000" : DUNGEON) : "#8a7a5c" }}>{d.name}</span>
@@ -690,14 +690,14 @@ function HeroOwnRoutes({ onChanged, onPick }: { onChanged?: () => void | Promise
     }
   }
 
-  const btn = "rounded border border-[#4b3a22] px-2 py-1 text-[11px] text-[#ffd100] hover:bg-[#2a2013] disabled:opacity-40";
+  const btn = "rounded border border-wow-edge px-2 py-1 text-[11px] text-wow-gold hover:bg-wow-hover disabled:opacity-40";
   return (
     <Card>
       <CardTitle title="Eigene Strecken" sub="GPX-Datei (Track oder Route) als eigenes Verlies oder als gelaufene Spur · privat, nur auf deiner Karte" />
       <div className="flex flex-wrap items-center gap-2 text-[12px]">
         <input ref={inputRef} type="file" accept=".gpx,application/gpx+xml" disabled={busy} aria-label="GPX-Datei wählen"
                onChange={(e) => { setFile(e.target.files?.[0] ?? null); setMsg(null); }}
-               className="min-w-0 max-w-full text-base text-muted file:mr-2 file:rounded file:border file:border-[#4b3a22] file:bg-black/30 file:px-2 file:py-1 file:text-[#ffd100] sm:text-[12px]" />
+               className="min-w-0 max-w-full text-base text-muted file:mr-2 file:rounded file:border file:border-wow-edge file:bg-black/30 file:px-2 file:py-1 file:text-wow-gold sm:text-[12px]" />
         <button type="button" className={btn} disabled={!file || busy} onClick={() => upload("dungeon")}>Als eigenes Verlies</button>
         <button type="button" className={btn} disabled={!file || busy} onClick={() => upload("track")}>Als gelaufene Spur</button>
       </div>
@@ -706,12 +706,12 @@ function HeroOwnRoutes({ onChanged, onPick }: { onChanged?: () => void | Promise
       {list && list.length > 0 && (
         <ul className="mt-3 space-y-1.5 text-[12px]">
           {list.map((o) => (
-            <li key={o.id} className="flex flex-wrap items-baseline justify-between gap-2 rounded border border-[#3a2d1a] bg-black/30 px-2 py-1.5">
+            <li key={o.id} className="flex flex-wrap items-baseline justify-between gap-2 rounded border border-wow-edge-dim bg-black/30 px-2 py-1.5">
               <span className="min-w-0 truncate">
-                <span className="mr-1 rounded border border-[#4b3a22] px-1 text-[10px] text-[#cbb98f]">eigen</span>
+                <span className="mr-1 rounded border border-wow-edge px-1 text-[10px] text-wow-muted">eigen</span>
                 {o.kind === "dungeon" && o.key
                   ? <button type="button" onClick={() => onPick(o.key!)} className="font-semibold hover:underline" style={{ color: DUNGEON }}>{TYPE_ICON.eigen} {o.name}</button>
-                  : <span className="font-semibold text-[#efe3c8]">{o.name}</span>}
+                  : <span className="font-semibold text-wow-text">{o.name}</span>}
                 <span className="text-[10px] text-muted"> · {num(o.length_km)} km
                   {o.kind === "dungeon" ? ` · Stufe ${o.level} · ${o.segments} Abschnitte · ${o.cleared ? "bezwungen" : o.discovered ? "entdeckt" : "im Nebel"}`
                     : o.superseded ? " · Garmin-Lauf zur selben Zeit zählt" : " · deckt den Nebel auf"}</span>
@@ -719,7 +719,7 @@ function HeroOwnRoutes({ onChanged, onPick }: { onChanged?: () => void | Promise
               {confirm === o.id
                 ? <span className="flex shrink-0 gap-1.5">
                     <button type="button" className={btn} disabled={busy} onClick={() => remove(o.id)}>Sicher? Löschen</button>
-                    <button type="button" className="text-[11px] text-muted hover:text-[#ffd100]" onClick={() => setConfirm(null)}>abbrechen</button>
+                    <button type="button" className="text-[11px] text-muted hover:text-wow-gold" onClick={() => setConfirm(null)}>abbrechen</button>
                   </span>
                 : <button type="button" className="shrink-0 text-[11px] text-muted hover:text-[#ff6b6b]" onClick={() => setConfirm(o.id)}>löschen</button>}
             </li>

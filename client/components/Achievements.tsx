@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Achievements as AchData, Achievement, Rarity } from "@/lib/api";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { Card } from "@/components/ui";
 import { de0, dm } from "@/lib/format";
 
@@ -43,7 +43,7 @@ function Detail({ a, onClose }: { a: Achievement; onClose: () => void }) {
   const col = rc(a.rarity);
   const pct = Math.round(a.progress * 100);
   return (
-    <RunAnalysisDialog title={a.name} onClose={onClose}>
+    <Dialog title={a.name} onClose={onClose}>
       <div
         className="w-full max-w-md overflow-hidden rounded-xl border bg-surface shadow-2xl"
         style={{ borderColor: col }} onClick={(e) => e.stopPropagation()}
@@ -94,7 +94,7 @@ function Detail({ a, onClose }: { a: Achievement; onClose: () => void }) {
           )}
         </div>
       </div>
-    </RunAnalysisDialog>
+    </Dialog>
   );
 }
 

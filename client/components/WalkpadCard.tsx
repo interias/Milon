@@ -25,7 +25,7 @@ function SessionRow({ s, onIncline, onDelete }: { s: WalkpadSessionRow; onInclin
         <span title={s.steps_provisional ? "Uhr-Schritte im Zeitfenster noch nicht abgeglichen" : `Uhr zählte ${de0(s.watch_steps)} davon schon`}>
           {de0(s.steps)} Schritte{s.steps_provisional ? " (vorläufig)" : ` · +${de0(s.extra_steps)}`}
         </span>
-        <button type="button" className="rounded border border-line px-1.5 py-0.5" title="Steigung: Klappe oben (6 %) oder weggeklappt (0 %)"
+        <button type="button" className="btn btn-secondary" title="Steigung: Klappe oben (6 %) oder weggeklappt (0 %)"
           onClick={() => onIncline(s.incline_pct > 0 ? 0 : 6)}>{de0(s.incline_pct)} %</button>
         {garmin && <span>{garmin}</span>}
         <Info>
@@ -66,7 +66,7 @@ function ManualForm({ incline, onSaved }: { incline: number; onSaved: () => void
       <label className="flex items-center gap-2 self-end pb-1"><input type="checkbox" checked={up} onChange={(e) => setUp(e.target.checked)} />Steigung 6 %</label>
     </div>
     <div className="mt-2 flex items-center gap-3">
-      <button type="button" onClick={save} className="rounded border border-line px-3 py-1">Eintragen</button>
+      <button type="button" onClick={save} className="btn btn-secondary">Eintragen</button>
       {msg && <span className="text-xs text-bad">{msg}</span>}
     </div>
   </details>;

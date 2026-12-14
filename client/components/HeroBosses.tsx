@@ -70,7 +70,7 @@ export function HeroDungeons({ data }: { data: Hero }) {
       ) : (
         <ul className="space-y-2.5">
           {data.dungeons.map((d) => (
-            <li key={d.id} className="rounded-md border border-[#2c2216] bg-black/25 p-2.5">
+            <li key={d.id} className="rounded-md border border-wow-line bg-black/25 p-2.5">
               <div className="flex items-baseline justify-between gap-2">
                 <p className="truncate font-display text-[13px] font-bold" style={{ color: TIP_YELLOW }}>{d.name}</p>
                 <span className="shrink-0 rounded border px-1.5 text-[10px] font-bold" style={{ borderColor: TIER_COLOR[d.tier], color: TIER_COLOR[d.tier] }}>{d.tier_label}</span>

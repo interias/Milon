@@ -6,7 +6,7 @@ import { api, type BodySummary, type StandardizedHr, type RunningFitnessData, ty
 import { Card, CardTitle, PageTitle } from "@/components/ui";
 import { Info } from "@/components/Info";
 import { Heatmap } from "@/components/Heatmap";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { CheckIn, CHECKINS_CHANGED } from "@/components/CheckIn";
 import { HeroWidget } from "@/components/HeroWidget";
 import { WeatherCard } from "@/components/WeatherCard";
@@ -65,7 +65,7 @@ function SickDaysForm({ onDone }: { onDone: () => void }) {
     <div className="flex flex-wrap items-end gap-3 text-xs">
       <label className="flex flex-col gap-1 text-muted">Krank von<input type="date" value={start} max={end} onChange={(e) => setStart(e.target.value)} className={input} /></label>
       <label className="flex flex-col gap-1 text-muted">bis<input type="date" value={end} min={start} max={today} onChange={(e) => setEnd(e.target.value)} className={input} /></label>
-      <button type="button" disabled={busy || !start || !end} onClick={() => void save(true)} className="rounded bg-[#5b3f8c] px-3 py-2 font-semibold text-white disabled:opacity-50">Eintragen</button>
+      <button type="button" disabled={busy || !start || !end} onClick={() => void save(true)} className="rounded bg-sick-ink px-3 py-2 font-semibold text-white disabled:opacity-50">Eintragen</button>
       <button type="button" disabled={busy || !start || !end} onClick={() => void save(false)} className="py-2 text-muted underline underline-offset-4 disabled:opacity-50">Zeitraum entfernen</button>
       <button type="button" onClick={onDone} className="py-2 text-muted underline underline-offset-4">Abbrechen</button>
     </div>
@@ -197,7 +197,7 @@ export default function Overview() {
       {c ? <><ConsistencyHistory data={c} fit />
         <div className="mt-3 flex flex-wrap gap-x-5">
           <button className="py-1 text-xs font-semibold text-accent" onClick={() => setYearOpen(true)}>Gesamten Zeitraum ansehen →</button>
-          {!sickOpen && <button className="py-1 text-xs font-semibold text-[#5b3f8c]" onClick={() => setSickOpen(true)}>Krankheitstage eintragen</button>}
+          {!sickOpen && <button className="py-1 text-xs font-semibold text-sick-ink" onClick={() => setSickOpen(true)}>Krankheitstage eintragen</button>}
         </div>
         {sickOpen && <SickDaysForm onDone={() => setSickOpen(false)} />}</> : <StateNote resource={consistency} />}
     </Card>
@@ -205,7 +205,7 @@ export default function Overview() {
     <WeekCard />
     <DayBadgeCard />
 
-    {yearOpen && c && <RunAnalysisDialog title="Konsistenz · gesamter Zeitraum" onClose={() => setYearOpen(false)}><ConsistencyHistory data={c} /></RunAnalysisDialog>}
+    {yearOpen && c && <Dialog title="Konsistenz · gesamter Zeitraum" onClose={() => setYearOpen(false)}><ConsistencyHistory data={c} /></Dialog>}
   </>;
 }
 

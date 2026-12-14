@@ -190,7 +190,7 @@ function SessionEditor({ s, data, onCancel, onSaved }: { s: BikeSession; data: B
       <label className="grid gap-0.5 text-[11px] text-muted">Notiz<input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} className={input} /></label>
       {err && <p role="alert" className="text-bad">{err}</p>}
       <div className="flex gap-3">
-        <button type="submit" className="rounded-md border border-accent bg-accent px-3 py-1 font-semibold text-white">Speichern</button>
+        <button type="submit" className="btn btn-primary">Speichern</button>
         <button type="button" className="text-muted" onClick={onCancel}>Abbrechen</button>
       </div>
     </form>

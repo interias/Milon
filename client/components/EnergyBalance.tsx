@@ -6,7 +6,7 @@ import { api, type Tdee, type TdeePoint } from "@/lib/api";
 import { Card, CardTitle } from "@/components/ui";
 import { MultiTrend } from "@/components/charts";
 import { Info } from "@/components/Info";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { de0, dm } from "@/lib/format";
 
 export function EnergyBalance({ compact = false, className = "mt-4" }: { compact?: boolean; className?: string }) {
@@ -51,7 +51,7 @@ export function EnergyBalance({ compact = false, className = "mt-4" }: { compact
         </div>}
       </> : <p className="text-xs text-muted" role="status">{error ? "Energiebilanz konnte nicht geladen werden." : data ? data.reason ?? "Noch keine Schätzung verfügbar." : "Energiebilanz wird geladen …"}</p>}
       {compact ? <Link className="mt-3 inline-block text-xs font-semibold text-accent" href="/ernaehrung#energiebilanz">Energiebilanz unter Ernährung ansehen →</Link> : <button type="button" onClick={() => setDetails(true)} className="mt-4 rounded border border-line px-3 py-2 text-sm">Energieverlauf & Details</button>}
-      {details && <RunAnalysisDialog title="Energieverlauf & Details" onClose={() => setDetails(false)}>
+      {details && <Dialog title="Energieverlauf & Details" onClose={() => setDetails(false)}>
         <p className="mt-3 text-xs text-muted">Defizit = geschätzter Verbrauch minus erfasste Zufuhr. Änderungen werden ohne festgelegtes Körperziel neutral dargestellt.</p>
         <p className="mt-2 text-xs text-muted">So rechnet das Modell: Jeden Tag schätzt es dein „wahres“ Gewicht ohne Wasserschwankung und deinen Grundverbrauch. Die Waage korrigiert beides, je nachdem wie gut Essen, Bewegung und Gewicht zusammenpassen. 1 kg Gewichtsänderung = 7.700 kcal, Verdauung = 10 % der Zufuhr, Bewegung = Milons aktive kcal. Im Rückblick sagte es dein Gewicht 4 Wochen voraus auf ~0,5 kg genau (altes Verfahren ~0,8 kg). Ein systematischer Fehler beim Eintragen des Essens lässt sich vom Verbrauch nicht trennen.</p>
         <div className="mt-5"><CardTitle title="Verbrauch & Zufuhr · Verlauf" sub="Modellstand je Tag · bis zu 180 Tage" />
@@ -61,7 +61,7 @@ export function EnergyBalance({ compact = false, className = "mt-4" }: { compact
           ]} /> : <p className="text-xs text-muted" role="status">{trendError ? "Verlauf konnte nicht geladen werden." : trend ? "Noch nicht genügend Daten für einen Verlauf." : "Verlauf wird geladen …"}</p>}
         </div>
         <p className="mt-3 text-xs text-muted">Der Verbrauch an einem Tag kennt nur Daten bis zu diesem Tag. Typischer Tag = Grundverbrauch + Verdauung und Bewegung im Mittel der letzten 14 Tage.</p>
-      </RunAnalysisDialog>}
+      </Dialog>}
     </div>
   </Card>;
 }

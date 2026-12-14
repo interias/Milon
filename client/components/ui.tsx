@@ -73,18 +73,57 @@ export function StatRow({ items }: { items: [string, React.ReactNode][] }) {
   );
 }
 
+/** Platzhalter mit fester Höhe, damit die Seite beim Nachladen nicht springt. */
+export function Skeleton({ height = 96, className = "" }: { height?: number; className?: string }) {
+  return <div aria-hidden="true" className={`animate-pulse rounded-card bg-surface-alt motion-reduce:animate-none ${className}`} style={{ height }} />;
+}
+
+/** Ladezustand einer ganzen Seite: drei Kartenplatzhalter statt „lädt …“. */
 export function Loading() {
-  return <div className="text-sm text-muted">lädt …</div>;
+  return <div role="status" aria-label="Wird geladen" className="space-y-4">
+    <Skeleton height={140} /><Skeleton height={220} /><Skeleton height={160} />
+  </div>;
+}
+
+/** Fehler mit Wiederholen statt „Seite neu laden“. */
+export function ErrorState({ title = "Konnte nicht geladen werden", detail, onRetry }: { title?: string; detail?: React.ReactNode; onRetry?: () => void }) {
+  return (
+    <Card className="border-bad/30">
+      <p role="alert" className="text-sm font-semibold text-bad">{title}</p>
+      {detail && <p className="mt-1 text-xs text-muted">{detail}</p>}
+      <Button size="sm" variant="secondary" className="mt-3" onClick={onRetry ?? (() => window.location.reload())}>Erneut versuchen</Button>
+    </Card>
+  );
 }
 
 export function ApiError({ error }: { error: string }) {
+  return <ErrorState title="Server nicht erreichbar" detail={<>{error}. Läuft der Server (Docker bzw. Task „Server: FastAPI (Dev)“)?</>} />;
+}
+
+type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" };
+
+/** Einheitlicher Knopf. Für Links mit Knopf-Optik: `className={buttonClass(...)}`. */
+export function Button({ variant = "primary", size = "md", className = "", type = "button", ...rest }: ButtonProps) {
+  return <button type={type} className={buttonClass(variant, size, className)} {...rest} />;
+}
+
+export function buttonClass(variant: ButtonProps["variant"] = "primary", size: ButtonProps["size"] = "md", extra = "") {
+  return `btn btn-${variant}${size === "sm" ? " btn-sm" : ""}${extra ? ` ${extra}` : ""}`;
+}
+
+/** Ein Zeitraum-Umschalter für alle Diagramme (1M/3M/…, 60 T/1 J, 4/8/12 W). */
+export function RangeSwitch<T extends string | number>({ value, options, onChange, label = "Zeitraum" }: {
+  value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label?: string;
+}) {
   return (
-    <Card className="border-bad/30">
-      <p className="text-sm font-semibold text-bad">Backend nicht erreichbar</p>
-      <p className="mt-1 text-xs text-muted">
-        {error}. Läuft der Server auf <code>:8000</code>? (Task „Server: FastAPI (Dev)")
-      </p>
-    </Card>
+    <div role="group" aria-label={label} className="inline-flex rounded-lg border border-line bg-surface-alt p-0.5 text-xs">
+      {options.map(([v, text]) => (
+        <button key={String(v)} type="button" aria-pressed={v === value} onClick={() => onChange(v)}
+          className={`min-h-8 rounded-md px-2.5 font-semibold transition-colors ${v === value ? "bg-surface text-accent shadow-sm" : "text-muted hover:text-ink"}`}>
+          {text}
+        </button>
+      ))}
+    </div>
   );
 }
 

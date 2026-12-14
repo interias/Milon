@@ -6,7 +6,7 @@ import { Card, PageTitle } from "@/components/ui";
 import { EnergyBalance } from "@/components/EnergyBalance";
 import { FoodInsights, MacroTrend, MacrosToday, MealSplit } from "@/components/NutritionInsights";
 import { RunTrendChart } from "@/components/RunTrendChart";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { de, de0, dm } from "@/lib/format";
 import { Info } from "@/components/Info";
 
@@ -70,7 +70,7 @@ export default function Ernaehrung() {
       <FoodInsights />
       <MealSplit />
     </div>
-    {details && <RunAnalysisDialog title="Makros & Erfassungsdetails" onClose={() => setDetails(false)}>
+    {details && <Dialog title="Makros & Erfassungsdetails" onClose={() => setDetails(false)}>
       {summary?.last_day ? <div className="space-y-4 text-sm">
         <p className="text-xs text-muted">{dm(summary.window_start ?? summary.last_day)}–{dm(summary.last_day)} · {summary.recorded_days_7} Tage mit Ernährungseinträgen im 7-Tage-Fenster. Fehlende Tage zählen nicht als null oder als Zielverfehlung.</p>
         <p>Protein zuletzt: <strong>{de0(summary.protein_today)} g</strong> · {dm(summary.last_day)}</p>
@@ -80,6 +80,6 @@ export default function Ernaehrung() {
           <p className="mt-3 text-xs text-muted">Anteile an den aus Makros berechneten Kalorien. Ein protokollierter Tag ist kein Nachweis einer vollständigen Erfassung.</p>
         </section>
       </div> : <p className="text-sm text-muted">{summary ? "Noch keine Ernährungsdaten." : state("summary")}</p>}
-    </RunAnalysisDialog>}
+    </Dialog>}
   </>;
 }

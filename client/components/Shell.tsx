@@ -6,6 +6,9 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { captureSyncInventory, finishManualSync } from "@/lib/sync-feedback";
 import { SyncFeedbackNotice } from "@/components/SyncFeedback";
+import { installFetchCache } from "@/lib/fetch-cache";
+
+installFetchCache(); // vor dem ersten Laden einer Karte (Modul läuft im Browser zuerst)
 
 function latestSync(state: { last_sync: string | null }[]): string | null {
   const t = state.map((s) => s.last_sync).filter(Boolean) as string[];

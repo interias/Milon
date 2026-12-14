@@ -170,7 +170,7 @@ export function RunZones() {
       <label htmlFor="run-zones-hr-max" className="text-xs font-medium">HFmax-Referenzwert (bpm)</label>
       <div className="mt-1 flex flex-wrap gap-2"><input id="run-zones-hr-max" type="number" inputMode="numeric" min={100} max={250} step={1} value={maxHr}
         onChange={(event) => setMaxHr(event.target.value)} disabled={busy} className="w-24 rounded-lg border border-line bg-surface px-3 py-2 text-base sm:text-sm" />
-        <button type="submit" disabled={busy} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy ? "speichert …" : "Speichern"}</button>
+        <button type="submit" disabled={busy} className="btn btn-primary btn-sm">{busy ? "speichert …" : "Speichern"}</button>
         <button type="button" disabled={busy} onClick={() => setEditing(false)} className="px-2 py-2 text-xs text-muted">Abbrechen</button></div>
       <p className="mt-2 text-[11px] text-muted">Ein beobachteter Höchstpuls, auch mit Pulsgurt, bestätigt die tatsächliche physiologische HFmax nicht.</p>
     </form>}

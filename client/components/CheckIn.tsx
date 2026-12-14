@@ -145,7 +145,7 @@ export function CheckIn({ hideWhenDone = false, className = "mt-4" }: { hideWhen
           <Battery bars={choice.bars} /><span>{choice.label}</span>
         </button>)}
         <button type="button" disabled={!data || busy} aria-pressed={entry?.sick === true} onClick={() => void choose({ energy: null, sick: true })}
-          className="flex min-h-14 items-center justify-center gap-2 rounded-card border border-sick/60 bg-surface px-2 py-3 text-xs font-semibold text-[#5b3f8c] transition-colors hover:border-sick hover:bg-sick/15 disabled:opacity-50 sm:px-4">
+          className="flex min-h-14 items-center justify-center gap-2 rounded-card border border-sick/60 bg-surface px-2 py-3 text-xs font-semibold text-sick-ink transition-colors hover:border-sick hover:bg-sick/15 disabled:opacity-50 sm:px-4">
           <Thermometer /><span>{sickYesterday ? "Noch krank" : "Krank"}</span>
         </button>
       </div>

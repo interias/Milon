@@ -45,7 +45,7 @@ export function HeroAuction({ data, gear, onBuy }: { data: Hero; gear: Gear; onB
           const name = l.item?.name ?? l.bag?.name ?? l.mount?.name ?? "";
           const color = l.item ? `var(--rar-${l.item.rarity})` : l.mount ? "var(--rar-orange)" : "#fff";
           return (
-            <div key={l.idx} className="flex min-w-0 items-center gap-2.5 rounded-md border border-[#2c2216] bg-black/25 p-2"
+            <div key={l.idx} className="flex min-w-0 items-center gap-2.5 rounded-md border border-wow-line bg-black/25 p-2"
                  style={{ opacity: l.sold ? 0.45 : 1 }}>
               {l.item ? <Slot item={l.item} bind={bind(l.item)} />
                 : <span className="wow-slot shrink-0 text-xl" style={{ color: TIP_YELLOW }}>{l.mount ? l.mount.glyph : <Icon size={22}>{BAG}</Icon>}</span>}
@@ -77,7 +77,7 @@ export function HeroPotions({ data, onBuy, onDrink }: { data: Hero; onBuy: (kind
       <CardTitle title="Tränke" sub="Getrunken wirkt ein Trank für heute · jede Sorte einmal am Tag · gezielt vor einem Lauf" />
       <div className="space-y-2">
         {data.potions.map((p) => (
-          <div key={p.key} className="flex flex-wrap items-center gap-2.5 rounded-md border border-[#2c2216] bg-black/25 p-2">
+          <div key={p.key} className="flex flex-wrap items-center gap-2.5 rounded-md border border-wow-line bg-black/25 p-2">
             <span className="wow-slot shrink-0 text-xl" style={p.active_today ? { borderColor: "#1eff00", boxShadow: "0 0 8px #1eff00" } : undefined}>{p.glyph}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] font-semibold" style={{ color: "#1eff00" }}>{p.name} <span className="font-normal text-muted">× {p.count}</span></span>

@@ -63,7 +63,7 @@ export function WeightRate({ onChange }: { onChange: () => void }) {
       <label className="text-xs text-muted">ab
         <input type="date" className="mt-1 block rounded border border-line bg-surface px-2 py-1.5 text-base text-ink sm:text-sm" value={start} onChange={(e) => setStart(e.target.value)} />
       </label>
-      <button className="rounded bg-accent px-3 py-2 text-sm font-semibold text-white" onClick={save}>Speichern</button>
+      <button className="btn btn-primary" onClick={save}>Speichern</button>
       {error && <p className="text-xs text-[var(--color-bad)] sm:col-span-3">{error}</p>}
       {rate.phases.length > 0 && <ul className="text-xs text-muted sm:col-span-3">
         {[...rate.phases].reverse().map((p) => <li key={p.id} className="flex justify-between gap-2 py-0.5">

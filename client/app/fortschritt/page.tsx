@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { api, mediaUrl, type ProgressEntry } from "@/lib/api";
 import { Card, PageTitle, Loading, ApiError } from "@/components/ui";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { EntryEditor } from "@/components/EntryEditor";
 import { ProgressComparison } from "@/components/ProgressComparison";
 
@@ -33,7 +33,7 @@ function PhotoViewer({ entry, initial, onClose }: { entry: ProgressEntry; initia
   }, [photos.length]);
   const [view, label] = photos[index];
   const move = (offset: number) => { setIndex((value) => (value + offset + photos.length) % photos.length); setFailed(false); };
-  return <RunAnalysisDialog title={entryDate(entry.taken_on)} onClose={onClose}>
+  return <Dialog title={entryDate(entry.taken_on)} onClose={onClose}>
     <div className="flex items-center justify-between gap-2 text-sm">
       <button type="button" aria-label="Vorheriges Foto" disabled={photos.length < 2} onClick={() => move(-1)} className="rounded border border-line px-3 py-2 disabled:opacity-40">←</button>
       <p aria-live="polite">{label} · {index + 1}/{photos.length}</p>
@@ -43,7 +43,7 @@ function PhotoViewer({ entry, initial, onClose }: { entry: ProgressEntry; initia
       // eslint-disable-next-line @next/next/no-img-element
       <img key={view} src={mediaUrl(entry.photos[view]!)} alt={`${label} · ${entryDate(entry.taken_on)}`} onError={() => setFailed(true)} className="mt-3 max-h-[60dvh] w-full rounded object-contain" />}
     {entry.note && <p className="mt-3 whitespace-pre-wrap break-words text-sm text-muted">{entry.note}</p>}
-  </RunAnalysisDialog>;
+  </Dialog>;
 }
 
 export default function Fortschritt() {

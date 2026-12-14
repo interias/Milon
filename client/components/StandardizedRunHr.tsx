@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type StandardizedHr, type StandardizedHrPoint } from "@/lib/api";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { RunTrendChart } from "@/components/RunTrendChart";
 import { Card } from "@/components/ui";
 import { Info } from "@/components/Info";
@@ -59,7 +59,7 @@ export function StandardizedRunHr() {
         {latest && !usable(latest) && <p className="mt-4 text-sm text-muted">Aktuell keine ausreichend gestützte Schätzung: {latest.reasons.join(" · ")}</p>}
         <RunTrendChart key={series.pace_seconds} label="Puls bei gleicher Pace" unit="bpm" points={series.points.map((p) => ({ ...p, date: p.month, value: usable(p) ? p.hr : null, low: p.ci_low, high: p.ci_high, detail: `${p.runs} Läufe · ${p.local_runs} nahe Referenz` }))} />
         <div className="mt-2 flex items-center justify-end gap-3 text-xs text-muted"><button className="underline underline-offset-4" onClick={() => setDetails(true)}>Details</button></div>
-        {details && <RunAnalysisDialog title="Puls bei gleicher Pace · Details" onClose={() => setDetails(false)}>
+        {details && <Dialog title="Puls bei gleicher Pace · Details" onClose={() => setDetails(false)}>
         <p className="text-[11px] text-muted">Band: nominales 95%-Intervall aus Lauf-Bootstrap. Überlappende Fenster sind keine unabhängigen Messungen. Lücken: nicht ausreichend auswertbar.</p>
         {comparison && <p className="mt-3 text-xs">{monthLabel(comparison.from_month)} → {monthLabel(comparison.to_month)}: {comparison.delta > 0 ? "+" : ""}{de(comparison.delta, 1)} bpm (95%-Intervall {de(comparison.ci_low, 1)} bis {de(comparison.ci_high, 1)}). {comparison.verdict === "unclear" ? "Unterschied unklar." : comparison.verdict === "lower" ? "Standardisierter Puls niedriger." : "Standardisierter Puls höher."}</p>}
         <section className="mt-4 text-xs"><h3 className="font-semibold">Datenabdeckung & Details</h3>
@@ -77,7 +77,7 @@ export function StandardizedRunHr() {
           </div>
         </section>
         <p className="mt-4 text-xs text-muted">{data.caveat}</p>
-        </RunAnalysisDialog>}
+        </Dialog>}
       </>}
     </>}
   </Card>;

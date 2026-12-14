@@ -5,9 +5,10 @@ import Link from "next/link";
 import { api, type TonnagePoint, type Exercise, type StrengthIndex, type StrengthRule } from "@/lib/api";
 import { Card, PageTitle } from "@/components/ui";
 import { RunTrendChart } from "@/components/RunTrendChart";
-import { RunAnalysisDialog } from "@/components/RunAnalysisDialog";
+import { Dialog } from "@/components/Dialog";
 import { StrengthDetails } from "@/components/StrengthDetails";
-import { StrengthIndexDerivation } from "@/components/StrengthIndexDerivation";
+import dynamic from "next/dynamic";
+const StrengthIndexDerivation = dynamic(() => import("@/components/StrengthIndexDerivation").then((m) => m.StrengthIndexDerivation));
 import { NextTraining } from "@/components/NextTraining";
 import { WeeklyVolume } from "@/components/WeeklyVolume";
 import { EgymCard } from "@/components/EgymCard";
@@ -115,7 +116,7 @@ export default function Kraft() {
       </> : <p className="mt-4 text-sm text-muted" role="status">{status("index", !indexLoading)}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
         {index?.derivation && <button type="button" className="rounded border border-accent px-3 py-2 text-sm font-semibold text-accent" onClick={() => setHowto(true)}>So wird gerechnet</button>}
-        <button type="button" className="rounded border border-line px-3 py-2 text-sm" onClick={() => setDetails(true)}>Weitere Kraftanalysen</button>
+        <button type="button" className="btn btn-secondary" onClick={() => setDetails(true)}>Weitere Kraftanalysen</button>
       </div>
       {howto && index && <StrengthIndexDerivation index={index} period={period} onClose={() => setHowto(false)} />}
     </Card>
@@ -151,6 +152,6 @@ export default function Kraft() {
         </Link>)}
       </section>)}</div>}</>}
     </Card>
-    {details && <RunAnalysisDialog title="Weitere Kraftanalysen" onClose={() => setDetails(false)}><StrengthDetails index={index} /></RunAnalysisDialog>}
+    {details && <Dialog title="Weitere Kraftanalysen" onClose={() => setDetails(false)}><StrengthDetails index={index} /></Dialog>}
   </>;
 }
