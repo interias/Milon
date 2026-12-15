@@ -118,7 +118,7 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
         <p className="col-span-2 sm:col-span-1"><span className="text-muted">Butter · bis {dm(c.end)}{c.maintenance_today ? " · heute Erhaltungstag" : ""}</span><br />
           {c.butter >= 1 ? <Butter count={c.butter} /> : "das erste Paket kommt bald"}</p>
       </div>
-      <p className="mt-2 text-[11px] text-muted">Serien (letzte 7 Tage als Striche): Protein, 10.000 Schritte, Kalorien im Korridor ±5 %, Schlaf ≥ 7 h.</p>
+      <p className="mt-2 text-[11px] text-muted">Serien (letzte 7 Tage als Striche): Protein, 10.000 Schritte, Kalorien im Korridor ±5 % (mit Defizit-Ziel: Defizit ± 100 kcal, dazu ±5 %), Schlaf ≥ 7 h.</p>
 
       {c.prognosis.length > 0 && <div className="mt-3">
         <p className="text-xs font-semibold text-muted">Wann ist es so weit? <span className="font-normal">({c.rate_source === "gemessen" ? "dein Tempo" : "nach Plan"} {de(c.rate_kg_per_week, 2)} kg/Woche)</span></p>
@@ -126,7 +126,7 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
           {c.prognosis.map((m) => <li key={m.pct} className="flex items-baseline gap-3 py-1.5">
             <span className="w-10 shrink-0 text-right font-semibold tabular-nums">{m.pct} %</span>
             <span className="min-w-0 flex-1 truncate">{m.title}</span>
-            <span className="shrink-0 tabular-nums text-muted">{m.from === m.to ? dm(m.from) : `${dm(m.from)}–${dm(m.to)}`}</span>
+            <span className="shrink-0 tabular-nums text-muted" title={m.from === m.to ? undefined : `Spanne ${dm(m.from)}–${dm(m.to)}`}>≈ {dm(m.mid)}</span>
           </li>)}
         </ul>
       </div>}

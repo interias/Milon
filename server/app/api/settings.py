@@ -212,6 +212,10 @@ def update_settings(body: SettingsIn) -> dict:
         settings.calorie_target_kcal = body.calorie_target_kcal
         env_updates["CALORIE_TARGET_KCAL"] = str(body.calorie_target_kcal)
     if body.calorie_deficit_kcal is not None:
+        if (body.calorie_deficit_kcal > 0) != (settings.calorie_deficit_kcal > 0):
+            # Stichtag fürs Defizit-Ziel: Serien-Tage davor zählen nach der vorher gültigen Regel.
+            settings.calorie_deficit_since = date.today() if body.calorie_deficit_kcal > 0 else None
+            env_updates["CALORIE_DEFICIT_SINCE"] = settings.calorie_deficit_since.isoformat() if settings.calorie_deficit_since else ""
         settings.calorie_deficit_kcal = body.calorie_deficit_kcal
         env_updates["CALORIE_DEFICIT_KCAL"] = str(body.calorie_deficit_kcal)
     if body.birth_date is not None:

@@ -75,7 +75,7 @@ def test_prognosis_from_planned_rate_until_measured(monkeypatch):
     c = cut.cockpit(TODAY)
     assert c["rate_source"] == "geplant"
     (m,) = c["prognosis"]
-    assert m["pct"] == 12 and m["from"] <= m["to"]
+    assert m["pct"] == 12 and m["from"] <= m["mid"] <= m["to"]
 
 
 def test_strength_guard_warns_from_minus_two_and_a_half_percent():
@@ -141,7 +141,19 @@ def test_hunger_check_suggests_measures():
 def test_kcal_chain_with_deficit_goal_counts_500_plus_minus_100(monkeypatch):
     from app.config import settings
     monkeypatch.setattr(settings, "calorie_deficit_kcal", 500.0)
-    _patch(monkeypatch, rows=_rows(intake=2150))   # Verbrauch 2700 → Defizit 550: getroffen
+    _patch(monkeypatch, rows=_rows(intake=2150))   # Grund 2200 + Bewegung 300 + Verdauung → Defizit ≈ 565
     assert cut.cockpit(TODAY)["chains"]["kcal"]["hits"] == 9
-    _patch(monkeypatch, rows=_rows(intake=2400))   # Defizit 300: daneben
+    _patch(monkeypatch, rows=_rows(intake=2600))   # Defizit ≈ 160: daneben, auch mit ±5 %
     assert cut.cockpit(TODAY)["chains"]["kcal"]["hits"] == 0
+    _patch(monkeypatch, rows=_rows(intake=2010))   # Defizit ≈ 690: über 600, die ±5 % fangen es auf
+    assert cut.cockpit(TODAY)["chains"]["kcal"]["hits"] == 9
+
+
+def test_days_before_the_deficit_switch_use_the_old_corridor(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "calorie_deficit_kcal", 500.0)
+    monkeypatch.setattr(settings, "calorie_deficit_since", TODAY - timedelta(days=2))
+    _patch(monkeypatch, rows=_rows(intake=1750))   # Defizit 950: im alten Cut-Korridor, für das Defizit-Ziel zu viel
+    hist = {h["date"]: h["state"] for h in cut.cockpit(TODAY)["chains"]["kcal"]["history"]}
+    assert hist[(TODAY - timedelta(days=3)).isoformat()] == "hit"
+    assert hist[(TODAY - timedelta(days=1)).isoformat()] == "miss"
