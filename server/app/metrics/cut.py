@@ -156,6 +156,19 @@ def _corridor(row: dict, lo: float, hi: float, maintenance_day: bool) -> tuple[f
     return calc(lo), calc(hi), maintenance
 
 
+def deficit_rule(day: date) -> bool:
+    """Gilt an `day` das Defizit-Ziel? Tage vor dem Stichtag zählen nach der damals gültigen Regel."""
+    since = settings.calorie_deficit_since
+    return settings.calorie_deficit_kcal > 0 and (since is None or day >= since)
+
+
+def _deficit_corridor(row: dict, deficit: float) -> tuple[float, float]:
+    """Zufuhr-Korridor eines Tages für Defizit ± DEFICIT_BAND, mit dem echten Verbrauch dieses Tages."""
+    from .calorie_target import DEFICIT_BAND, intake_for_deficit
+    return (intake_for_deficit(deficit + DEFICIT_BAND, row["base"], row["active_day"]),
+            intake_for_deficit(deficit - DEFICIT_BAND, row["base"], row["active_day"]))
+
+
 def _chain(days: list[date], state: dict[date, str], today: date) -> dict:
     """state je Tag: hit / miss / pause (fehlt = miss, heute fehlt = offen). Serie = Treffer am Stück bis gestern,
     Pausen überspringen; heute zählt dazu, sobald erfüllt."""
@@ -254,7 +267,8 @@ def prognosis(weight_now: float, kg_per_day: float, milestones: list[dict], toda
             return (today + timedelta(days=max(0, round((weight_now - w) / -kg_per_day)))).isoformat()
         out.append({"pct": m["pct"], "title": m["title"], "grade": m["grade"],
                     "weight_low": m["weight_low"], "weight_high": m["weight_high"],
-                    "from": when(m["weight_high"]), "to": when(m["weight_low"])})
+                    "from": when(m["weight_high"]), "to": when(m["weight_low"]),
+                    "mid": when((m["weight_low"] + m["weight_high"]) / 2)})
     return out
 
 
@@ -286,12 +300,11 @@ def cockpit(today: date | None = None) -> dict:
         elif d in maint:
             kcal_state[d] = "pause"
         elif row and row.get("intake") is not None:
-            if settings.calorie_deficit_kcal > 0:  # Defizit-Ziel: Verbrauch des Tages − Zufuhr im Spielraum
-                from .calorie_target import DEFICIT_BAND
-                ok = abs(row["expenditure_day"] - row["intake"] - settings.calorie_deficit_kcal) <= DEFICIT_BAND
+            if deficit_rule(d):
+                low, high = _deficit_corridor(row, settings.calorie_deficit_kcal)
             else:
                 low, high, _ = _corridor(row, lo, hi, False)
-                ok = low * (1 - KCAL_TOLERANCE) <= row["intake"] <= high * (1 + KCAL_TOLERANCE)
+            ok = low * (1 - KCAL_TOLERANCE) <= row["intake"] <= high * (1 + KCAL_TOLERANCE)
             kcal_state[d] = "hit" if ok else "miss"
         if d < today and row and row.get("intake") is not None:
             deficit += row["expenditure_day"] - row["intake"]

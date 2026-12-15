@@ -242,7 +242,7 @@ export type CutCockpit = { active: false } | {
   weight_start: number | null; weight_now: number | null; weight_lost: number | null;
   deficit_kcal: number; deficit_days: number; fat_kg: number; butter: number;
   rate_kg_per_week: number; rate_source: "gemessen" | "geplant";
-  prognosis: { pct: number; title: string; grade: string; weight_low: number; weight_high: number; from: string; to: string }[];
+  prognosis: { pct: number; title: string; grade: string; weight_low: number; weight_high: number; from: string; to: string; mid: string }[];
   composition: { date: string; bf_low: number; bf_high: number } | null;
   chains: Record<"protein" | "steps" | "kcal" | "sleep", CutChain>;
   maintenance_days: string[]; maintenance_today: boolean;

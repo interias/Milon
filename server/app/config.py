@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     calorie_target_kcal: float = Field(default=0.0, ge=0, le=6000, allow_inf_nan=False)
     # Tages-Defizit in kcal (Verbrauch − Zufuhr); > 0 ersetzt das feste Ziel. 0 = aus.
     calorie_deficit_kcal: float = Field(default=0.0, ge=0, le=1500, allow_inf_nan=False)
+    # Ab diesem Tag gilt das Defizit-Ziel für die Cut-Serie; Tage davor nach der damals gültigen Regel.
+    calorie_deficit_since: date | None = None
     # Körper-Messungen (Gewicht) nur aus dieser Health-Connect-App (Waage) übernehmen;
     # leer = alle Quellen. Andere Apps (Google Fit, Samsung Health) erzeugen Ausreißer.
     body_source_package: str = "com.qingniu.arboleaf"
