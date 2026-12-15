@@ -136,3 +136,12 @@ def test_hunger_check_suggests_measures():
     assert h["hunger_avg"] == 5.0 and h["extra_days"] == 4 and len(h["tips"]) == 2
     calm = [{"day": (TODAY - timedelta(days=i)).isoformat(), "hunger": 1, "extra_food": 0} for i in range(1, 4)]
     assert cut.hunger_check(calm, TODAY)["tips"] == ["Hunger gut im Griff — weiter so."]
+
+
+def test_kcal_chain_with_deficit_goal_counts_500_plus_minus_100(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "calorie_deficit_kcal", 500.0)
+    _patch(monkeypatch, rows=_rows(intake=2150))   # Verbrauch 2700 → Defizit 550: getroffen
+    assert cut.cockpit(TODAY)["chains"]["kcal"]["hits"] == 9
+    _patch(monkeypatch, rows=_rows(intake=2400))   # Defizit 300: daneben
+    assert cut.cockpit(TODAY)["chains"]["kcal"]["hits"] == 0

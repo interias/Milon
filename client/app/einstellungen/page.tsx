@@ -55,6 +55,7 @@ export default function Einstellungen() {
   const [height, setHeight] = useState("");
   const [protein, setProtein] = useState("");
   const [kcalGoal, setKcalGoal] = useState("");
+  const [kcalDeficit, setKcalDeficit] = useState("");
   const [birth, setBirth] = useState("");
   const [ftp, setFtp] = useState("");
   const [stride, setStride] = useState("");
@@ -81,7 +82,7 @@ export default function Einstellungen() {
 
   useEffect(() => {
     api.settingsGet()
-      .then((d) => { setS(d); applyLlm(d); setModel(d.openrouter_model); setScheduler(d.scheduler_enabled); setFood(d.nutrition_source); setHrMax(String(d.run_hr_max ?? "")); setHeight(String(d.body_height_cm ?? "")); setProtein(d.protein_target_g ? String(d.protein_target_g) : ""); setKcalGoal(d.calorie_target_kcal ? String(d.calorie_target_kcal) : ""); setBirth(d.birth_date ?? ""); setFtp(String(d.bike_ftp ?? "")); setPad(d); setPlaces(d.weather_places ?? []); })
+      .then((d) => { setS(d); applyLlm(d); setModel(d.openrouter_model); setScheduler(d.scheduler_enabled); setFood(d.nutrition_source); setHrMax(String(d.run_hr_max ?? "")); setHeight(String(d.body_height_cm ?? "")); setProtein(d.protein_target_g ? String(d.protein_target_g) : ""); setKcalGoal(d.calorie_target_kcal ? String(d.calorie_target_kcal) : ""); setKcalDeficit(d.calorie_deficit_kcal ? String(d.calorie_deficit_kcal) : ""); setBirth(d.birth_date ?? ""); setFtp(String(d.bike_ftp ?? "")); setPad(d); setPlaces(d.weather_places ?? []); })
       .catch((e) => setErr(String(e)));
   }, []);
 
@@ -106,6 +107,8 @@ export default function Einstellungen() {
       if (!Number.isNaN(prot) && prot >= 0 && prot !== s.protein_target_g) body.protein_target_g = prot;
       const kc = kcalGoal.trim() ? parseFloat(kcalGoal.replace(",", ".")) : 0;
       if (!Number.isNaN(kc) && kc >= 0 && kc !== s.calorie_target_kcal) body.calorie_target_kcal = kc;
+      const kd = kcalDeficit.trim() ? parseFloat(kcalDeficit.replace(",", ".")) : 0;
+      if (!Number.isNaN(kd) && kd >= 0 && kd !== s.calorie_deficit_kcal) body.calorie_deficit_kcal = kd;
       const watts = parseFloat(ftp);
       if (!Number.isNaN(watts) && watts >= 0 && watts !== s.bike_ftp) body.bike_ftp = watts;
       const strideM = parseFloat(stride.replace(",", "."));
@@ -134,6 +137,7 @@ export default function Einstellungen() {
       setHeight(String(updated.body_height_cm ?? ""));
       setProtein(updated.protein_target_g ? String(updated.protein_target_g) : "");
       setKcalGoal(updated.calorie_target_kcal ? String(updated.calorie_target_kcal) : "");
+      setKcalDeficit(updated.calorie_deficit_kcal ? String(updated.calorie_deficit_kcal) : "");
       setBirth(updated.birth_date ?? "");
       setFtp(String(updated.bike_ftp ?? ""));
       setPad(updated);
@@ -202,6 +206,11 @@ export default function Einstellungen() {
               <span className="mb-1 block text-[11px] text-muted">Kalorienziel in kcal/Tag</span>
               <input type="number" inputMode="decimal" min={0} max={6000} step={50}
                 value={kcalGoal} onChange={(e) => setKcalGoal(e.target.value)} placeholder="leer = automatisch" className={INPUT} />
+            </label>
+            <label className="block w-48">
+              <span className="mb-1 block text-[11px] text-muted">Kaloriendefizit in kcal/Tag (± 100, schlägt das Ziel)</span>
+              <input type="number" inputMode="decimal" min={0} max={1500} step={50}
+                value={kcalDeficit} onChange={(e) => setKcalDeficit(e.target.value)} placeholder="leer = aus" className={INPUT} />
             </label>
           </div>
         </Card>
