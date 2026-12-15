@@ -12,7 +12,7 @@ TODAY = date(2026, 11, 2)
 ROW = replace(next(ex for p in sp.PLANS for ex in p.exercises if ex.key == "row"), sets=3)
 SKULL = replace(next(ex for p in sp.PLANS for ex in p.exercises if ex.key == "skull"), sets=2, reps=(10, 15))
 RDL = next(ex for p in sp.PLANS for ex in p.exercises if ex.key == "rdl")
-LATERAL = next(ex for p in sp.PLANS for ex in p.exercises if ex.key == "lateral")
+LATERAL = next(ex for p in sp.PLANS for ex in p.exercises if ex.key == "cable_lateral")
 
 
 def _session(day, sets):
@@ -68,12 +68,12 @@ def test_rir_compounds_stop_at_one_isolation_goes_to_zero():
     assert compounds == {"row", "mts", "pulldown", "legpress", "rdl", "chinup", "dip"}
 
 
-def test_lateral_raise_targets_15_and_custom_rule_overrides():
-    sessions = [_session(TODAY - timedelta(days=3), [(27.5, 17, 7.5), (27.5, 15, 8.5), (27.5, 15, 9.5), (27.5, 15, 10)])]
+def test_lateral_raise_targets_20_and_custom_rule_overrides():
+    sessions = [_session(TODAY - timedelta(days=3), [(5, 22, 7.5), (5, 20, 8.5), (5, 20, 9.5), (5, 20, 10)])]
     assert sp.suggest(LATERAL, sessions, TODAY)["action"] == "increase"
-    custom = sp.suggest(LATERAL, sessions, TODAY, rule=(10, 17))
+    custom = sp.suggest(LATERAL, sessions, TODAY, rule=(10, 22))
     assert custom["action"] == "hold" and custom["rule"]["custom"] is True
-    assert [x["reps"] for x in custom["sets"]] == [17] * 4
+    assert [x["reps"] for x in custom["sets"]] == [22] * 4
 
 
 def test_decrease_when_a_set_falls_below_minimum():
@@ -147,7 +147,7 @@ def test_weekly_volume_counts_hard_sets_fractionally(plan_db):
             ("Rudern sitzend (Maschine)", "1DF4A847", "normal", 54, 12, None),  # ohne RPE zählt
         ])
         _workout(s, "b", datetime(2026, 10, 20, 16), [
-            ("Seitheben (Maschine)", "D5D0354D", "normal", 32, 12, 9),
+            ("Single Arm Lateral Raise (Cable)", "DE68C825", "normal", 5, 15, 9),
         ])
         s.commit()
     v = {m["muscle"]: m for m in sp.weekly_volume(date(2026, 11, 4))["muscles"]}
@@ -188,7 +188,8 @@ def test_plans_match_the_weekly_split():
     by_key = {p.key: p for p in sp.PLANS}
     assert set(by_key) == {"ok", "uk", "arme_a", "arme_b"}
     ok = {ex.key: ex.sets for ex in by_key["ok"].exercises}
-    assert ok == {"row": 4, "mts": 4, "pulldown": 4, "fly": 3, "lateral": 4, "face_pull": 4}
+    assert ok == {"row": 4, "mts": 4, "pulldown": 4, "fly": 3, "face_pull": 4, "cable_oh_ext": 3, "cable_lateral": 4}
+    assert [ex.superset for ex in by_key["ok"].exercises][-3:] == [0, 0, 0]
     assert by_key["ok"].per_week == 2
     assert [ex.key for ex in by_key["arme_a"].exercises] == ["chinup", "incline_curl", "oh_ext", "db_lateral"]
     assert [ex.key for ex in by_key["arme_b"].exercises] == ["skull", "dip", "ez_curl", "db_lateral"]
@@ -225,25 +226,25 @@ def test_bodyweight_sets_without_weight_are_read(plan_db):
 def test_rules_are_stored_used_and_reset(plan_db):
     with Session(plan_db) as s:
         _workout(s, "a", datetime(2026, 11, 2, 16), [
-            ("Seitheben (Maschine)", "D5D0354D", "normal", 27.5, 15, 9),
-            ("Seitheben (Maschine)", "D5D0354D", "normal", 27.5, 15, 9),
-            ("Seitheben (Maschine)", "D5D0354D", "normal", 27.5, 15, 9),
-            ("Seitheben (Maschine)", "D5D0354D", "normal", 27.5, 15, 10),
+            ("Single Arm Lateral Raise (Cable)", "DE68C825", "normal", 5, 20, 9),
+            ("Single Arm Lateral Raise (Cable)", "DE68C825", "normal", 5, 20, 9),
+            ("Single Arm Lateral Raise (Cable)", "DE68C825", "normal", 5, 20, 9),
+            ("Single Arm Lateral Raise (Cable)", "DE68C825", "normal", 5, 20, 10),
             ("Rudern sitzend (Maschine)", "1DF4A847", "normal", 54, 12, 8),
         ])
         s.commit()
-    lateral = lambda: next(e for e in sp.next_training(date(2026, 11, 4))["plans"][0]["exercises"] if e["key"] == "lateral")
+    lateral = lambda: next(e for e in sp.next_training(date(2026, 11, 4))["plans"][0]["exercises"] if e["key"] == "cable_lateral")
     assert lateral()["action"] == "increase"
-    rule = sp.set_rule("lateral", 12, 18)
-    assert rule["custom"] and rule["target_reps"] == 18
+    rule = sp.set_rule("cable_lateral", 12, 22)
+    assert rule["custom"] and rule["target_reps"] == 22
     assert lateral()["action"] == "hold"
-    assert sp.reset_rule("lateral")["target_reps"] == 15
+    assert sp.reset_rule("cable_lateral")["target_reps"] == 20
     assert lateral()["action"] == "increase"
     with pytest.raises(ValueError):
-        sp.set_rule("lateral", 16, 15)
+        sp.set_rule("cable_lateral", 16, 15)
     with pytest.raises(KeyError):
         sp.set_rule("nope", 8, 12)
-    assert {r["key"] for r in sp.rule_list()} >= {"row", "mts", "lateral", "face_pull", "legcurl"}
+    assert {r["key"] for r in sp.rule_list()} >= {"row", "mts", "cable_lateral", "face_pull", "legcurl"}
 
 
 def test_rule_api(plan_db):
@@ -255,3 +256,9 @@ def test_rule_api(plan_db):
     assert c.put("/metrics/strength/rules/nope", json={"min_reps": 6, "target_reps": 10}).status_code == 404
     assert next(r for r in c.get("/metrics/strength/rules").json() if r["key"] == "row")["custom"] is True
     assert c.delete("/metrics/strength/rules/row").json()["custom"] is False
+
+
+def test_rest_is_150_except_90_in_supersets():
+    for p in sp.PLANS:
+        for ex in p.exercises:
+            assert ex.rest == (90 if ex.superset is not None else 150), (p.key, ex.key)

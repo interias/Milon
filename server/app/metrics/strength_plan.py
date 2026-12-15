@@ -67,7 +67,7 @@ class Ladder:
 # Beinpresse 45°: 53-kg-Schlitten + Plattenpaare (2 × 2,5 kg). RDL: 20-kg-Stange + Plattenpaare (5 kg).
 # Kurzhanteln: Gesamtgewicht beider Hanteln, Hanteln in 2,5-kg-Stufen → 5 kg. Stirndrücken: 2,5 kg.
 # MTS: zwei getrennte Stacks in 2,5-kg-Stufen, geloggt wird die Summe → 5 kg.
-# Face Pull (Seilzug): Stack-Stufen unbekannt → 2,5 kg angenommen.
+# Seilzug (Face Pull, Überkopf-Trizeps, Seitheben einarmig): Stack-Stufen unbekannt → 2,5 kg angenommen.
 def _select(anchor: float) -> Ladder:
     return Ladder(7.0, anchor, (0.0, 2.5, 5.0))
 
@@ -80,7 +80,7 @@ class PlanExercise:
     names: tuple[str, ...]              # DE/EN-Namen für Sätze ohne Template-ID (Altbestand)
     sets: int
     reps: tuple[int, int]
-    rest: int                           # Sekunden; im Supersatz nach dem Paar
+    rest: int                           # Sekunden: 150 (2:30), im Supersatz 90 nach der Runde (User-Entscheid 2026-12-15)
     ladder: Ladder
     warmup: bool = False
     superset: int | None = None
@@ -94,7 +94,7 @@ def _db_lateral() -> PlanExercise:
     # Seitheben zu Hause an beiden Arme-Tagen (2026-12-15, User-Entscheid): seitliche Schulter 8 → 16 Sätze/Woche
     # auf 4 Tage verteilt. Gewicht wie bisher in Hevy geloggt (7,5/10 kg) → 2,5-kg-Stufen.
     return PlanExercise("db_lateral", "Seitheben (Kurzhantel)", ("422B08F1",),
-                        ("Seitheben (Kurzhantel)", "Lateral Raise (Dumbbell)"), 4, (12, 20), 60, Ladder(2.5),
+                        ("Seitheben (Kurzhantel)", "Lateral Raise (Dumbbell)"), 4, (12, 20), 150, Ladder(2.5),
                         muscles=(("Seitliche Schulter", 1),))
 
 
@@ -118,7 +118,7 @@ class Plan:
 
 PLANS: tuple[Plan, ...] = (
     # Gym Oberkörper Mo + Fr (User-Entscheid 2026-11-26): Rudern + Pulldown je 4, Schrägbank 4,
-    # Butterfly 3, Seitheben + Face Pull je 4. Arme trainiert er zu Hause (Arme A/B).
+    # Butterfly 3, Kabel-Supersatz Face Pull 4 / Überkopf-Trizeps 3 / Seitheben einarmig 4 (seit 2026-12-15).
     Plan("ok", "Milon OK", "Oberkörper", 2, (
         PlanExercise("row", "Rudern sitzend (Maschine)", ("1DF4A847",),
                      ("Rudern sitzend (Maschine)", "Seated Row (Machine)"), 4, (8, 12), 150, _select(40), warmup=True,
@@ -130,13 +130,18 @@ PLANS: tuple[Plan, ...] = (
                      ("Iso-Lateral Front Lat Pulldown",), 4, (8, 12), 150, Ladder(5.0), **_COMPOUND,
                      muscles=(("Rücken", 1), ("Bizeps", .5))),
         PlanExercise("fly", "Butterfly (Maschine)", ("78683336", "9DCE2D64"),
-                     ("Fliegende (Maschine)", "Butterfly (Pec Deck)"), 3, (10, 15), 90, _select(82),
+                     ("Fliegende (Maschine)", "Butterfly (Pec Deck)"), 3, (10, 15), 150, _select(82),
                      muscles=(("Brust", 1),)),
-        PlanExercise("lateral", "Seitheben (Maschine)", ("D5D0354D",),
-                     ("Seitheben (Maschine)", "Lateral Raise (Machine)"), 4, (12, 15), 90, _select(25),
-                     muscles=(("Seitliche Schulter", 1),)),
+        # Kabel-Supersatz am selben Turm (2026-12-15, User-Entscheid): Face Pull → Überkopf-Trizeps (Seil)
+        # → Seitheben einarmig (ersetzt Seitheben an der Maschine). Einarmig: ein Satz = beide Arme.
         PlanExercise("face_pull", "Face Pull (Seilzug)", ("BE640BA0",), ("Face Pull",), 4, (12, 20), 90,
-                     Ladder(2.5), muscles=(("Hintere Schulter", 1),)),
+                     Ladder(2.5), superset=0, muscles=(("Hintere Schulter", 1),)),
+        PlanExercise("cable_oh_ext", "Überkopf-Trizepsstrecken (Seilzug)", ("B5EFBF9C",),
+                     ("Overhead Triceps Extension (Cable)", "Überkopf-Trizepsstrecken (Kabelzug)"), 3, (10, 15), 90,
+                     Ladder(2.5), superset=0, muscles=(("Trizeps", 1),)),
+        PlanExercise("cable_lateral", "Seitheben einarmig (Seilzug)", ("DE68C825",),
+                     ("Single Arm Lateral Raise (Cable)", "Seitheben einarmig (Kabelzug)"), 4, (12, 20), 90,
+                     Ladder(2.5), superset=0, muscles=(("Seitliche Schulter", 1),)),
     )),
     Plan("uk", "Milon UK", "Unterkörper", 1, (
         PlanExercise("legpress", "Beinpresse (Maschine)", ("C7973E0E",),
@@ -156,23 +161,23 @@ PLANS: tuple[Plan, ...] = (
     # SZ-Stange wie Kurzhanteln: Gesamtgewicht, 2,5-kg-Stufen; Kurzhanteln Gesamtgewicht beider Hanteln.
     Plan("arme_a", "Milon Arme A", "Arme A · Bizeps", 1, (
         PlanExercise("chinup", "Klimmzug Untergriff", ("29083183",), ("Chin Up", "Klimmzug Untergriff"), 3, (5, 10),
-                     120, Ladder(2.5), bodyweight=True, **_COMPOUND, muscles=(("Rücken", 1), ("Bizeps", .5))),
+                     150, Ladder(2.5), bodyweight=True, **_COMPOUND, muscles=(("Rücken", 1), ("Bizeps", .5))),
         PlanExercise("incline_curl", "Schrägbank-Curl (Kurzhantel)", ("8BAB2735",),
-                     ("Incline Curl sitzend (Kurzhantel)", "Seated Incline Curl (Dumbbell)"), 3, (10, 15), 90,
+                     ("Incline Curl sitzend (Kurzhantel)", "Seated Incline Curl (Dumbbell)"), 3, (10, 15), 150,
                      Ladder(5.0), muscles=(("Bizeps", 1),)),
         PlanExercise("oh_ext", "Überkopf-Trizepsstrecken (SZ)", ("2F8D3067",),
-                     ("Triceps Extension (Barbell)", "Trizepsstrecken (Langhantel)"), 3, (10, 15), 90, Ladder(2.5),
+                     ("Triceps Extension (Barbell)", "Trizepsstrecken (Langhantel)"), 3, (10, 15), 150, Ladder(2.5),
                      muscles=(("Trizeps", 1),)),
         _db_lateral(),
     ), family="arme"),
     Plan("arme_b", "Milon Arme B", "Arme B · Trizeps", 1, (
         PlanExercise("skull", "Skull Crusher (SZ)", ("875F585F",),
-                     ("Stirndrücken (Langhantel)", "Skullcrusher (Barbell)"), 3, (8, 12), 90, Ladder(2.5),
+                     ("Stirndrücken (Langhantel)", "Skullcrusher (Barbell)"), 3, (8, 12), 150, Ladder(2.5),
                      muscles=(("Trizeps", 1),)),
-        PlanExercise("dip", "Dips", ("28BB4A95",), ("Triceps Dip", "Trizeps Dip"), 3, (8, 12), 120, Ladder(2.5),
+        PlanExercise("dip", "Dips", ("28BB4A95",), ("Triceps Dip", "Trizeps Dip"), 3, (8, 12), 150, Ladder(2.5),
                      bodyweight=True, **_COMPOUND, muscles=(("Trizeps", 1), ("Brust", .5))),
         PlanExercise("ez_curl", "SZ-Curl stehend", ("01A35BF9",), ("Bizepscurl (EZ-Hantel)", "EZ Bar Biceps Curl"), 3,
-                     (8, 12), 90, Ladder(2.5), muscles=(("Bizeps", 1),)),
+                     (8, 12), 150, Ladder(2.5), muscles=(("Bizeps", 1),)),
         _db_lateral(),
     ), family="arme"),
 )
