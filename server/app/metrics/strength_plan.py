@@ -91,11 +91,11 @@ class PlanExercise:
 
 
 def _db_lateral() -> PlanExercise:
-    # Seitheben zu Hause an beiden Arme-Tagen (2026-12-15, User-Entscheid): seitliche Schulter 8 → 16 Sätze/Woche
-    # auf 4 Tage verteilt. Gewicht wie bisher in Hevy geloggt (7,5/10 kg) → 2,5-kg-Stufen.
+    # Seitheben zu Hause an beiden Arme-Tagen (2026-12-15, User-Entscheid). Gewicht wie bisher in Hevy
+    # geloggt (7,5/10 kg) → 2,5-kg-Stufen. Seit dem Kurzformat im Supersatz mit der Grundübung, 3 Sätze.
     return PlanExercise("db_lateral", "Seitheben (Kurzhantel)", ("422B08F1",),
-                        ("Seitheben (Kurzhantel)", "Lateral Raise (Dumbbell)"), 4, (12, 20), 150, Ladder(2.5),
-                        muscles=(("Seitliche Schulter", 1),))
+                        ("Seitheben (Kurzhantel)", "Lateral Raise (Dumbbell)"), 3, (12, 20), 90, Ladder(2.5),
+                        superset=1, muscles=(("Seitliche Schulter", 1),))
 
 
 # Schwere Grundübungen: nie bis zum Versagen (RIR 2 → 2 → 1).
@@ -158,26 +158,28 @@ PLANS: tuple[Plan, ...] = (
                      superset=0, muscles=(("Quadrizeps", 1),)),
     )),
     # Home-Gym Di + Do: Arme A = Bizeps-Fokus + Rücken (Klimmzug), Arme B = Trizeps-Fokus + Brust (Dips).
+    # Kurzformat (2026-12-15, User-Entscheid): je zwei Supersätze à 3 Runden, ~22 statt ~50 min.
     # SZ-Stange wie Kurzhanteln: Gesamtgewicht, 2,5-kg-Stufen; Kurzhanteln Gesamtgewicht beider Hanteln.
     Plan("arme_a", "Milon Arme A", "Arme A · Bizeps", 1, (
-        PlanExercise("chinup", "Klimmzug Untergriff", ("29083183",), ("Chin Up", "Klimmzug Untergriff"), 3, (5, 10),
-                     150, Ladder(2.5), bodyweight=True, **_COMPOUND, muscles=(("Rücken", 1), ("Bizeps", .5))),
         PlanExercise("incline_curl", "Schrägbank-Curl (Kurzhantel)", ("8BAB2735",),
-                     ("Incline Curl sitzend (Kurzhantel)", "Seated Incline Curl (Dumbbell)"), 3, (10, 15), 150,
-                     Ladder(5.0), muscles=(("Bizeps", 1),)),
+                     ("Incline Curl sitzend (Kurzhantel)", "Seated Incline Curl (Dumbbell)"), 3, (10, 15), 90,
+                     Ladder(5.0), superset=0, muscles=(("Bizeps", 1),)),
         PlanExercise("oh_ext", "Überkopf-Trizepsstrecken (SZ)", ("2F8D3067",),
-                     ("Triceps Extension (Barbell)", "Trizepsstrecken (Langhantel)"), 3, (10, 15), 150, Ladder(2.5),
-                     muscles=(("Trizeps", 1),)),
+                     ("Triceps Extension (Barbell)", "Trizepsstrecken (Langhantel)"), 3, (10, 15), 90, Ladder(2.5),
+                     superset=0, muscles=(("Trizeps", 1),)),
+        PlanExercise("chinup", "Klimmzug Untergriff", ("29083183",), ("Chin Up", "Klimmzug Untergriff"), 3, (5, 10),
+                     90, Ladder(2.5), bodyweight=True, superset=1, **_COMPOUND,
+                     muscles=(("Rücken", 1), ("Bizeps", .5))),
         _db_lateral(),
     ), family="arme"),
     Plan("arme_b", "Milon Arme B", "Arme B · Trizeps", 1, (
         PlanExercise("skull", "Skull Crusher (SZ)", ("875F585F",),
-                     ("Stirndrücken (Langhantel)", "Skullcrusher (Barbell)"), 3, (8, 12), 150, Ladder(2.5),
-                     muscles=(("Trizeps", 1),)),
-        PlanExercise("dip", "Dips", ("28BB4A95",), ("Triceps Dip", "Trizeps Dip"), 3, (8, 12), 150, Ladder(2.5),
-                     bodyweight=True, **_COMPOUND, muscles=(("Trizeps", 1), ("Brust", .5))),
+                     ("Stirndrücken (Langhantel)", "Skullcrusher (Barbell)"), 3, (8, 12), 90, Ladder(2.5),
+                     superset=0, muscles=(("Trizeps", 1),)),
         PlanExercise("ez_curl", "SZ-Curl stehend", ("01A35BF9",), ("Bizepscurl (EZ-Hantel)", "EZ Bar Biceps Curl"), 3,
-                     (8, 12), 150, Ladder(2.5), muscles=(("Bizeps", 1),)),
+                     (8, 12), 90, Ladder(2.5), superset=0, muscles=(("Bizeps", 1),)),
+        PlanExercise("dip", "Dips", ("28BB4A95",), ("Triceps Dip", "Trizeps Dip"), 3, (8, 12), 90, Ladder(2.5),
+                     bodyweight=True, superset=1, **_COMPOUND, muscles=(("Trizeps", 1), ("Brust", .5))),
         _db_lateral(),
     ), family="arme"),
 )
