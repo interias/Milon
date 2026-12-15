@@ -90,6 +90,14 @@ class PlanExercise:
     bodyweight: bool = False            # ohne Gewicht geloggt (Hevy „reps_only“): Progression nur über Wdh.
 
 
+def _db_lateral() -> PlanExercise:
+    # Seitheben zu Hause an beiden Arme-Tagen (2026-12-15, User-Entscheid): seitliche Schulter 8 → 16 Sätze/Woche
+    # auf 4 Tage verteilt. Gewicht wie bisher in Hevy geloggt (7,5/10 kg) → 2,5-kg-Stufen.
+    return PlanExercise("db_lateral", "Seitheben (Kurzhantel)", ("422B08F1",),
+                        ("Seitheben (Kurzhantel)", "Lateral Raise (Dumbbell)"), 4, (12, 20), 60, Ladder(2.5),
+                        muscles=(("Seitliche Schulter", 1),))
+
+
 # Schwere Grundübungen: nie bis zum Versagen (RIR 2 → 2 → 1).
 _COMPOUND = {"mid_rpe": 8.0, "last_rpe": 9.0}
 
@@ -155,6 +163,7 @@ PLANS: tuple[Plan, ...] = (
         PlanExercise("oh_ext", "Überkopf-Trizepsstrecken (SZ)", ("2F8D3067",),
                      ("Triceps Extension (Barbell)", "Trizepsstrecken (Langhantel)"), 3, (10, 15), 90, Ladder(2.5),
                      muscles=(("Trizeps", 1),)),
+        _db_lateral(),
     ), family="arme"),
     Plan("arme_b", "Milon Arme B", "Arme B · Trizeps", 1, (
         PlanExercise("skull", "Skull Crusher (SZ)", ("875F585F",),
@@ -164,6 +173,7 @@ PLANS: tuple[Plan, ...] = (
                      bodyweight=True, **_COMPOUND, muscles=(("Trizeps", 1), ("Brust", .5))),
         PlanExercise("ez_curl", "SZ-Curl stehend", ("01A35BF9",), ("Bizepscurl (EZ-Hantel)", "EZ Bar Biceps Curl"), 3,
                      (8, 12), 90, Ladder(2.5), muscles=(("Bizeps", 1),)),
+        _db_lateral(),
     ), family="arme"),
 )
 MUSCLES = ("Brust", "Rücken", "Seitliche Schulter", "Hintere Schulter", "Bizeps", "Trizeps",

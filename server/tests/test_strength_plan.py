@@ -153,7 +153,7 @@ def test_weekly_volume_counts_hard_sets_fractionally(plan_db):
     v = {m["muscle"]: m for m in sp.weekly_volume(date(2026, 11, 4))["muscles"]}
     assert v["Rücken"]["this_week"] == 2 and v["Bizeps"]["this_week"] == 1
     assert v["Seitliche Schulter"]["avg_4w"] == 0.2  # 1 Satz in den 4 Wochen davor
-    assert v["Seitliche Schulter"]["planned"] == 8 and v["Gesäß"]["planned"] == 5
+    assert v["Seitliche Schulter"]["planned"] == 16 and v["Gesäß"]["planned"] == 5
 
 
 def test_classify_tells_gym_and_home_apart(plan_db):
@@ -190,8 +190,8 @@ def test_plans_match_the_weekly_split():
     ok = {ex.key: ex.sets for ex in by_key["ok"].exercises}
     assert ok == {"row": 4, "mts": 4, "pulldown": 4, "fly": 3, "lateral": 4, "face_pull": 4}
     assert by_key["ok"].per_week == 2
-    assert [ex.key for ex in by_key["arme_a"].exercises] == ["chinup", "incline_curl", "oh_ext"]
-    assert [ex.key for ex in by_key["arme_b"].exercises] == ["skull", "dip", "ez_curl"]
+    assert [ex.key for ex in by_key["arme_a"].exercises] == ["chinup", "incline_curl", "oh_ext", "db_lateral"]
+    assert [ex.key for ex in by_key["arme_b"].exercises] == ["skull", "dip", "ez_curl", "db_lateral"]
     assert next(ex for ex in by_key["uk"].exercises if ex.key == "legcurl").templates == ("11A123F3",)
     v = {m["muscle"]: m["planned"] for m in sp.weekly_volume(date(2026, 11, 4))["muscles"]}
     assert 10 <= v["Bizeps"] <= 20 and 10 <= v["Trizeps"] <= 20
