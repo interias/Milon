@@ -55,7 +55,9 @@ export function TodayBalance({ weighRevision = 0 }: { weighRevision?: number }) 
     <Card className="mb-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <CardTitle title="Tagesbilanz" sub={<>
-          {d && (d.fixed
+          {d && (d.mode === "deficit"
+            ? <p>Kalorienziel = Verbrauch heute − {de0(d.deficit_goal ?? 0)} kcal Defizit (± {de0(d.deficit_band ?? 100)}). Mehr Bewegung hebt das Ziel; die Wochenkasse rechnet vergangene Tage mit ihrem echten Verbrauch. ≈ {Math.abs(d.goal_kg_per_week).toLocaleString("de-DE")} kg/Woche.</p>
+            : d.fixed
             ? <p>Kalorienziel fest aus den Einstellungen; das Tempo dazu rechnet das Verbrauchsmodell zurück: ≈ {Math.abs(d.goal_kg_per_week).toLocaleString("de-DE")} kg/Woche. Erhalt = Zufuhr ohne Abnahme.</p>
             : <p>Kalorienziel = Zufuhr, bei der dein Verbrauchsmodell das Ziel-Tempo der Phase erwartet (Mitte des Korridors).</p>)}
           {d && <p>Grundverbrauch aus dem Modell + Bewegung {de0(d.active)} kcal ({d.active_is_today ? "bisher heute" : `typisch; bisher ${de0(d.active_today)}`}) + Verdauung. Mehr Training heute hebt das Ziel.</p>}
@@ -71,7 +73,8 @@ export function TodayBalance({ weighRevision = 0 }: { weighRevision?: number }) 
 
       <div className="grid grid-cols-3 gap-3">
         {d ? <Column label={over ? "kcal über Ziel" : "kcal übrig"} value={de0(Math.abs(d.remaining))} of="" unit=""
-          share={d.eaten / (d.target || 1)} tone={overMaint ? "bg-bad" : over ? "bg-warn" : "bg-accent"} note={`${de0(d.eaten)} von ${de0(d.target)}`} />
+          share={d.eaten / (d.target || 1)} tone={overMaint ? "bg-bad" : over ? "bg-warn" : "bg-accent"}
+          note={d.mode === "deficit" && x ? `${de0(d.eaten)} von ${de0(d.target)} · Defizit bisher ${de0(-x.balance)}` : `${de0(d.eaten)} von ${de0(d.target)}`} />
           : <p className="text-xs text-muted">{data?.reason ?? "Kein Kalorienziel."}</p>}
         {p?.target != null ? <Column label="Protein" value={de0(p.eaten)} of="" unit="g" share={p.eaten / p.target}
           note={p.remaining > 0 ? `von ${de0(p.target)} · noch ${de0(p.remaining)}` : "✓ erreicht"} />
@@ -85,7 +88,7 @@ export function TodayBalance({ weighRevision = 0 }: { weighRevision?: number }) 
 
       {d?.suggestion && (
         <p className="mt-2 rounded-md bg-warn/15 px-2 py-1 text-xs">
-          Waage: {d.suggestion.label}. Vorschlag: festes Ziel auf <strong>{de0(d.suggestion.target)} kcal</strong> ({d.suggestion.kcal_per_day > 0 ? "+" : "−"}{de0(Math.abs(d.suggestion.kcal_per_day))}/Tag) — <Link href="/einstellungen" className="font-semibold text-accent">in den Einstellungen ändern</Link>.
+          Waage: {d.suggestion.label}. Vorschlag: {d.suggestion.deficit != null ? <>Defizit auf <strong>{de0(d.suggestion.deficit)} kcal</strong></> : <>festes Ziel auf <strong>{de0(d.suggestion.target ?? 0)} kcal</strong></>} ({d.suggestion.kcal_per_day > 0 ? "+" : "−"}{de0(Math.abs(d.suggestion.kcal_per_day))}/Tag) — <Link href="/einstellungen" className="font-semibold text-accent">in den Einstellungen ändern</Link>.
         </p>
       )}
 
@@ -93,7 +96,7 @@ export function TodayBalance({ weighRevision = 0 }: { weighRevision?: number }) 
         <div className="space-y-3 text-xs">
           {weigh && weigh.lines.length > 1 && <div className="text-muted">{weigh.lines.slice(1).map((line) => <p key={line}>{line}</p>)}</div>}
           {d && p && <>
-          <p className="text-muted">Ziel {de0(d.target)} ({de0(d.target_min)}–{de0(d.target_max)}) · Erhalt {de0(d.maintenance)} · Defizit {de0(d.deficit)} kcal{d.uncertainty ? ` · ± ${de0(d.uncertainty)}` : ""}
+          <p className="text-muted">Ziel {de0(d.target)} ({de0(d.target_min)}–{de0(d.target_max)}) · Erhalt {de0(d.maintenance)} · Defizit {de0(d.deficit)} kcal{d.mode === "deficit" ? ` (Ziel ${de0(d.deficit_goal ?? 0)} ± ${de0(d.deficit_band ?? 100)})` : ""}{d.uncertainty ? ` · ± ${de0(d.uncertainty)}` : ""}
             {phase && <> · Ziel {de(d.goal_rate_pct, 2)} %/Woche ≈ {de(d.goal_kg_per_week, 2)} kg</>}</p>
           {x && <p className="text-muted">Verbrauch heute ≈ {de0(x.expected)} kcal = Grund {de0(x.base)} + Bewegung {de0(x.active)}{d.active_is_today ? " bisher" : " typisch"} + Verdauung {de0(x.tef)}.
             Kommt nichts mehr dazu: {x.balance < 0 ? "−" : "+"}{de0(Math.abs(x.balance))} kcal ≈ {x.balance < 0 ? "−" : "+"}{de0(Math.abs(x.fat_g))} g Fett.</p>}

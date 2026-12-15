@@ -57,6 +57,7 @@ def _default_nutrition_source(monkeypatch):
     """server/.env selects the live food diary (biss); tests start from the code default and never call BISS."""
     monkeypatch.setattr(settings, "nutrition_source", "fddb")
     monkeypatch.setattr(settings, "calorie_target_kcal", 0.0)
+    monkeypatch.setattr(settings, "calorie_deficit_kcal", 0.0)
     monkeypatch.setattr(settings, "protein_target_g", 0.0)  # .env may fix 160 g; tests use 1.8 g/kg
 
 

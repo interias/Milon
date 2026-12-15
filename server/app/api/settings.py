@@ -67,6 +67,7 @@ def _current() -> dict:
         "birth_date": settings.birth_date.isoformat() if settings.birth_date else None,
         "protein_target_g": settings.protein_target_g,
         "calorie_target_kcal": settings.calorie_target_kcal,
+        "calorie_deficit_kcal": settings.calorie_deficit_kcal,
         "bike_ftp": settings.bike_ftp,
         "walkpad_stride_m": settings.walkpad_stride_m,
         "walkpad_incline_pct": settings.walkpad_incline_pct,
@@ -108,6 +109,7 @@ class SettingsIn(BaseModel):
     birth_date: date | None = None
     protein_target_g: float | None = None  # 0 = 1,8 g/kg
     calorie_target_kcal: float | None = None  # 0 = automatisch
+    calorie_deficit_kcal: float | None = None  # 0 = aus
     bike_ftp: float | None = None  # 0 = automatisch (eFTP)
     walkpad_stride_m: float | None = None
     walkpad_incline_pct: float | None = None
@@ -143,6 +145,8 @@ def _validate_llm(body: SettingsIn) -> None:
         raise HTTPException(status_code=422, detail="Protein-Ziel muss zwischen 0 und 400 g liegen (0 = 1,8 g/kg).")
     if body.calorie_target_kcal is not None and not (body.calorie_target_kcal == 0 or 1000 <= body.calorie_target_kcal <= 6000):
         raise HTTPException(status_code=422, detail="Kalorienziel muss zwischen 1.000 und 6.000 kcal liegen (0 = automatisch).")
+    if body.calorie_deficit_kcal is not None and not (body.calorie_deficit_kcal == 0 or 100 <= body.calorie_deficit_kcal <= 1500):
+        raise HTTPException(status_code=422, detail="Kaloriendefizit muss zwischen 100 und 1.500 kcal liegen (0 = aus).")
     if body.birth_date is not None and not date(1900, 1, 1) < body.birth_date < date.today():
         raise HTTPException(status_code=422, detail="Ungültiges Geburtsdatum.")
     if body.walkpad_stride_m is not None and not 0.2 < body.walkpad_stride_m <= 1.5:
@@ -207,6 +211,9 @@ def update_settings(body: SettingsIn) -> dict:
     if body.calorie_target_kcal is not None:
         settings.calorie_target_kcal = body.calorie_target_kcal
         env_updates["CALORIE_TARGET_KCAL"] = str(body.calorie_target_kcal)
+    if body.calorie_deficit_kcal is not None:
+        settings.calorie_deficit_kcal = body.calorie_deficit_kcal
+        env_updates["CALORIE_DEFICIT_KCAL"] = str(body.calorie_deficit_kcal)
     if body.birth_date is not None:
         settings.birth_date = body.birth_date
         env_updates["BIRTH_DATE"] = body.birth_date.isoformat()

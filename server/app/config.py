@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     protein_target_g: float = Field(default=0.0, ge=0, le=400, allow_inf_nan=False)
     # Festes Kalorien-Tagesziel in kcal; 0 = aus Verbrauchsmodell + Tempo der Gewichtsphase.
     calorie_target_kcal: float = Field(default=0.0, ge=0, le=6000, allow_inf_nan=False)
+    # Tages-Defizit in kcal (Verbrauch − Zufuhr); > 0 ersetzt das feste Ziel. 0 = aus.
+    calorie_deficit_kcal: float = Field(default=0.0, ge=0, le=1500, allow_inf_nan=False)
     # Körper-Messungen (Gewicht) nur aus dieser Health-Connect-App (Waage) übernehmen;
     # leer = alle Quellen. Andere Apps (Google Fit, Samsung Health) erzeugen Ausreißer.
     body_source_package: str = "com.qingniu.arboleaf"

@@ -9,7 +9,11 @@ langsamer ab als die Bilanz erwartet, senkt der Kalman-Filter den Grundverbrauch
 Ziel-Tempo = Mitte des Korridors der aktuellen Phase (Cut Standard: 0,75 %/Woche).
 Ein festes Ziel (`CALORIE_TARGET_KCAL` > 0) ersetzt die Rechnung; das Tempo wird dann daraus zurückgerechnet.
 Wochenkasse (User-Entscheid 2026-12-13): 7 × Tagesziel je Woche Mo–So; das Ziel von heute = Rest der Kasse ÷ offene
-Tage, höchstens ±`WEEK_FLEX` um das Tagesziel. Zählt ist der Wochenschnitt, ein einzelner Tag darüber ist kein Problem."""
+Tage, höchstens ±`WEEK_FLEX` um das Tagesziel. Zählt ist der Wochenschnitt, ein einzelner Tag darüber ist kein Problem.
+Defizit-Ziel (`CALORIE_DEFICIT_KCAL` > 0, User-Entscheid 2026-12-15): Zufuhr = Verbrauch − Defizit, also
+I = (Grundverbrauch + Bewegung − Defizit) / 0,9 (Verdauung von I zählt zum Verbrauch). Spielraum ±`DEFICIT_BAND`.
+Mehr Bewegung hebt das Ziel; die Wochenkasse rechnet vergangene Tage mit ihrem echten Verbrauch. Hat Vorrang vor
+dem festen Ziel; ein Erhaltungstag geht weiter vor."""
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
@@ -20,6 +24,7 @@ import pandas as pd
 from ..config import settings
 from . import body, composition, cut, expenditure, nutrition, weight_phase
 
+DEFICIT_BAND = 100  # kcal: Spielraum um das Defizit-Ziel
 WEEK_FLEX = 300   # kcal: so weit darf das Tagesziel wegen der Wochenkasse vom Grundziel abweichen
 MEALS = (("breakfast", "Frühstück"), ("lunch", "Mittag"), ("dinner", "Abend"), ("snack", "Snack"))
 
@@ -30,20 +35,28 @@ def intake_for(rate_pct: float, base: float, active: float, weight: float) -> fl
     return (base + active + change) / (1 - expenditure.TEF)
 
 
+def intake_for_deficit(deficit: float, base: float, active: float) -> float:
+    """Zufuhr (kcal), bei der Verbrauch (inkl. Verdauung dieser Zufuhr) − Zufuhr = `deficit`."""
+    return (base + active - deficit) / (1 - expenditure.TEF)
+
+
 def rate_for(intake: float, base: float, active: float, weight: float) -> float:
     """Umkehrung von `intake_for`: Tempo (%/Woche), das das Modell bei `intake` kcal erwartet."""
     return (intake * (1 - expenditure.TEF) - base - active) / (weight * expenditure.RHO / 7) * 100
 
 
 def week_budget(now: date, base: float, maintenance: float, maint_days: set[date],
-                intake: dict[date, float], since: date | None = None) -> dict:
+                intake: dict[date, float], since: date | None = None,
+                past_base: dict[date, float] | None = None) -> dict:
     """Wochenkasse Mo–So: Budget = Tagesziel je Tag (Erhaltungstag = Erhalt). Vergangene Tage ohne Einträge zählen
     neutral mit ihrem Budget. Ziel heute = Rest ÷ offene normale Tage (heute eingeschlossen), gekappt auf ±WEEK_FLEX.
-    `since` = Phasenstart: Tage davor gehören nicht zur Kasse (sonst rechnete der erste Cut-Tag die Woche davor mit)."""
+    `since` = Phasenstart: Tage davor gehören nicht zur Kasse (sonst rechnete der erste Cut-Tag die Woche davor mit).
+    `past_base` = Tagesziel vergangener Tage aus ihrem echten Verbrauch (Defizit-Ziel)."""
     monday = now - timedelta(days=now.weekday())
     start = max(monday, since) if since and since <= now else monday
     days = [start + timedelta(days=i) for i in range((monday + timedelta(days=6) - start).days + 1)]
-    per_day = {d: maintenance if d in maint_days else base for d in days}
+    per_day = {d: maintenance if d in maint_days else (past_base or {}).get(d, base) if d < now else base
+               for d in days}
     past = [d for d in days if d < now]
     logged = [d for d in past if d in intake]
     eaten_past = sum(intake.get(d, per_day[d]) for d in past)
@@ -57,6 +70,17 @@ def week_budget(now: date, base: float, maintenance: float, maint_days: set[date
             "avg_logged": _r10(sum(intake[d] for d in logged) / len(logged)) if logged else None,
             "over": _r10(eaten_past - sum(per_day[d] for d in past)), "rest": _r10(rest), "days_left": len(left),
             "raw_target": _r10(raw), "target": target, "clamped": abs(raw - target) >= 5, "flex": WEEK_FLEX}
+
+
+def _past_deficit_targets(now: date, deficit: float) -> dict[date, float]:
+    """Zufuhr, die an den vergangenen Tagen dieser Woche das Defizit-Ziel getroffen hätte (echter Verbrauch je Tag)."""
+    monday = now - timedelta(days=now.weekday())
+    out = {}
+    for row in expenditure.model():
+        d = date.fromisoformat(row["date"])
+        if monday <= d < now:
+            out[d] = intake_for_deficit(deficit, row["base"], row["active_day"])
+    return out
 
 
 def _intake_this_week(now: date) -> dict[date, float]:
@@ -111,10 +135,17 @@ def today(now: date | None = None) -> dict:
     active_now = t["active_kcal_today"] if is_today else 0
     active = max(active_now or 0, t["active_avg"])
     calc = lambda r: intake_for(r, parts["base"], active, weight)  # noqa: E731
-    fixed = settings.calorie_target_kcal > 0 and not maintenance_day
+    goal_deficit = settings.calorie_deficit_kcal
+    by_deficit = lambda d: intake_for_deficit(d, parts["base"], active)  # noqa: E731
+    mode = ("maintenance" if maintenance_day else "deficit" if goal_deficit > 0
+            else "fixed" if settings.calorie_target_kcal > 0 else "phase")
+    fixed = mode == "fixed"
     if fixed:
         goal_rate = rate_for(settings.calorie_target_kcal, parts["base"], active, weight)
-    target = settings.calorie_target_kcal if fixed else calc(0.0 if maintenance_day else goal_rate)
+    elif mode == "deficit":
+        goal_rate = rate_for(by_deficit(goal_deficit), parts["base"], active, weight)
+    target = (settings.calorie_target_kcal if fixed else by_deficit(goal_deficit) if mode == "deficit"
+              else calc(0.0 if maintenance_day else goal_rate))
     floor = parts.get("resting")
     floored = bool(floor and target < floor)
     if floored:
@@ -123,7 +154,8 @@ def today(now: date | None = None) -> dict:
     # Grundziel der Woche: festes Ziel bzw. Phasen-Mitte — auch an einem Erhaltungstag (dessen Budget = Erhalt).
     base_target = target
     if maintenance_day:
-        base_target = settings.calorie_target_kcal if settings.calorie_target_kcal > 0 else calc((lo + hi) / 2)
+        base_target = (by_deficit(goal_deficit) if goal_deficit > 0 else settings.calorie_target_kcal
+                       if settings.calorie_target_kcal > 0 else calc((lo + hi) / 2))
         base_target = max(base_target, floor or 0)
     week = None
     try:
@@ -132,7 +164,8 @@ def today(now: date | None = None) -> dict:
         maint_days = set()
     try:
         week = week_budget(now, base_target, maintenance, maint_days, _intake_this_week(now),
-                           since=date.fromisoformat(phase["start"]) if phase else None)
+                           since=date.fromisoformat(phase["start"]) if phase else None,
+                           past_base=_past_deficit_targets(now, goal_deficit) if goal_deficit > 0 else None)
     except Exception:  # noqa: BLE001 -- ohne Tagebuch bleibt es beim Tagesziel
         week = None
     if week and not maintenance_day:
@@ -144,12 +177,16 @@ def today(now: date | None = None) -> dict:
     if fixed and st.get("certain") and st.get("kcal_per_day"):
         suggestion = {"kcal_per_day": st["kcal_per_day"], "target": _r10(settings.calorie_target_kcal + st["kcal_per_day"]),
                       "label": st.get("label")}
+    elif goal_deficit > 0 and st.get("certain") and st.get("kcal_per_day"):
+        suggestion = {"kcal_per_day": st["kcal_per_day"], "deficit": _r10(max(0, goal_deficit - st["kcal_per_day"])),
+                      "label": st.get("label")}
     food = nutrition.today()
     eaten = food.get("kcal") or 0
     protein_goal = nutrition.protein_target()
     protein = food.get("protein") or 0
     band = (sorted((calc(hi), maintenance + cut.MAINTENANCE_SLACK)) if maintenance_day
-            else sorted((calc(lo), calc(hi))))
+            else sorted((by_deficit(goal_deficit + DEFICIT_BAND), by_deficit(goal_deficit - DEFICIT_BAND)))
+            if mode == "deficit" else sorted((calc(lo), calc(hi))))
     band = [min(band[0], target), max(band[1], target)]
     # Voraussichtlicher Verbrauch heute: Grundverbrauch + Bewegung (wie oben) + Verdauung des Gegessenen,
     # mindestens des Ziels (es wird ja meist noch gegessen). Bilanz = gegessen − Verbrauch, also „wenn nichts mehr dazukommt“.
@@ -167,7 +204,11 @@ def today(now: date | None = None) -> dict:
         "target": _r10(target),
         "target_min": _r10(band[0]),
         "target_max": _r10(band[1]),
-        "deficit": _r10(maintenance - target),
+        # Defizit am Ziel wie im Modell: Verbrauch (inkl. Verdauung der Zufuhr) − Zufuhr.
+        "deficit": _r10(parts["base"] + active - (1 - expenditure.TEF) * target),
+        "mode": mode,
+        "deficit_goal": goal_deficit or None,
+        "deficit_band": DEFICIT_BAND,
         "floored": floored,
         "fixed": fixed,
         "base_target": _r10(base_target),

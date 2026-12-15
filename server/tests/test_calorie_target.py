@@ -134,3 +134,36 @@ def test_week_budget_starts_at_the_phase_start():
     assert w["start"] == "2026-12-20" and w["budget"] == 2200 and w["over"] == 0 and w["target"] == 2200
     mid = ct.week_budget(date(2026, 12, 18), 2200, 2900, set(), {THU: 2500}, since=THU)
     assert mid["budget"] == 4 * 2200 and mid["over"] == 300 and mid["target"] == pytest.approx(2100)
+
+
+def test_intake_for_deficit_matches_model_balance():
+    i = ct.intake_for_deficit(500, 2000, 450)
+    assert 2000 + 450 + 0.1 * i - i == pytest.approx(500)
+
+
+def test_deficit_target_follows_movement_and_beats_fixed_target(fake, monkeypatch):
+    monkeypatch.setattr(settings, "calorie_target_kcal", 2200.0)
+    monkeypatch.setattr(settings, "calorie_deficit_kcal", 500.0)
+    monkeypatch.setattr(ct.expenditure, "model", lambda: [])
+    r = ct.today(date(2026, 12, 14))
+    assert r["mode"] == "deficit" and not r["fixed"]
+    assert r["target"] == round(ct.intake_for_deficit(500, 2000, 450) / 10) * 10
+    assert r["deficit"] == 500 and r["deficit_goal"] == 500
+    assert r["target_min"] == round(ct.intake_for_deficit(600, 2000, 450) / 10) * 10
+    assert r["target_max"] == round(ct.intake_for_deficit(400, 2000, 450) / 10) * 10
+    fake["active_today"] = 1000
+    more = ct.today(date(2026, 12, 14))
+    assert more["target"] - r["target"] == pytest.approx(550 / 0.9, abs=10) and more["deficit"] == 500
+
+
+def test_deficit_week_uses_real_expenditure_of_past_days(fake, monkeypatch):
+    monkeypatch.setattr(settings, "calorie_deficit_kcal", 500.0)
+    # Montag 14.12. ist heute → keine Vortage; am Mittwoch zählen Mo/Di mit ihrem echten Verbrauch.
+    rows = [{"date": "2026-12-14", "base": 2000, "active_day": 900}, {"date": "2026-12-15", "base": 2000, "active_day": 900}]
+    monkeypatch.setattr(ct.expenditure, "model", lambda: rows)
+    monkeypatch.setattr(ct, "_intake_this_week", lambda now: {date(2026, 12, 14): ct.intake_for_deficit(500, 2000, 900),
+                                                             date(2026, 12, 15): ct.intake_for_deficit(500, 2000, 900)})
+    monkeypatch.setattr(ct.weight_phase, "status", lambda now: {"phase": fake["phase"], "rate": None})
+    r = ct.today(date(2026, 12, 16))
+    assert r["week"]["over"] == 0  # Mo/Di genau am Defizit, obwohl mehr gegessen als an einem ruhigen Tag
+    assert r["target"] == round(ct.intake_for_deficit(500, 2000, 450) / 10) * 10

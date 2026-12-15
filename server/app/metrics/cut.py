@@ -286,8 +286,12 @@ def cockpit(today: date | None = None) -> dict:
         elif d in maint:
             kcal_state[d] = "pause"
         elif row and row.get("intake") is not None:
-            low, high, _ = _corridor(row, lo, hi, False)
-            ok = low * (1 - KCAL_TOLERANCE) <= row["intake"] <= high * (1 + KCAL_TOLERANCE)
+            if settings.calorie_deficit_kcal > 0:  # Defizit-Ziel: Verbrauch des Tages − Zufuhr im Spielraum
+                from .calorie_target import DEFICIT_BAND
+                ok = abs(row["expenditure_day"] - row["intake"] - settings.calorie_deficit_kcal) <= DEFICIT_BAND
+            else:
+                low, high, _ = _corridor(row, lo, hi, False)
+                ok = low * (1 - KCAL_TOLERANCE) <= row["intake"] <= high * (1 + KCAL_TOLERANCE)
             kcal_state[d] = "hit" if ok else "miss"
         if d < today and row and row.get("intake") is not None:
             deficit += row["expenditure_day"] - row["intake"]
