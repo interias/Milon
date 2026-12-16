@@ -70,7 +70,7 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
   useEffect(load, [load, revision]);
   if (!c || !c.active) return null;
   const share = Math.min(1, c.day / c.days_total);
-  return <Card className="mb-4 min-w-0">
+  return <Card className="min-w-0">
 
 
 

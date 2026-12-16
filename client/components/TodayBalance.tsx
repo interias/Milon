@@ -40,7 +40,7 @@ export function TodayBalance({ weighRevision = 0 }: { weighRevision?: number }) 
   }, []);
   useEffect(() => { api.weighComment().then(setWeigh).catch(() => setWeigh(null)); }, [weighRevision]);
   if (!data && !steps) {
-    return <Card className="mb-4"><CardTitle title="Tagesbilanz" />
+    return <Card><CardTitle title="Tagesbilanz" />
       {error ? <p className="text-xs text-muted" role="status">Konnte nicht geladen werden.</p> : <div className="h-16 animate-pulse rounded bg-line/40" aria-hidden />}</Card>;
   }
   const d = data?.available ? data : null;
@@ -52,7 +52,7 @@ export function TodayBalance({ weighRevision = 0 }: { weighRevision?: number }) 
   const over = d ? d.remaining < 0 : false;
   const overMaint = d ? d.remaining_maintenance < 0 : false;
   return (
-    <Card className="mb-4">
+    <Card>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <CardTitle title="Tagesbilanz" sub={<>
           {d && (d.mode === "deficit"

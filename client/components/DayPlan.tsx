@@ -194,7 +194,7 @@ export function TodayFocus() {
     const stop = pollVisible(load, 10 * 60_000);
     return () => { clearInterval(tick); stop(); };
   }, [load]);
-  if (!plan && !today) return <Card className="mb-4 min-w-0"><CardTitle title="Heute dran" /><div className="h-24 animate-pulse rounded bg-line/40" aria-hidden /></Card>;
+  if (!plan && !today) return <Card className="min-w-0"><CardTitle title="Heute dran" /><div className="h-24 animate-pulse rounded bg-line/40" aria-hidden /></Card>;
   const at = nowMinutes(clock);
   const next = plan ? locate(plan.blocks, at).next : null;
   const lights = plan?.blocks.find((b) => b.kind === "sleep");
@@ -206,7 +206,7 @@ export function TodayFocus() {
   }
   const open = today?.open ?? [];
   const done = today?.done ?? [];
-  return <Card className="mb-4 min-w-0">
+  return <Card className="min-w-0">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <CardTitle title={<>Heute dran{today && <span className="font-normal text-muted"> · {today.weekday} {dm(today.date)}</span>}</>} sub={<>
         <p>Training aus deinem Wochenplan. Die Tagesart ({plan?.kind_label ?? "–"}: {plan?.reason ?? "–"}) stellt nur die Uhrzeiten; wählst du sie, ändert sich der Kraft-Tag im Wochenplan mit.</p>
