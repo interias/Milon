@@ -248,8 +248,10 @@ export type CutCockpit = { active: false } | {
   maintenance_days: string[]; maintenance_today: boolean;
   strength: { available: boolean; reason?: string; delta_pct?: number; warn?: boolean; text?: string; weeks_since?: number };
   hunger: { hunger_avg: number | null; answered: number; extra_days: number; tips: string[] };
-  reminders: { key: string; title: string; href: string; text: string; overdue: boolean }[];
 };
+export type MorningTask = { key: "weigh" | "checkin" | "yesterday" | "measure" | "photo"; title: string; done: boolean;
+  value?: string | null; detail?: string; href?: string; overdue?: boolean };
+export type MorningTasks = { date: string; tasks: MorningTask[]; all_done: boolean };
 export type DayPlanKind = "gym" | "lauf" | "ruhe" | "wochenende";
 export type DayPlanBlock = { start: string; end: string | null; title: string; kind: string; note: string };
 export type DayPlanCheck = { key: string; label: string; state: "hit" | "miss" | "open" | "none"; detail: string };
@@ -935,6 +937,7 @@ export const api = {
   stepsToday: () => get<StepsToday>("/metrics/health/steps-today"),
   nutritionTarget: () => get<CalorieTarget>("/metrics/nutrition/target"),
   cut: () => get<CutCockpit>("/metrics/cut"),
+  morning: () => get<MorningTasks>("/metrics/morning"),
   cutMaintenance: (day: string, on: boolean) => put<{ days: string[] }>("/metrics/cut/maintenance", { day, on }),
   weighComment: () => get<WeighComment>("/metrics/body/weigh-comment"),
   dayPlan: (day?: string) => get<DayPlan>(`/metrics/day-plan${day ? `?day=${day}` : ""}`),

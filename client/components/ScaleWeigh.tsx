@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type ScaleMeasurement } from "@/lib/api";
 import { pickScale, rememberedScale, watchScale, type ScaleReading } from "@/lib/scale/qnScale";
-import { de, dm, isToday } from "@/lib/format";
+import { de, dm } from "@/lib/format";
 import { Info } from "@/components/Info";
 
 type Phase = "idle" | "measuring" | "saving" | "saved" | "error";
@@ -251,19 +251,5 @@ export function ScaleWeigh({ onSaved, compact = false }: { onSaved?: () => void;
         </li>)}
       </ul>
     </details>}
-  </div>;
-}
-
-// Übersicht: einmal am Tag wiegen reicht — nach der heutigen Wiegung nur eine Zeile, ausklappbar.
-// Tagesaufgabe auf der Übersicht: nach der heutigen Wiegung sofort weg (erneut wiegen auf der Körper-Seite).
-export function DailyWeighCard({ onSaved, className = "" }: { onSaved?: () => void; className?: string }) {
-  const [weighed, setWeighed] = useState<boolean | undefined>(undefined);
-  const check = useCallback(() => {
-    api.scaleList(2).then((r) => setWeighed(r.measurements.some((m) => isToday(m.measured_at)))).catch(() => setWeighed(false));
-  }, []);
-  useEffect(check, [check]);
-  if (weighed !== false) return null; // beim Laden nichts zeigen, sonst springt die Karte
-  return <div className={`rounded-card border border-line bg-surface p-4 shadow-[0_1px_2px_rgba(20,32,31,0.04)] sm:p-5 ${className}`}>
-    <ScaleWeigh onSaved={() => { onSaved?.(); check(); }} />
   </div>;
 }

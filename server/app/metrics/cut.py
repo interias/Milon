@@ -1,4 +1,4 @@
-"""Cut-Cockpit: Countdown, Prognose, Butter, Serien, Erhaltungstage, Kraftwächter, Messtag, Wiege-Kommentar.
+"""Cut-Cockpit: Countdown, Prognose, Butter, Serien, Erhaltungstage, Kraftwächter, Wiege-Kommentar.
 
 Grundlage ist die aktuelle Gewichtsphase (Art „cut“). Alles wird live aus vorhandenen Daten berechnet; gespeichert
 werden nur die geplanten Erhaltungstage (`cut_maintenance_days`).
@@ -97,18 +97,6 @@ def _sleep_states(days: list[date]) -> dict[date, str]:
 def _strength_series() -> list[dict]:
     from . import strength
     return strength.strength_index("6m").get("series") or []
-
-
-def _last_waist() -> date | None:
-    with engine.connect() as con:
-        row = con.exec_driver_sql("SELECT MAX(measured_on) FROM body_circumference_entries").fetchone()
-    return date.fromisoformat(str(row[0])[:10]) if row and row[0] else None
-
-
-def _last_photo() -> date | None:
-    with engine.connect() as con:
-        row = con.exec_driver_sql("SELECT MAX(taken_on) FROM progress_entries").fetchone()
-    return date.fromisoformat(str(row[0])[:10]) if row and row[0] else None
 
 
 # --- Erhaltungstage ------------------------------------------------------------------------------------------
@@ -241,21 +229,6 @@ def strength_guard(start: date, series: list[dict] | None = None) -> dict:
             "threshold_pct": STRENGTH_WARN_PCT, "text": text}
 
 
-def reminders(today: date, last_waist: date | None, last_photo: date | None) -> list[dict]:
-    """Messtag Montag: Taille, wenn diese Woche (ab Montag) noch nicht gemessen; Fotos alle 2 Wochen."""
-    monday = today - timedelta(days=today.weekday())
-    out = []
-    if last_waist is None or last_waist < monday:
-        out.append({"key": "waist", "title": "Taille messen", "href": "/koerper#umfaenge",
-                    "text": "Messtag: morgens nüchtern, schmalste Stelle, dreimal messen. Schiebt deine Körperfett-Spanne nach.",
-                    "overdue": today > monday})
-    if last_photo is None or (monday - last_photo).days >= 13:
-        out.append({"key": "photo", "title": "Fortschrittsfotos", "href": "/koerper/fotos",
-                    "text": "Alle 2 Wochen: gleiches Licht, gleiche Uhrzeit, gleiche Posen.",
-                    "overdue": today > monday})
-    return out
-
-
 def prognosis(weight_now: float, kg_per_day: float, milestones: list[dict], today: date) -> list[dict]:
     out = []
     if kg_per_day >= 0:
@@ -347,7 +320,6 @@ def cockpit(today: date | None = None) -> dict:
         "maintenance_days": upcoming, "maintenance_today": today in maint,
         "strength": strength_guard(start),
         "hunger": hunger_check(_checkins(), today),
-        "reminders": reminders(today, _last_waist(), _last_photo()),
     }
 
 

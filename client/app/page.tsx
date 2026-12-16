@@ -12,10 +12,9 @@ import { HeroWidget } from "@/components/HeroWidget";
 import { WeatherCard } from "@/components/WeatherCard";
 import { TodayBalance } from "@/components/TodayBalance";
 import { CutCockpit } from "@/components/CutCockpit";
-import { TodayTasks } from "@/components/TodayTasks";
+import { MorningTasks } from "@/components/MorningTasks";
 import { TodayFocus } from "@/components/DayPlan";
 import { DayBadgeCard } from "@/components/DayBadge";
-import { DailyWeighCard } from "@/components/ScaleWeigh";
 import { de, de0, dm } from "@/lib/format";
 
 type Resource<T> = { data: T | null; loading: boolean; error: boolean };
@@ -110,9 +109,8 @@ export default function Overview() {
   const [weightRevision, setWeightRevision] = useState(0);
   return <>
     <PageTitle title="Heute" sub="Was heute dran ist, deine Tagesbilanz und die Trends" />
-    {/* Tagesaufgaben: Wiegen als Karte (Waage geht dort in Bereitschaft), Check-in/Gestern als Chips; verschwinden, wenn erledigt. */}
-    <DailyWeighCard className="mb-4" onSaved={() => setWeightRevision((value) => value + 1)} />
-    <TodayTasks />
+    {/* Morgen-Aufgaben als Kachelreihe mit Haken; Waage bleibt darin bereit, bis gewogen ist. */}
+    <MorningTasks onWeighed={() => setWeightRevision((value) => value + 1)} />
     <div className="grid gap-4 xl:grid-cols-3">
       <div className="min-w-0 xl:col-span-2"><TodayFocus /><TodayBalance weighRevision={weightRevision} />
         <WeatherCard /><CutCockpit revision={weightRevision} /></div>
