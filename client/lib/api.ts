@@ -248,7 +248,12 @@ export type CutCockpit = { active: false } | {
   maintenance_days: string[]; maintenance_today: boolean;
   strength: { available: boolean; reason?: string; delta_pct?: number; warn?: boolean; text?: string; weeks_since?: number };
   hunger: { hunger_avg: number | null; answered: number; extra_days: number; tips: string[] };
+  weighed: CutWeighed;
 };
+export type CutWeighBlock = { week: number; from: string; to: string; n: number; mean: number | null; valid: boolean; running: boolean; delta: number | null };
+export type CutWeighed = { available: boolean; reason?: string; min_days: number; blocks: CutWeighBlock[];
+  kg?: number; butter?: number; week?: number; base_mean?: number; cur_mean?: number; cur_running?: boolean;
+  span_deficit_kcal?: number; span_days?: number; ratio?: number | null; water_phase?: boolean; note?: string };
 export type MorningTask = { key: "weigh" | "checkin" | "yesterday" | "measure" | "photo"; title: string; done: boolean;
   value?: string | null; detail?: string; href?: string; overdue?: boolean };
 export type MorningTasks = { date: string; tasks: MorningTask[]; all_done: boolean };
