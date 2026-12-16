@@ -29,7 +29,7 @@ BUNDLES: dict[str, list[str]] = {
     "today": [
         "/checkins?days=2", "/scale/measurements?days=2", "/weather?index=0&day=0",
         "/metrics/day-plan", "/metrics/week/today", "/metrics/nutrition/target", "/metrics/health/steps-today",
-        "/metrics/body/weigh-comment", "/metrics/cut",
+        "/metrics/body/weigh-comment", "/metrics/cut", "/metrics/morning",
         # unterhalb der ersten Ansicht (WhenVisible) — am Desktop sofort im Bild
         "/metrics/activity/active-kcal?days=14", "/metrics/body/summary", "/metrics/running/standardized-hr",
         "/metrics/running/fitness", "/metrics/strength/trend?period=3m", "/hero/summary",

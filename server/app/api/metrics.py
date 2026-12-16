@@ -616,6 +616,12 @@ def strength_energy() -> dict:
     return strength.strength_energy()
 
 
+@router.get("/morning")
+def morning_tasks() -> dict:
+    from ..metrics import morning
+    return morning.tasks()
+
+
 @router.get("/cut")
 def cut_cockpit() -> dict:
     from ..metrics import cut

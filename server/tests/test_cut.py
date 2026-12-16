@@ -21,8 +21,6 @@ def _patch(monkeypatch, *, rows=None, protein=None, steps=None, sick=(), strengt
     monkeypatch.setattr(cut, "_steps_by_day", lambda: steps or {})
     monkeypatch.setattr(cut, "_sick_days", lambda start: set(sick))
     monkeypatch.setattr(cut, "_strength_series", lambda: strength or [])
-    monkeypatch.setattr(cut, "_last_waist", lambda: None)
-    monkeypatch.setattr(cut, "_last_photo", lambda: None)
     monkeypatch.setattr(cut, "_checkins", lambda: [])
     monkeypatch.setattr(cut, "_sleep_states", lambda days: {})
     from app.metrics import composition, nutrition
@@ -85,13 +83,6 @@ def test_strength_guard_warns_from_minus_two_and_a_half_percent():
     series[-1]["smoothed"] = 118.0
     assert cut.strength_guard(START, series)["warn"] is False
     assert cut.strength_guard(START, [{"week": "2026-12-08", "smoothed": 118.0}])["available"] is False
-
-
-def test_monday_reminders():
-    monday = date(2026, 12, 14)
-    keys = {r["key"] for r in cut.reminders(monday, last_waist=date(2026, 12, 7), last_photo=date(2026, 11, 30))}
-    assert keys == {"waist", "photo"}
-    assert cut.reminders(monday + timedelta(days=2), last_waist=monday, last_photo=date(2026, 12, 7)) == []
 
 
 def test_maintenance_day_sets_target_to_maintenance(monkeypatch):

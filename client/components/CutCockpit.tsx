@@ -73,12 +73,6 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
   return <Card className="mb-4 min-w-0">
 
 
-    {c.reminders.length > 0 && <div className="mb-3 space-y-2">
-      {c.reminders.map((r) => <Link key={r.key} href={r.href} className="flex items-start justify-between gap-3 rounded-card border border-warn/40 bg-warn/10 px-3 py-2 text-sm hover:border-warn">
-        <span><span className="font-semibold">📏 {r.title}</span><span className="block text-xs text-muted">{r.text}</span></span>
-        <span className="text-accent">→</span>
-      </Link>)}
-    </div>}
 
     <p className="flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums">
       <span className="font-display font-semibold">Cut</span>
