@@ -23,6 +23,7 @@ def _patch(monkeypatch, *, rows=None, protein=None, steps=None, sick=(), strengt
     monkeypatch.setattr(cut, "_strength_series", lambda: strength or [])
     monkeypatch.setattr(cut, "_checkins", lambda: [])
     monkeypatch.setattr(cut, "_sleep_states", lambda days: {})
+    monkeypatch.setattr(cut, "_weights", lambda: pd.Series(dtype=float))
     from app.metrics import composition, nutrition
     monkeypatch.setattr(nutrition, "protein_target", lambda: 160)
     monkeypatch.setattr(composition, "estimate", lambda: {"available": True, "current": {"date": "2026-11-30", "bf_low": 15.0, "bf_high": 20.0},
@@ -148,3 +149,31 @@ def test_days_before_the_deficit_switch_use_the_old_corridor(monkeypatch):
     hist = {h["date"]: h["state"] for h in cut.cockpit(TODAY)["chains"]["kcal"]["history"]}
     assert hist[(TODAY - timedelta(days=3)).isoformat()] == "hit"
     assert hist[(TODAY - timedelta(days=1)).isoformat()] == "miss"
+
+
+def _scale(start_kg, per_day, days, skip=()):
+    idx = [pd.Timestamp(START + timedelta(days=i)) for i in range(-7, days) if i not in skip]
+    return pd.Series([start_kg + per_day * (pd.Timestamp(d) - pd.Timestamp(START)).days for d in idx], index=idx)
+
+
+def test_weighed_compares_week_means_with_deficit_of_the_same_span():
+    today = START + timedelta(days=20)                     # Cut-Woche 3 läuft (Tag 15–21)
+    rows = {START + timedelta(days=i): {"intake": 1900, "expenditure_day": 2670} for i in range(-7, 21)}
+    w = cut.weighed(START, today, rows, _scale(80.0, -0.1, 21))   # 100 g/Tag = 770 kcal/Tag
+    assert w["available"] and w["week"] == 3 and w["cur_running"]
+    assert [b["n"] for b in w["blocks"]] == [7, 7, 7, 7]
+    # Blockmitten Tag −4 und Tag 17 → Defizit der Tage −3…17 (21 × 770), Waage 80,4 → 78,3 = −2,1 kg
+    assert w["span_days"] == 21 and w["kg"] == 2.1
+    assert w["ratio"] == 1.0 and w["butter"] == round(2.1 * 7700 / 1850, 1)
+    assert w["note"] == "Rechnung und Waage passen zusammen."
+    assert w["blocks"][1]["delta"] == -0.7
+
+
+def test_weighed_needs_four_weigh_ins_and_flags_water_and_underreporting():
+    rows = {START + timedelta(days=i): {"intake": 1900, "expenditure_day": 2700} for i in range(-7, 28)}
+    few = cut.weighed(START, START + timedelta(days=2), rows, _scale(80.0, -0.1, 3))
+    assert not few["available"] and "3 von 4 Wiegungen" in few["reason"]
+    early = cut.weighed(START, START + timedelta(days=8), rows, _scale(80.0, -0.2, 9))
+    assert early["water_phase"] and "Speicher" in early["note"]
+    slow = cut.weighed(START, START + timedelta(days=27), rows, _scale(80.0, -0.04, 28))
+    assert slow["ratio"] < cut.LOW_RATIO and "mehr im Essen" in slow["note"]

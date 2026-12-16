@@ -8,6 +8,8 @@ werden nur die geplanten Erhaltungstage (`cut_maintenance_days`).
   gemessene der letzten 4 Wochen, solange es noch keins gibt das geplante (Mitte des Phasen-Korridors).
 - Serien: Protein ≥ Ziel, Schritte ≥ 10.000, Kalorien im Korridor des Tages. Krankheitstage pausieren alle drei,
   Erhaltungstage die Kalorien-Serie (geplante Pause, kein Bruch). Heute zählt erst, wenn erfüllt.
+- Gewogen: Mittel der Wiegungen je 7-Tage-Block ab Cut-Start (Block 0 = die 7 Tage davor, je Block ≥ 4 Wiegungen)
+  gegen das Defizit derselben Spanne (Blockmitte zu Blockmitte). Zeigt, ob Rechnung und Waage zusammenpassen.
 - Kraftwächter: Gesamtstärke (geglättete Wochenkurve) jetzt gegen die letzte Woche vor Cut-Beginn; ab −2,5 % Warnung.
 """
 from __future__ import annotations
@@ -29,6 +31,9 @@ STRENGTH_WARN_PCT = -2.5
 STEP_GOAL = 10_000
 MAINTENANCE_SLACK = 200   # kcal: Erhaltungstag darf bis Erhalt + 200 gehen
 KCAL_TOLERANCE = 0.05     # Kalorien-Serie: ±5 % um den Korridor zählen noch (User-Entscheid, Wochenschnitt zählt mehr)
+WEIGH_MIN_DAYS = 4        # Wiegungen je 7-Tage-Block, damit sein Mittel zählt
+WATER_WEEKS = 2           # Cut-Wochen, in denen Speicher-Wasser die Waage vorauslaufen lässt
+LOW_RATIO = 0.7           # ab Woche 3: Waage dauerhaft darunter → Essen vermutlich unterschätzt
 PROGNOSIS_MIN_PCT = 10    # Prognose nur bis 10 % (darunter sind Faustregeln + Forbes zu unsicher)
 
 
@@ -55,6 +60,11 @@ def _today() -> date:
 def _model_rows() -> list[dict]:
     from . import expenditure
     return expenditure.model()
+
+
+def _weights() -> pd.Series:
+    from . import body
+    return body._weight_daily().dropna()
 
 
 def _protein_by_day(start: date) -> dict[date, float]:
@@ -247,6 +257,53 @@ def prognosis(weight_now: float, kg_per_day: float, milestones: list[dict], toda
 
 # --- Cockpit -------------------------------------------------------------------------------------------------
 
+def weighed(start: date, today: date, rows: dict[date, dict], weights: pd.Series | None = None) -> dict:
+    """Gewogene Abnahme: Mittel je 7-Tage-Block (Block 0 = die Woche vor dem Cut) gegen das Defizit derselben Spanne."""
+    s = _weights() if weights is None else weights
+    s.index = pd.to_datetime(s.index)
+    blocks = []
+    for i in range((today - start).days // 7 + 2):
+        lo = start + timedelta(days=7 * (i - 1))
+        hi = lo + timedelta(days=6)
+        part = s[(s.index >= pd.Timestamp(lo)) & (s.index <= pd.Timestamp(min(hi, today)))]
+        blocks.append({"week": i, "from": lo.isoformat(), "to": hi.isoformat(), "n": int(len(part)),
+                       "mean": round(float(part.mean()), 2) if len(part) else None,
+                       "valid": len(part) >= WEIGH_MIN_DAYS, "running": hi >= today})
+    prev = None
+    for b in blocks:
+        b["delta"] = round(b["mean"] - prev, 2) if b["valid"] and prev is not None else None
+        if b["valid"]:
+            prev = b["mean"]
+    base, cur = blocks[0], next((b for b in reversed(blocks[1:]) if b["valid"]), None)
+    out = {"blocks": blocks, "available": bool(base["valid"] and cur), "min_days": WEIGH_MIN_DAYS}
+    if not out["available"]:
+        out["reason"] = ("Für die Woche vor dem Cut fehlen Wiegungen." if not base["valid"]
+                         else f"Cut-Woche 1: {blocks[1]['n']} von {WEIGH_MIN_DAYS} Wiegungen — danach zählt sie.")
+        return out
+    # Mittelpunkte der Blöcke; Defizit genau dazwischen (laufender Block: Mitte der bisherigen Tage)
+    mid_base = date.fromisoformat(base["from"]) + timedelta(days=3)
+    cur_end = min(date.fromisoformat(cur["to"]), today)
+    mid_cur = date.fromisoformat(cur["from"]) + timedelta(days=(cur_end - date.fromisoformat(cur["from"])).days // 2)
+    span = [d for d in rows if mid_base < d <= mid_cur and d < today and rows[d].get("intake") is not None]
+    deficit = sum(rows[d]["expenditure_day"] - rows[d]["intake"] for d in span)
+    kg = round(base["mean"] - cur["mean"], 2)
+    ratio = round(kg * FAT_KCAL / deficit, 2) if deficit > 300 else None
+    week = cur["week"]
+    if week <= WATER_WEEKS:
+        note = "In den ersten 2 Wochen leeren sich die Speicher: die Waage läuft der Rechnung meist voraus."
+    elif ratio is not None and ratio < LOW_RATIO:
+        note = "Die Waage bleibt hinter der Rechnung zurück — vermutlich steckt mehr im Essen als erfasst."
+    elif ratio is not None and ratio > 1 / LOW_RATIO:
+        note = "Die Waage ist schneller als die Rechnung — Wasser oder ein unterschätzter Verbrauch."
+    else:
+        note = "Rechnung und Waage passen zusammen."
+    out.update({"kg": kg, "butter": round(kg * FAT_KCAL / BUTTER_KCAL, 1), "week": week,
+                "base_mean": base["mean"], "cur_mean": cur["mean"], "cur_running": cur["running"],
+                "span_deficit_kcal": round(deficit), "span_days": len(span), "ratio": ratio,
+                "water_phase": week <= WATER_WEEKS, "note": note})
+    return out
+
+
 def cockpit(today: date | None = None) -> dict:
     from . import composition, nutrition
     today = today or _today()
@@ -310,6 +367,7 @@ def cockpit(today: date | None = None) -> dict:
         "weight_lost": round(weight_start - weight_now, 2) if weight_start and weight_now else None,
         "deficit_kcal": round(deficit), "deficit_days": deficit_days,
         "fat_kg": round(deficit / FAT_KCAL, 2), "butter": round(deficit / BUTTER_KCAL, 1),
+        "weighed": weighed(start, today, rows),
         "rate_kg_per_week": round(kg_day * 7, 2), "rate_source": rate_source,
         "prognosis": prognosis(weight_now, kg_day, comp.get("milestones") or [], today) if weight_now else [],
         "composition": comp.get("current") and {k: comp["current"].get(k) for k in ("date", "bf_low", "bf_high")},
