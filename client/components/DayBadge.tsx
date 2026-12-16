@@ -229,7 +229,7 @@ export function DayBadgeCard() {
 
   const summary = data && rowsAndTiles(data).rows;
   return (
-    <Card className="mt-4">
+    <Card>
       <div className="-mb-1 flex flex-wrap items-start justify-between gap-3">
         <CardTitle title="Heute geschafft" sub="Dein Tag als Story-Bild zum Teilen · Routen nur als Linienform" />
         <div className="flex rounded border border-line text-xs font-semibold" role="group" aria-label="Tag wählen">

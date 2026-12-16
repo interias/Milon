@@ -43,14 +43,14 @@ export function MorningTasks({ onWeighed }: { onWeighed?: () => void }) {
 
   if (data.all_done && !expanded) {
     return <button type="button" onClick={() => setExpanded(true)} aria-label="Morgen-Aufgaben anzeigen"
-      className="mb-4 flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-accent/30 bg-accent/5 px-3 py-2 text-left text-sm">
+      className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-card border border-accent/30 bg-accent/5 px-3 py-2 text-left text-sm">
       <span className="font-semibold text-accent">✓ Morgen erledigt</span>
       {data.tasks.map((t) => <span key={t.key} className="text-xs text-muted">{ICON[t.key]} {t.value ?? t.title}</span>)}
     </button>;
   }
 
   const current = data.tasks.find((t) => t.key === open);
-  return <section className="mb-4" aria-label="Morgen-Aufgaben">
+  return <section aria-label="Morgen-Aufgaben">
     <div className="mb-2 flex items-center justify-between text-xs text-muted">
       <span>Guten Morgen · {doneCount} von {data.tasks.length} erledigt</span>
       {data.all_done && <button type="button" className="underline" onClick={() => setExpanded(false)}>Einklappen</button>}

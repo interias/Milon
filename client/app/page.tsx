@@ -107,19 +107,22 @@ function ConsistencyHistory({ data, fit = false }: { data: Consistency; fit?: bo
 
 export default function Overview() {
   const [weightRevision, setWeightRevision] = useState(0);
+  // Die Seite setzt alle Abstände (gap-4); die Karten selbst bringen keinen Außenabstand mit.
   return <>
     <PageTitle title="Heute" sub="Was heute dran ist, deine Tagesbilanz und die Trends" />
-    {/* Morgen-Aufgaben als Kachelreihe mit Haken; Waage bleibt darin bereit, bis gewogen ist. */}
-    <MorningTasks onWeighed={() => setWeightRevision((value) => value + 1)} />
-    <div className="grid gap-4 xl:grid-cols-3">
-      <div className="min-w-0 xl:col-span-2"><TodayFocus /><TodayBalance weighRevision={weightRevision} />
-        <WeatherCard /><CutCockpit revision={weightRevision} /></div>
-      {/* Trends 2×2 (Desktop rechts gestapelt); laden erst, wenn sie in Sicht kommen. */}
-      <WhenVisible minHeight={200} className="min-w-0"><Trends weightRevision={weightRevision} /></WhenVisible>
+    <div className="flex flex-col gap-4">
+      {/* Morgen-Aufgaben als Kachelreihe mit Haken; Waage bleibt darin bereit, bis gewogen ist. */}
+      <MorningTasks onWeighed={() => setWeightRevision((value) => value + 1)} />
+      <div className="grid gap-4 xl:grid-cols-3">
+        <div className="flex min-w-0 flex-col gap-4 xl:col-span-2"><TodayFocus /><TodayBalance weighRevision={weightRevision} />
+          <WeatherCard /><CutCockpit revision={weightRevision} /></div>
+        {/* Trends 2×2 (Desktop rechts gestapelt); laden erst, wenn sie in Sicht kommen. */}
+        <WhenVisible minHeight={200} className="min-w-0"><Trends weightRevision={weightRevision} /></WhenVisible>
+      </div>
+      <WhenVisible minHeight={44}><HeroWidget /></WhenVisible>
+      <WhenVisible minHeight={280}><ConsistencyCard /></WhenVisible>
+      <WhenVisible minHeight={140}><DayBadgeCard /></WhenVisible>
     </div>
-    <WhenVisible minHeight={44} className="mt-4"><HeroWidget /></WhenVisible>
-    <WhenVisible minHeight={280} className="mt-4"><ConsistencyCard /></WhenVisible>
-    <WhenVisible minHeight={140}><DayBadgeCard /></WhenVisible>
   </>;
 }
 
