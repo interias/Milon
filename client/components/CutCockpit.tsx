@@ -32,31 +32,41 @@ function Butter({ count }: { count: number }) {
   </span>;
 }
 
-function ButterRow({ icon, label, count, kg, tip }: { icon: string; label: string; count: number | null; kg?: string; tip: string }) {
-  return <p className="flex flex-wrap items-baseline gap-x-2" title={tip}>
-    <span className="w-24 shrink-0 text-xs text-muted">{icon} {label}</span>
-    {count == null ? <span className="text-xs text-muted">{kg}</span> : <>
-      <strong className="tabular-nums">{de(count, 1)} Pakete</strong>
-      {count >= 1 && <Butter count={count} />}
-      {kg && <span className="text-xs text-muted">{kg}</span>}
-    </>}
-  </p>;
+const signed = (v: number, unit: string) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${de(Math.abs(v), 1)} ${unit}`;
+
+function Tile({ label, value, sub, tip, bad }: { label: string; value: string; sub: string; tip?: string; bad?: boolean }) {
+  return <div className={`min-w-0 rounded-card border px-3 py-2 ${bad ? "border-bad/40 bg-bad/10" : "border-line"}`} title={tip}>
+    <p className="text-xs text-muted">{label}</p>
+    <p className={`font-display text-xl font-extrabold leading-tight tabular-nums ${bad ? "text-bad" : ""}`}>{value}</p>
+    <p className="text-xs text-muted">{sub}</p>
+  </div>;
 }
 
-/** Rechnung (Defizit) und Waage (Wochenmittel) nebeneinander, als Butterpakete. */
-function Reckoning({ c }: { c: Extract<Cockpit, { active: true }> }) {
+/** Die vier Kernzahlen: Defizit, daraus gerechnetes Fett, Waage, Kraft. */
+function KeyFigures({ c }: { c: Extract<Cockpit, { active: true }> }) {
   const w = c.weighed;
-  const ratio = w.available && w.ratio != null ? Math.round(w.ratio * 100) : null;
-  return <div className="mt-3 space-y-1 text-sm">
-    <ButterRow icon="🧮" label="Gerechnet" count={c.butter} kg={`${de(c.fat_kg, 1)} kg Fett`}
-      tip={`Defizit seit ${dm(c.start)}: ${de0(c.deficit_kcal)} kcal in ${c.deficit_days} Tagen (Verbrauchsmodell − Gegessenes)`} />
-    <ButterRow icon="⚖️" label="Gewogen" count={w.available ? Math.max(0, w.butter ?? 0) : null}
-      kg={w.available ? `${(w.kg ?? 0) >= 0 ? "−" : "+"}${de(Math.abs(w.kg ?? 0), 1)} kg · wenn alles Fett wäre` : w.reason}
-      tip={w.available ? `Wochenmittel ${de(w.base_mean!, 2)} kg (Woche vor dem Cut) → ${de(w.cur_mean!, 2)} kg (Cut-Woche ${w.week}${w.cur_running ? ", läuft" : ""})` : "Mittel der Wiegungen je 7 Tage, ab 4 Wiegungen je Woche"} />
-    {w.available && <p className="text-xs text-muted">
-      {ratio != null && <><strong className="text-ink">Waage zeigt {ratio} % der Rechnung</strong> (gleiche Spanne: {de0(w.span_deficit_kcal ?? 0)} kcal in {w.span_days} T) · </>}{w.note}
-    </p>}
+  const g = c.strength;
+  return <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <Tile label="Defizit" value={`${de(c.deficit_kcal / 1000, 1)} kkcal`}
+      sub={c.deficit_days ? `Ø ${de0(c.deficit_kcal / c.deficit_days)} kcal am Tag` : "ab morgen"}
+      tip={`${de0(c.deficit_kcal)} kcal in ${c.deficit_days} abgeschlossenen Tagen seit ${dm(c.start)}`} />
+    <Tile label="Fett, gerechnet" value={signed(-c.fat_kg, "kg")} sub={`${de(c.butter, 1)} Pakete Butter`}
+      tip="Aus dem Defizit: 1 kg Fett ≈ 7.700 kcal, ein Paket Butter ≈ 1.850 kcal" />
+    {w.available
+      ? <Tile label="Waage" value={signed(-(w.kg ?? 0), "kg")} sub={w.water_phase ? "inkl. Wasser" : "Wochenmittel"}
+          tip={`${de(w.base_mean!, 2)} kg (Woche vor dem Cut) → ${de(w.cur_mean!, 2)} kg (Cut-Woche ${w.week}${w.cur_running ? ", läuft" : ""})`} />
+      : <Tile label="Waage" value={c.weight_lost != null ? signed(-c.weight_lost, "kg") : "–"} sub="Trend" tip={w.reason} />}
+    <Tile label="🛡️ Kraftwächter" value={g.available && g.weeks_since && g.delta_pct != null ? signed(g.delta_pct, "%") : "–"} bad={g.warn}
+      sub={!g.available || !g.weeks_since ? "noch kein Vergleich" : g.warn ? "Kraft sinkt" : (g.delta_pct ?? 0) < 0 ? "noch im Rahmen" : "Kraft gehalten"} tip={g.text ?? g.reason} />
   </div>;
+}
+
+/** Ein Satz: passen Rechnung und Waage zusammen? In der Wasserphase bewusst ohne Prozentzahl. */
+function ScaleCheck({ w }: { w: CutWeighed }) {
+  if (!w.available) return <p className="mt-2 text-xs text-muted">{w.reason}</p>;
+  if (w.water_phase) return <p className="mt-2 text-xs text-muted">{w.note} Ob Rechnung und Waage zusammenpassen, zeigt sich in der Woche ab {dm(w.compare_from!)}</p>;
+  return <p className="mt-2 text-xs text-muted">{w.ratio != null && <span title={`Gleiche Spanne: ${de0(w.span_deficit_kcal ?? 0)} kcal Defizit in ${w.span_days} Tagen`}>
+    <strong className="text-ink">Von 1 kg gerechnetem Fett zeigt die Waage {de(w.ratio, 1)} kg.</strong> </span>}{w.note}</p>;
 }
 
 function WeekTable({ w }: { w: CutWeighed }) {
@@ -114,26 +124,30 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
   useEffect(load, [load, revision]);
   if (!c || !c.active) return null;
   const share = Math.min(1, c.day / c.days_total);
+  const next = c.prognosis[0];
+  const chains = [c.chains.protein, c.chains.steps, c.chains.kcal, c.chains.sleep].filter(Boolean);
   return <Card className="min-w-0">
-
-
-
     <p className="flex flex-wrap items-baseline gap-x-2 text-sm tabular-nums">
       <span className="font-display font-semibold">Cut</span>
       <strong className="font-display text-lg">Tag {c.day}<span className="text-xs font-normal text-muted">/{c.days_total}</span></strong>
-      <span>{c.weight_lost != null ? <strong>{c.weight_lost > 0 ? "−" : c.weight_lost < 0 ? "+" : "±"}{de(Math.abs(c.weight_lost), 1)} kg</strong> : "–"}</span>
-      <span className="text-muted" title="Serien: Protein · Schritte · Kalorien · Schlaf">· 🔥 {[c.chains.protein, c.chains.steps, c.chains.kcal, c.chains.sleep].filter(Boolean).map((ch) => ch!.streak).join("·")}</span>
       <Info label="Infos zum Cut"><p className="font-semibold text-ink">{c.phase.name}</p>
       <p>Seit {dm(c.start)}: Defizit = Verbrauch des Tages − Gegessenes (Verbrauchsmodell), nur abgeschlossene Tage. 1 kg Fett ≈ 7.700 kcal, ein Paket Butter (250 g) ≈ 1.850 kcal.</p>
-      <p className="mt-1">Gewogen: Mittel der Wiegungen je 7 Tage ab Cut-Start gegen die 7 Tage davor, als Butter „wenn alles Fett wäre“. Der Vergleich nimmt das Defizit derselben Spanne (Wochenmitte zu Wochenmitte). In den ersten 2 Wochen ist die Waage meist schneller (Speicher-Wasser); bleibt sie danach unter 70 % der Rechnung, steckt vermutlich mehr im Essen als erfasst.</p>
+      <p className="mt-1">Gewogen: Mittel der Wiegungen je 7 Tage ab Cut-Start gegen die 7 Tage davor, nicht nur Fett, auch Wasser. Der Vergleich mit der Rechnung startet in Cut-Woche 3 und nimmt das Defizit derselben Spanne (Wochenmitte zu Wochenmitte). Bleibt die Waage unter 70 % der Rechnung, steckt vermutlich mehr im Essen als erfasst.</p>
       <p className="mt-1">Prognose: Gewicht beim Meilenstein (fettfreie Masse aus der letzten Taillenmessung bleibt) ÷ {c.rate_source === "gemessen" ? "dein gemessenes Tempo der letzten 4 Wochen" : "das geplante Tempo (dein gemessenes fehlt noch: 10 Wiegungen über 14 Tage)"}.</p>
       <p className="mt-1">Serien: Krankheitstage pausieren alle, Erhaltungstage die Kalorien-Serie. Kalorien zählen erst, wenn der Tag vorbei ist.</p>
     </Info>
     </p>
-    <Reckoning c={c} />
-    {c.strength.available && c.strength.warn && <p className="mt-3 rounded-card border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">
-      <span className="font-semibold">🛡 Kraftwächter:</span> {c.strength.text}
-    </p>}
+    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line" role="img" aria-label={`Tag ${c.day} von ${c.days_total}`}>
+      <div className="h-full rounded-full bg-accent" style={{ width: `${share * 100}%` }} />
+    </div>
+    <KeyFigures c={c} />
+    {c.butter >= 1 && <p className="mt-2"><Butter count={c.butter} /></p>}
+    <ScaleCheck w={c.weighed} />
+    {c.strength.available && c.strength.warn && <p className="mt-2 text-sm text-bad">{c.strength.text}</p>}
+    <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {chains.map((ch) => <span key={ch.label} title={`${ch.label} ${ch.goal}: Tage in Folge`}><span className="text-muted">{ch.label}</span> <strong className="tabular-nums">{ch.streak > 0 ? "🔥" : ""}{ch.streak}</strong></span>)}
+    </p>
+    {next && <p className="mt-1 text-sm"><span className="text-muted">Nächster Meilenstein</span> <strong>{next.pct} % Körperfett</strong> <span className="text-muted">≈ {dm(next.mid)}</span></p>}
 
     {c.hunger.tips.length > 0 && <div className="mt-3 rounded-card bg-warn/10 px-3 py-2 text-sm">
       <p className="font-semibold">Hunger-Check (7 Tage{c.hunger.hunger_avg != null ? `, Ø ${de(c.hunger.hunger_avg, 1)}/5` : ""})</p>
@@ -141,24 +155,14 @@ export function CutCockpit({ revision = 0 }: { revision?: number }) {
     </div>}
 
     <More label="Serien, Prognose & mehr">
-    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-line" role="img" aria-label={`Tag ${c.day} von ${c.days_total}`}>
-      <div className="h-full rounded-full bg-accent" style={{ width: `${share * 100}%` }} />
-    </div>
-
     <div className="mt-3 grid grid-cols-4 gap-1.5">
       <Chain chain={c.chains.protein} /><Chain chain={c.chains.steps} /><Chain chain={c.chains.kcal} />
       {c.chains.sleep && <Chain chain={c.chains.sleep} />}
     </div>
 
-      <div className="mt-3" />
-      <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-3">
-        <p><span className="text-muted">Gewicht (Trend)</span><br />{c.weight_now != null ? `jetzt ${de(c.weight_now, 1)} kg` : "–"}</p>
-        <p><span className="text-muted">Defizit</span><br />{de0(c.deficit_kcal)} kcal in {c.deficit_days} Tagen</p>
-        <p className="col-span-2 sm:col-span-1"><span className="text-muted">Butter · bis {dm(c.end)}{c.maintenance_today ? " · heute Erhaltungstag" : ""}</span><br />
-          {c.butter >= 1 ? <Butter count={c.butter} /> : "das erste Paket kommt bald"}</p>
-      </div>
       <p className="mt-2 text-[11px] text-muted">Serien (letzte 7 Tage als Striche): Protein, 10.000 Schritte, Kalorien im Korridor ±5 % (mit Defizit-Ziel: Defizit ± 100 kcal, dazu ±5 %), Schlaf ≥ 7 h.</p>
 
+      {c.weight_now != null && <p className="mt-3 text-xs"><span className="text-muted">Gewichtstrend</span> {de(c.weight_now, 1)} kg{c.weight_lost != null && ` (${signed(-c.weight_lost, "kg")})`} <span className="text-muted">· Cut bis {dm(c.end)}{c.maintenance_today ? " · heute Erhaltungstag" : ""}</span></p>}
       <WeekTable w={c.weighed} />
 
       {c.prognosis.length > 0 && <div className="mt-3">
