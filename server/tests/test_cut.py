@@ -175,5 +175,6 @@ def test_weighed_needs_four_weigh_ins_and_flags_water_and_underreporting():
     assert not few["available"] and "3 von 4 Wiegungen" in few["reason"]
     early = cut.weighed(START, START + timedelta(days=8), rows, _scale(80.0, -0.2, 9))
     assert early["water_phase"] and "Speicher" in early["note"]
+    assert early["ratio"] is None and early["compare_from"] == (START + timedelta(days=14)).isoformat()
     slow = cut.weighed(START, START + timedelta(days=27), rows, _scale(80.0, -0.04, 28))
     assert slow["ratio"] < cut.LOW_RATIO and "mehr im Essen" in slow["note"]

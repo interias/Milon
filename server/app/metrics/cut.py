@@ -287,10 +287,11 @@ def weighed(start: date, today: date, rows: dict[date, dict], weights: pd.Series
     span = [d for d in rows if mid_base < d <= mid_cur and d < today and rows[d].get("intake") is not None]
     deficit = sum(rows[d]["expenditure_day"] - rows[d]["intake"] for d in span)
     kg = round(base["mean"] - cur["mean"], 2)
-    ratio = round(kg * FAT_KCAL / deficit, 2) if deficit > 300 else None
     week = cur["week"]
+    # In der Wasserphase wäre der Anteil irreführend (z. B. 608 %): kaum Defizit in der Spanne, viel Speicher-Wasser
+    ratio = round(kg * FAT_KCAL / deficit, 2) if week > WATER_WEEKS and deficit > 300 else None
     if week <= WATER_WEEKS:
-        note = "In den ersten 2 Wochen leeren sich die Speicher: die Waage läuft der Rechnung meist voraus."
+        note = "In den ersten 2 Wochen leeren sich die Speicher: Die Waage zeigt vor allem Wasser, noch kein reines Fett."
     elif ratio is not None and ratio < LOW_RATIO:
         note = "Die Waage bleibt hinter der Rechnung zurück — vermutlich steckt mehr im Essen als erfasst."
     elif ratio is not None and ratio > 1 / LOW_RATIO:
@@ -300,7 +301,8 @@ def weighed(start: date, today: date, rows: dict[date, dict], weights: pd.Series
     out.update({"kg": kg, "butter": round(kg * FAT_KCAL / BUTTER_KCAL, 1), "week": week,
                 "base_mean": base["mean"], "cur_mean": cur["mean"], "cur_running": cur["running"],
                 "span_deficit_kcal": round(deficit), "span_days": len(span), "ratio": ratio,
-                "water_phase": week <= WATER_WEEKS, "note": note})
+                "water_phase": week <= WATER_WEEKS, "note": note,
+                "compare_from": (start + timedelta(days=7 * WATER_WEEKS)).isoformat()})
     return out
 
 
